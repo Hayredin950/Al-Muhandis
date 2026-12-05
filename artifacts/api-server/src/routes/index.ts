@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { hasDatabase } from "@workspace/db";
 import { demoRouter } from "../demo";
+import { databaseUsable } from "../lib/database-health";
 import healthRouter from "./health";
 import quranRouter from "./quran";
 import hadithRouter from "./hadith";
@@ -14,12 +14,28 @@ import automationRouter from "./automation";
 
 const router: IRouter = Router();
 
-// With no database, serve the attributed offline snapshot first. Routes it
-// does not cover fall through to the normal routers (live proxies still work)
-// or return a clear 503/404 instead of inventing data.
-if (!hasDatabase) {
-  router.use(demoRouter);
-}
+// Serve the attributed offline snapshot whenever the database is absent,
+// unreachable, or not migrated. A configured-but-empty database must never
+// turn every content page into a 500. Routes the snapshot does not cover fall
+// through to the normal routers (live proxies still work) or return a clear
+// 503/404 instead of inventing data.
+router.use((req, res, next) => {
+  databaseUsable()
+    .then((usable) => {
+      if (usable) {
+        next();
+        return;
+      }
+      demoRouter(req, res, (error?: unknown) => {
+        if (error) {
+          next(error);
+          return;
+        }
+        next();
+      });
+    })
+    .catch(next);
+});
 
 router.use(healthRouter);
 router.use(quranRouter);

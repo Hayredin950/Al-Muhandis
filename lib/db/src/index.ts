@@ -31,7 +31,14 @@ export class DatabaseUnavailableError extends Error {
 
 export const pool = new Pool(
   databaseUrl
-    ? { connectionString: databaseUrl }
+    ? {
+        connectionString: databaseUrl,
+        // Serverless: never hold an invocation open on a dead database.
+        connectionTimeoutMillis: 5_000,
+        idleTimeoutMillis: 10_000,
+        max: 3,
+        query_timeout: 5_000,
+      }
     : {
         // Never connected when hasDatabase is false. A short timeout keeps a
         // stray direct query from holding a serverless invocation open.

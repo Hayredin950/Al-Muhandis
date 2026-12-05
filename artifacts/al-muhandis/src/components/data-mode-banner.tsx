@@ -16,6 +16,7 @@ interface StatusResponse {
   mode?: "database" | "demo";
   demo?: {
     label?: string;
+    reason?: "no_database" | "database_not_ready";
     coverage?: DemoCoverage;
     sources?: Array<{ name?: string; publisher?: string }>;
   } | null;
@@ -70,7 +71,11 @@ export function DataModeBanner() {
     >
       <Info className="mt-0.5 h-4 w-4 shrink-0" />
       <div className="flex-1 leading-relaxed">
-        <span className="font-semibold">Demo subset.</span>{" "}
+        <span className="font-semibold">
+          {status.demo?.reason === "database_not_ready"
+            ? "Content database not initialized."
+            : "Demo subset."}
+        </span>{" "}
         {typeof coverage?.ayahs === "number" && typeof coverage?.hadiths === "number" ? (
           <>
             Showing {coverage.ayahs} ayahs from {coverage.surahsWithText ?? 0} surahs and{" "}

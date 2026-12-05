@@ -70,10 +70,14 @@ app.use("/api", (_req: Request, res: Response) => {
   res.status(404).json({ error: "API route not found", code: "not_found" });
 });
 
+function databaseErrorCode(error: unknown): string | undefined {
+  const candidate = error as { code?: string; cause?: { code?: string } };
+  return candidate?.code ?? candidate?.cause?.code;
+}
+
 function isDatabaseError(error: unknown): boolean {
   if (error instanceof DatabaseUnavailableError) return true;
-  const candidate = error as { code?: string; cause?: { code?: string } };
-  const code = candidate?.code ?? candidate?.cause?.code;
+  const code = databaseErrorCode(error);
   return (
     code === "database_unavailable" ||
     code === "ECONNREFUSED" ||
@@ -81,9 +85,18 @@ function isDatabaseError(error: unknown): boolean {
     code === "ETIMEDOUT" ||
     code === "EHOSTUNREACH" ||
     code === "28P01" || // invalid_password
+    code === "28000" || // invalid_authorization_specification
     code === "3D000" || // invalid_catalog_name (database does not exist)
+    code === "3F000" || // invalid_schema_name
+    code === "42P01" || // undefined_table (migrations not run)
+    code === "42703" || // undefined_column (schema drift)
+    code === "42501" || // insufficient_privilege
     code === "57P03" // cannot_connect_now
   );
+}
+
+function isSchemaError(code: string | undefined): boolean {
+  return code === "42P01" || code === "42703" || code === "3F000";
 }
 
 app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
@@ -99,14 +112,20 @@ app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
   }
 
   if (isDatabaseError(error)) {
+    const code = databaseErrorCode(error);
+    const schemaMissing = isSchemaError(code);
     res.status(503).json({
-      error: hasDatabase
-        ? "The database is unreachable."
-        : "The database is not configured for this deployment.",
+      error: schemaMissing
+        ? "The database is reachable but its schema is not initialized."
+        : hasDatabase
+          ? "The database is unreachable."
+          : "The database is not configured for this deployment.",
       code: "database_unavailable",
-      hint: hasDatabase
-        ? "Check DATABASE_URL and the database status."
-        : "Set DATABASE_URL and redeploy. Sourced demo content remains available.",
+      hint: schemaMissing
+        ? "Run `pnpm --filter @workspace/db push` and `pnpm --filter @workspace/scripts seed`. Until then the API serves the attributed demo subset for covered routes."
+        : hasDatabase
+          ? "Check DATABASE_URL and the database status. Until then the API serves the attributed demo subset for covered routes."
+          : "Set DATABASE_URL and redeploy. Sourced demo content remains available.",
     });
     return;
   }

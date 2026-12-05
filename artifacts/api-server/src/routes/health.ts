@@ -1,43 +1,55 @@
 import { Router, type IRouter } from "express";
 import { HealthCheckResponse } from "@workspace/api-zod";
-import { hasDatabase } from "@workspace/db";
-import { getAIStatus, hasOpenAI } from "@workspace/integrations-openai-ai-server";
+import { hasOpenAI, getAIStatus } from "@workspace/integrations-openai-ai-server";
 import { demoInfo } from "../demo";
+import { getDatabaseHealth } from "../lib/database-health";
 
 const router: IRouter = Router();
 
-router.get("/healthz", (_req, res) => {
+router.get("/healthz", async (_req, res) => {
   const data = HealthCheckResponse.parse({ status: "ok" });
-  res.json({ ...data, database: hasDatabase, ai: hasOpenAI || getAIStatus().configured });
+  const database = await getDatabaseHealth();
+  res.json({
+    ...data,
+    database: database.reachable && database.schemaReady,
+    databaseConfigured: database.configured,
+    ai: hasOpenAI || getAIStatus().configured,
+  });
 });
 
 /**
- * Capability probe used by the SPA banner and by deployment checks.
- * Never includes secrets or connection strings.
+ * Public, non-secret status. It reports what is configured and what is
+ * actually usable; it never prints a connection string, a key, or an email.
  */
-router.get("/status", (_req, res) => {
+router.get("/status", async (_req, res) => {
+  const database = await getDatabaseHealth();
+  const usingDatabase = database.reachable && database.schemaReady;
+  const ai = getAIStatus();
+
   res.json({
     status: "ok",
-    mode: hasDatabase ? "database" : "demo",
-    database: hasDatabase,
-    ai: hasOpenAI || getAIStatus().configured,
-    aiProviders: getAIStatus(),
-    demo: hasDatabase
+    service: "al-muhandis-api",
+    mode: usingDatabase ? "database" : "demo",
+    database: usingDatabase,
+    databaseConfigured: database.configured,
+    databaseHealth: database,
+    ai: hasOpenAI || ai.configured,
+    aiProviders: ai,
+    demo: usingDatabase
       ? null
       : {
           label: demoInfo.label,
-          generatedAt: demoInfo.generatedAt,
+          reason: database.configured ? "database_not_ready" : "no_database",
           coverage: demoInfo.coverage,
           sources: demoInfo.sources,
-          notes: demoInfo.notes,
+          generatedAt: demoInfo.generatedAt,
         },
-    service: "al-muhandis-api",
     runtime: process.env.VERCEL ? "vercel" : "node",
     environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "development",
     commit:
       process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ??
       process.env.GIT_COMMIT?.slice(0, 7) ??
-      null,
+      "unknown",
     time: new Date().toISOString(),
   });
 });
