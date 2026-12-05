@@ -1,10 +1,10 @@
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link } from "wouter";
 import {
   ChevronLeft, ChevronRight, Search, BookOpen, Volume2,
   X, Play, ExternalLink, Palette, Share2, Copy, Repeat,
-  ChevronsUp, Target, BookText,
+  ChevronsUp, Target, BookText, FileText, Loader2,
 } from "lucide-react";
 import { useListSurahs, useListAyahs, useGetAyahWords, getGetAyahWordsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,8 @@ import { useSettings } from "@/hooks/use-settings";
 import { applyTajweed, TAJWEED_COLORS, TAJWEED_LABELS, type TajweedCategory } from "@/lib/tajweed";
 import { shareVerse, copyVerseImage } from "@/lib/verse-share";
 import { recordReading } from "@/lib/reading-tracker";
+
+const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 const JUZ_STARTS: Record<number, string> = {
   1: "Al-Fatihah 1", 2: "Al-Baqarah 142", 3: "Al-Baqarah 253",
@@ -61,6 +63,45 @@ interface SelectedAyah {
   transliteration?: string;
 }
 
+interface PageWord {
+  position: number;
+  lineNumber: number;
+  arabicText: string;
+  textUthmani: string;
+  text: string;
+  translation: string;
+  transliteration: string;
+  charType: string;
+}
+
+interface PageVerse {
+  id: number;
+  verseKey: string;
+  surahNumber: number;
+  ayahNumber: number;
+  surahName: string;
+  translation: string;
+  juzNumber: number;
+  pageNumber: number;
+  words: PageWord[];
+}
+
+interface PageData {
+  page: number;
+  totalPages: number;
+  mushaf: number;
+  verses: PageVerse[];
+  source: { id: string; name: string; url: string; note: string };
+}
+
+interface TafsirRow {
+  arabicText?: string;
+  englishText?: string;
+  scholarName?: string;
+  source?: string;
+  attribution?: { name?: string; note?: string };
+}
+
 function TajweedText({ text, style, className }: { text: string; style?: React.CSSProperties; className?: string }) {
   const tokens = applyTajweed(text);
   return (
@@ -92,6 +133,16 @@ export default function MushafPage() {
   const [loopStart, setLoopStart] = useState(1);
   const [loopEnd, setLoopEnd] = useState(7);
   const [isSharing, setIsSharing] = useState(false);
+  const [viewMode, setViewMode] = useState<"surah" | "page">("surah");
+  const [page, setPage] = useState(1);
+  const [pageJump, setPageJump] = useState("1");
+  const [pageData, setPageData] = useState<PageData | null>(null);
+  const [pageLoading, setPageLoading] = useState(false);
+  const [pageError, setPageError] = useState<string | null>(null);
+  const [selectedPageWords, setSelectedPageWords] = useState<PageWord[] | null>(null);
+  const [tafsir, setTafsir] = useState<TafsirRow | null>(null);
+  const [tafsirLoading, setTafsirLoading] = useState(false);
+  const [tafsirError, setTafsirError] = useState<string | null>(null);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const ayahRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
@@ -136,6 +187,86 @@ export default function MushafPage() {
     }
   }, [activeSurah?.id]);
 
+  // Real mushaf page mode: 604 pages from Quran.com, with the local
+  // translation merged by verse key on the API.
+  useEffect(() => {
+    if (viewMode !== "page") return;
+    let cancelled = false;
+    setPageLoading(true);
+    setPageError(null);
+    fetch(`${BASE_URL}/api/quran/pages/${page}`)
+      .then((r) => (r.ok ? (r.json() as Promise<PageData>) : Promise.reject(new Error("page request failed"))))
+      .then((data) => {
+        if (!cancelled) setPageData(data);
+      })
+      .catch(() => {
+        if (!cancelled) setPageError("Could not load this mushaf page.");
+      })
+      .finally(() => {
+        if (!cancelled) setPageLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [viewMode, page]);
+
+  // Verse-level tafsir for the selected ayah. Always the official QuranEnc
+  // As-Sa'di Arabic text; no AI is used for this panel.
+  useEffect(() => {
+    if (!selectedAyah?.id) {
+      setTafsir(null);
+      setTafsirError(null);
+      return;
+    }
+    let cancelled = false;
+    setTafsir(null);
+    setTafsirError(null);
+    setTafsirLoading(true);
+    fetch(`${BASE_URL}/api/quran/ayahs/${selectedAyah.id}/tafseer?source=ar.saadi`)
+      .then((r) => (r.ok ? (r.json() as Promise<TafsirRow>) : Promise.reject(new Error("tafsir request failed"))))
+      .then((data) => {
+        if (!cancelled) setTafsir(data);
+      })
+      .catch(() => {
+        if (!cancelled) setTafsirError("Tafsir is unavailable for this verse right now.");
+      })
+      .finally(() => {
+        if (!cancelled) setTafsirLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAyah?.id]);
+
+  const pageLines = useMemo(() => {
+    if (!pageData) return [] as Array<[number, Array<{ key: string; text: string; translation: string; verse: PageVerse; isEnd?: boolean }>]>;
+    const lines = new Map<number, Array<{ key: string; text: string; translation: string; verse: PageVerse; isEnd?: boolean }>>();
+    for (const verse of pageData.verses) {
+      const words = [...verse.words].sort((a, b) => a.position - b.position);
+      words.forEach((word, index) => {
+        const line = word.lineNumber || 1;
+        const tokens = lines.get(line) ?? [];
+        tokens.push({
+          key: `${verse.verseKey}-${word.position}-${index}`,
+          text: word.textUthmani || word.text,
+          translation: word.translation,
+          verse,
+        });
+        if (index === words.length - 1) {
+          tokens.push({
+            key: `end-${verse.verseKey}`,
+            text: `۝${toArabicNumeral(verse.ayahNumber)}`,
+            translation: "",
+            verse,
+            isEnd: true,
+          });
+        }
+        lines.set(line, tokens);
+      });
+    }
+    return [...lines.entries()].sort((a, b) => a[0] - b[0]);
+  }, [pageData]);
+
   const handlePlaySurah = () => {
     if (!ayahs || ayahs.length === 0 || !activeSurah) return;
     play({
@@ -152,9 +283,11 @@ export default function MushafPage() {
   const { data: ayahWords, isLoading: wordsLoading } = useGetAyahWords(selectedAyahId, {
     query: { enabled: selectedAyahId > 0, queryKey: getGetAyahWordsQueryKey(selectedAyahId) },
   });
+  const displayWords = selectedPageWords ?? ayahWords ?? [];
 
   const handleAyahClick = (ayah: { id: number; ayahNumber: number; arabicText: string; translation: string; transliteration?: string; surahId: number }) => {
     if (!activeSurah) return;
+    setSelectedPageWords(null);
     setSelectedAyah({
       id: ayah.id,
       ayahNumber: ayah.ayahNumber,
@@ -169,6 +302,20 @@ export default function MushafPage() {
     recordReading(ayah.surahId, 1);
   };
 
+  const handlePageAyahClick = (verse: PageVerse) => {
+    setSelectedPageWords(verse.words);
+    setSelectedAyah({
+      id: verse.id,
+      ayahNumber: verse.ayahNumber,
+      arabicText: verse.words.map((w) => w.textUthmani || w.text).join(" "),
+      translation: verse.translation,
+      surahId: verse.surahNumber,
+      surahNumber: verse.surahNumber,
+      surahName: verse.surahName || activeSurah?.nameTransliterated || "",
+      totalAyahs: 0,
+    });
+  };
+
   const handlePlayAyah = (ayah: SelectedAyah) => {
     play({
       surahId: ayah.surahId,
@@ -178,6 +325,12 @@ export default function MushafPage() {
       arabicText: ayah.arabicText,
       totalAyahs: ayah.totalAyahs,
     });
+  };
+
+  const goToPage = (next: number) => {
+    const clamped = Math.min(604, Math.max(1, next));
+    setPage(clamped);
+    setPageJump(String(clamped));
   };
 
   const handleSetLoop = () => {
@@ -332,6 +485,36 @@ export default function MushafPage() {
                   {style.label}
                 </button>
               ))}
+            </div>
+
+            {/* Reading mode: continuous surah or real 604-page mushaf */}
+            <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5">
+              <button
+                onClick={() => setViewMode("surah")}
+                title="Continuous surah view"
+                className={cn(
+                  "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
+                  viewMode === "surah"
+                    ? "bg-card text-foreground shadow-sm border border-border"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Surah</span>
+              </button>
+              <button
+                onClick={() => setViewMode("page")}
+                title="Page-by-page mushaf (604 pages)"
+                className={cn(
+                  "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
+                  viewMode === "page"
+                    ? "bg-card text-foreground shadow-sm border border-border"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Page</span>
+              </button>
             </div>
 
             {/* Tajweed toggle */}
@@ -496,7 +679,119 @@ export default function MushafPage() {
               </motion.div>
             )}
 
-            {isLoading ? (
+            {viewMode === "page" ? (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2">
+                  <button
+                    onClick={() => goToPage(page - 1)}
+                    disabled={page <= 1}
+                    className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" /> Previous page
+                  </button>
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <span>Page</span>
+                    <input
+                      value={pageJump}
+                      onChange={(e) => setPageJump(e.target.value.replace(/[^0-9]/g, ""))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") goToPage(parseInt(pageJump, 10) || page);
+                      }}
+                      inputMode="numeric"
+                      className="w-14 rounded-lg border border-border bg-background px-2 py-1 text-center text-sm font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                    />
+                    <span>of 604</span>
+                  </div>
+                  <button
+                    onClick={() => goToPage(page + 1)}
+                    disabled={page >= 604}
+                    className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
+                  >
+                    Next page <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                {pageError && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-600 dark:text-amber-400">
+                    {pageError}
+                  </div>
+                )}
+
+                {pageLoading ? (
+                  <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span className="text-sm">Loading page {page}…</span>
+                  </div>
+                ) : pageData ? (
+                  <>
+                    <div className="rounded-2xl border border-amber-900/20 bg-[#fbf7ea] px-3 py-5 shadow-inner md:px-8 dark:border-amber-200/10 dark:bg-[#171510]">
+                      <p className="mb-4 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-800/60 dark:text-amber-200/40">
+                        Madani Mushaf · Page {page}
+                      </p>
+                      <div className="space-y-1">
+                        {pageLines.map(([line, tokens]) => (
+                          <div
+                            key={line}
+                            className="flex flex-wrap items-center justify-between gap-x-1 text-right"
+                            dir="rtl"
+                            style={{
+                              fontFamily: arabicFontFamily,
+                              fontSize: "clamp(1.15rem, 2.4vw, 1.65rem)",
+                              lineHeight: 2.15,
+                            }}
+                          >
+                            {tokens.map((token) =>
+                              token.isEnd ? (
+                                <span key={token.key} className="mx-0.5 text-primary" style={{ fontSize: "0.85em" }}>
+                                  {token.text}
+                                </span>
+                              ) : (
+                                <button
+                                  key={token.key}
+                                  onClick={() => handlePageAyahClick(token.verse)}
+                                  title={token.translation || `${token.verse.verseKey}`}
+                                  className="rounded px-0.5 text-amber-950 transition-colors hover:bg-amber-500/15 hover:text-amber-700 dark:text-amber-50 dark:hover:text-amber-300"
+                                >
+                                  {token.text}
+                                </button>
+                              ),
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-border bg-card p-4">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Translation
+                        </p>
+                        <span className="text-[10px] text-muted-foreground">{pageData.source.name}</span>
+                      </div>
+                      <div className="premium-scroll max-h-72 space-y-2 overflow-y-auto pr-1">
+                        {pageData.verses.map((verse) => (
+                          <button
+                            key={verse.verseKey}
+                            onClick={() => handlePageAyahClick(verse)}
+                            className="flex w-full gap-3 rounded-lg px-2 py-1.5 text-left transition-all hover:bg-accent/20"
+                          >
+                            <span className="mt-0.5 w-10 shrink-0 text-right text-xs font-bold text-primary/70">
+                              {verse.surahNumber}:{verse.ayahNumber}
+                            </span>
+                            <span className="text-sm leading-relaxed text-muted-foreground">
+                              {verse.translation}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                      <p className="mt-3 border-t border-border pt-2 text-[10px] leading-relaxed text-muted-foreground">
+                        {pageData.source.note}
+                      </p>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            ) : isLoading ? (
               <div className="text-center py-16">
                 <div className="inline-flex items-center gap-2 text-muted-foreground">
                   <div className="w-4 h-4 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
@@ -641,26 +936,86 @@ export default function MushafPage() {
                     <span className="text-xs">Loading word analysis…</span>
                   </div>
                 )}
-                {!wordsLoading && ayahWords && ayahWords.length > 0 && (
+                {!wordsLoading && displayWords.length > 0 && (
                   <div className="border-t border-border pt-4 mb-5">
-                    <div className="flex items-center gap-2 mb-3">
-                      <BookText className="w-3.5 h-3.5 text-primary" />
-                      <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Word by Word</p>
+                    <div className="flex items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2">
+                        <BookText className="w-3.5 h-3.5 text-primary" />
+                        <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Word by Word</p>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground">
+                        {selectedPageWords ? "Quran.com word data" : "Database word data"}
+                      </span>
                     </div>
-                    <div className="flex flex-wrap gap-2 justify-end overflow-y-auto premium-scroll max-h-44" dir="rtl">
-                      {ayahWords.map((word) => (
+                    <div className="premium-scroll max-h-64 space-y-1.5 overflow-y-auto pr-1">
+                      {displayWords.map((word, index) => (
                         <div
-                          key={word.id}
-                          className="flex flex-col items-center gap-1 px-3 py-2 rounded-xl bg-muted/30 border border-border hover:border-primary/40 hover:bg-primary/5 transition-all cursor-default select-none"
+                          key={`${word.position}-${index}`}
+                          className="flex items-center justify-between gap-3 rounded-lg border border-border bg-muted/20 px-3 py-2 transition-all hover:border-primary/40 hover:bg-primary/5"
                         >
-                          <span style={{ fontFamily: arabicFontFamily, fontSize: "1.15rem", lineHeight: 1.6 }} dir="rtl" className="text-foreground">{word.arabicText}</span>
-                          <span className="text-[10px] text-primary/70 font-medium italic">{word.transliteration}</span>
-                          <span className="text-[10px] text-muted-foreground text-center leading-tight">{word.translation}</span>
+                          <span
+                            style={{ fontFamily: arabicFontFamily, fontSize: "1.2rem", lineHeight: 1.7 }}
+                            dir="rtl"
+                            className="text-foreground"
+                          >
+                            {word.arabicText}
+                          </span>
+                          <div className="min-w-0 text-left" dir="ltr">
+                            <span className="block text-[10px] font-medium italic text-primary/70">
+                              {word.transliteration}
+                            </span>
+                            <span className="block text-[11px] leading-tight text-muted-foreground">
+                              {word.translation}
+                            </span>
+                          </div>
                         </div>
                       ))}
                     </div>
                   </div>
                 )}
+
+                {/* Verse tafsir — official QuranEnc As-Sa'di, never AI */}
+                <div className="mb-5 rounded-xl border border-border bg-muted/10 p-4">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <BookOpen className="w-3.5 h-3.5 text-primary" />
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Tafsir — As-Sa'dī
+                      </p>
+                    </div>
+                    <span className="text-[10px] text-muted-foreground">
+                      {tafsir?.attribution?.name ?? tafsir?.scholarName ?? "QuranEnc"}
+                    </span>
+                  </div>
+                  {tafsirLoading ? (
+                    <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Loading tafsir…
+                    </div>
+                  ) : tafsir?.arabicText || tafsir?.englishText ? (
+                    <>
+                      {tafsir.arabicText && (
+                        <p
+                          className="text-sm leading-loose text-foreground"
+                          dir="rtl"
+                          style={{ fontFamily: "'Amiri Quran', serif", lineHeight: 2.1 }}
+                        >
+                          {tafsir.arabicText}
+                        </p>
+                      )}
+                      {tafsir.englishText && (
+                        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                          {tafsir.englishText}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      {tafsirError ??
+                        "Official Arabic tafsir is not available for this verse yet. The Quran reader can request another tafsir source."}
+                    </p>
+                  )}
+                </div>
 
                 {/* Actions */}
                 <div className="flex items-center gap-2 flex-wrap">

@@ -11,7 +11,7 @@ here with that disposition. Nothing is deleted.
 
 Statuses: `Pending` · `In progress` · `Blocked` · `Done` · `Answered` · `Deferred`.
 
-Last audit: 2026-12-05 · HEAD `7bb4303` + T-021/T-024 working tree.
+Last audit: 2026-12-05 · HEAD `4ab8491` + full-corpus/UI hardening working tree.
 
 | ID | Ask (as received, condensed) | Status | Tracked in |
 | --- | --- | --- | --- |
@@ -41,9 +41,9 @@ Last audit: 2026-12-05 · HEAD `7bb4303` + T-021/T-024 working tree.
 | A-024 | Give leak-free, step-by-step key placement and rotation instructions (Vercel / Neon / Supabase / NVIDIA / Gemini). | Done | `docs/NVIDIA.md` §5 |
 | A-025 | Recommend Neon or Supabase. | Answered | chat; decision recorded in T-007 (Neon recommended) |
 | A-026 | Add Clerk publishable/secret keys and `VITE_CLERK_PUBLISHABLE_KEY`. | Blocked | T-007; needs keys from the user |
-| A-027 | Use NVIDIA free NIM endpoints + Gemini with multiple keys, retries, and fallback across models then keys. | Done (code/tests) / Blocked (live) | T-021, `docs/NVIDIA.md` §3.5; live calls need keys |
+| A-027 | Use NVIDIA free NIM endpoints + Gemini with multiple keys, retries, and fallback across models then keys. | Done (code/tests + live NVIDIA) / Pending (live Gemini drill) | T-021, `docs/NVIDIA.md`; live NVIDIA chat answered in ~3.3 s; Gemini is configured but not yet forced |
 | A-037 | Deeply evaluate every supplied Islamic API/resource/library link — usefulness, integration path, and what makes the app complete. | Done | T-024, `docs/SOURCES-CATALOG.md` (all 173 URLs) |
-| A-038 | Use the supplied NVIDIA/Gemini keys now without leaking them; the maintainer will rotate later. | Blocked | T-021; keys are not visible to the deployment under the expected names, and pasted keys must be treated as exposed. Never commit them. |
+| A-038 | Use the supplied NVIDIA/Gemini keys now without leaking them; the maintainer will rotate later. | Done (no leak) | The keys were added directly in Vercel (Production), never written to the repo, a file, a log, or a command. `/api/status` shows 1 key per provider; live NVIDIA chat Verified. Rotate at will. |
 | A-028 | Research the three NVIDIA pages (models, agentic-tools/skills, blueprints); find suitable free models; verify before use. | Done (docs) / Blocked (live) | `docs/NVIDIA.md`; live calls need `NVIDIA_API_KEY` |
 | A-029 | Inspect and use the three supplied brand images (arch banner, meem icon, mosque-book emblem). | Done | T-017, commit `59dbc3d` |
 | A-030 | Confirm GitHub → Vercel auto-redeploy is configured. | Done | T-016, live `/api/status` commit match |
@@ -53,6 +53,14 @@ Last audit: 2026-12-05 · HEAD `7bb4303` + T-021/T-024 working tree.
 | A-034 | Finish wiring the brand artwork (sidebar, hero, OG card, Sources emblem). | Done | T-017, commit `59dbc3d` |
 | A-035 | Document the NVIDIA/Gemini integration and answer the database and multi-key-provider questions. | Done | `docs/NVIDIA.md`, chat |
 | A-036 | Make the app fast, efficient, and high-performance. | In progress | T-008 |
+| A-039 | Fix the sidebar UX: clear separation, expandable groups/tree, nothing hidden under the static bottom block, visible boundary. | In progress | T-008, `components/layout.tsx` |
+| A-040 | Make admin/editorial pages private; they were public even for guests. | In progress | T-007, `middlewares/requireAdmin.ts`, `App.tsx` |
+| A-041 | Fix hadith flashcards that opened empty. | In progress | T-004, `pages/hadith-flashcards.tsx` |
+| A-042 | Fix empty hadith grade pages (`Da'if Jiddan`, `Mawdu'`, …) whose headline counts were inflated; counts must match the imported rows. | In progress | T-004, `routes/hadith.ts`, `pages/hadith-grade.tsx` |
+| A-043 | Fix isnad chains: include every narrator and the sahaba; never label the Prophet ﷺ as a Companion. | In progress | T-004, `utils/isnad-parser.ts`, `data/narrators.ts`, `components/isnad-map.tsx` |
+| A-044 | Add a real mushaf page-by-page book mode, a vertical word-by-word mode with translation, and ayah-by-ayah tafsir access. | In progress | T-005, `routes/quran.ts`, `pages/mushaf.tsx` |
+| A-045 | Fix the Clerk theme/dark-mode mismatch; replace visible “Clerk” with “Al Muhandis”, show the logo, remove old/duplicate logos. | In progress | T-007, `App.tsx`, `components/layout.tsx` |
+| A-046 | Deeply read the newer Sunnah.com/Dorar/Hadith Project links and the Quran/mushaf/rijal/tafsir/audio/TTS/OCR/UI source list; record usefulness and integration path. | Done | T-024, `docs/SOURCES-CATALOG.md` §16.1 |
 
 ---
 

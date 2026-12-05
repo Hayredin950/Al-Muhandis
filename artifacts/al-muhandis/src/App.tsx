@@ -1,16 +1,18 @@
-import { lazy, Suspense, useRef } from "react";
-import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Switch, Route, Router as WouterRouter, Redirect, Link, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ThemeProvider } from "@/components/theme-provider";
+import { ThemeProvider, useTheme } from "@/components/theme-provider";
 import { Layout } from "@/components/layout";
 import { AudioPlayerProvider } from "@/contexts/audio-player";
 import { AudioPlayer } from "@/components/audio-player";
 import {
   ClerkProvider,
+  Show,
   SignIn,
   SignUp,
+  clerkEnabled,
   useClerk,
 } from "@/lib/auth";
 import { publishableKeyFromHost } from "@clerk/react/internal";
@@ -69,54 +71,91 @@ function stripBase(path: string): string {
     : path;
 }
 
-const clerkAppearance = {
-  baseTheme: dark,
-  cssLayerName: "clerk" as const,
-  options: {
-    logoPlacement: "inside" as const,
-    logoLinkUrl: basePath || "/",
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
-  },
-  variables: {
-    colorPrimary: "#d97706",
-    colorForeground: "#f8fafc",
-    colorMutedForeground: "#94a3b8",
-    colorDanger: "#ef4444",
-    colorBackground: "#0f1117",
-    colorInput: "#1e2330",
-    colorInputForeground: "#f8fafc",
-    colorNeutral: "#334155",
-    fontFamily: "Inter, sans-serif",
-    borderRadius: "0.75rem",
-  },
-  elements: {
-    rootBox: "w-full flex justify-center",
-    cardBox: "bg-[#0f1117] border border-[#1e2330] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-2xl",
-    card: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-    headerTitle: "text-white font-bold text-xl",
-    headerSubtitle: "text-slate-400 text-sm",
-    socialButtonsBlockButtonText: "text-slate-200 text-sm font-medium",
-    formFieldLabel: "text-slate-300 text-sm font-medium",
-    footerActionLink: "text-amber-500 hover:text-amber-400 font-medium",
-    footerActionText: "text-slate-400 text-sm",
-    dividerText: "text-slate-500 text-xs",
-    identityPreviewEditButton: "text-amber-500",
-    formFieldSuccessText: "text-emerald-400 text-xs",
-    alertText: "text-slate-200 text-sm",
-    logoBox: "flex justify-center mb-2",
-    logoImage: "h-10 w-auto",
-    socialButtonsBlockButton: "border border-[#2d3748] bg-[#1a2130] hover:bg-[#232d40] text-slate-200 rounded-xl transition-all",
-    formButtonPrimary: "bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-xl transition-all",
-    formFieldInput: "bg-[#1e2330] border border-[#2d3748] text-white rounded-xl placeholder:text-slate-600 focus:border-amber-600 focus:ring-1 focus:ring-amber-600/30",
-    footerAction: "border-t border-[#1e2330]",
-    dividerLine: "bg-[#1e2330]",
-    alert: "border border-[#2d3748] bg-[#1a2130] rounded-xl",
-    otpCodeFieldInput: "bg-[#1e2330] border border-[#2d3748] text-white rounded-xl",
-    formFieldRow: "space-y-1.5",
-    main: "px-6 py-4",
-  },
-};
+/**
+ * Clerk's prebuilt components ship their own light/dark styling. We pass a
+ * theme that follows the app's active theme instead of always forcing dark,
+ * otherwise the sign-in popover stays white while the app is dark (and the
+ * reverse in light mode). The logo is our own mark, not the old placeholder.
+ */
+function buildClerkAppearance(isDark: boolean) {
+  const fg = isDark ? "#f8fafc" : "#0f172a";
+  const muted = isDark ? "#94a3b8" : "#64748b";
+  const bg = isDark ? "#0f1117" : "#ffffff";
+  const panel = isDark ? "#1a2130" : "#f8fafc";
+  const input = isDark ? "#1e2330" : "#ffffff";
+  const border = isDark ? "#2d3748" : "#e2e8f0";
+
+  return {
+    ...(isDark ? { baseTheme: dark } : {}),
+    cssLayerName: "clerk" as const,
+    options: {
+      logoPlacement: "inside" as const,
+      logoLinkUrl: basePath || "/",
+      logoImageUrl: `${window.location.origin}${basePath}/brand/logo-mark.png`,
+    },
+    variables: {
+      colorPrimary: "#d97706",
+      colorForeground: fg,
+      colorMutedForeground: muted,
+      colorDanger: "#ef4444",
+      colorBackground: bg,
+      colorInput: input,
+      colorInputForeground: fg,
+      colorNeutral: border,
+      fontFamily: "Inter, sans-serif",
+      borderRadius: "0.75rem",
+    },
+    elements: {
+      rootBox: "w-full flex justify-center",
+      cardBox: isDark
+        ? "bg-[#0f1117] border border-[#1e2330] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-2xl"
+        : "bg-white border border-slate-200 rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl",
+      card: "!shadow-none !border-0 !bg-transparent !rounded-none",
+      footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
+      headerTitle: isDark ? "text-white font-bold text-xl" : "text-slate-900 font-bold text-xl",
+      headerSubtitle: isDark ? "text-slate-400 text-sm" : "text-slate-500 text-sm",
+      socialButtonsBlockButtonText: isDark ? "text-slate-200 text-sm font-medium" : "text-slate-700 text-sm font-medium",
+      formFieldLabel: isDark ? "text-slate-300 text-sm font-medium" : "text-slate-700 text-sm font-medium",
+      footerActionLink: "text-amber-600 hover:text-amber-500 font-medium",
+      footerActionText: isDark ? "text-slate-400 text-sm" : "text-slate-500 text-sm",
+      dividerText: isDark ? "text-slate-500 text-xs" : "text-slate-400 text-xs",
+      identityPreviewEditButton: "text-amber-600",
+      formFieldSuccessText: "text-emerald-500 text-xs",
+      alertText: isDark ? "text-slate-200 text-sm" : "text-slate-700 text-sm",
+      logoBox: "flex justify-center mb-2",
+      logoImage: "h-11 w-auto rounded-xl",
+      socialButtonsBlockButton: isDark
+        ? "border border-[#2d3748] bg-[#1a2130] hover:bg-[#232d40] text-slate-200 rounded-xl transition-all"
+        : "border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl transition-all",
+      formButtonPrimary: "bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-xl transition-all",
+      formFieldInput: isDark
+        ? "bg-[#1e2330] border border-[#2d3748] text-white rounded-xl placeholder:text-slate-600 focus:border-amber-600 focus:ring-1 focus:ring-amber-600/30"
+        : "bg-white border border-slate-300 text-slate-900 rounded-xl placeholder:text-slate-400 focus:border-amber-600 focus:ring-1 focus:ring-amber-600/30",
+      footerAction: isDark ? "border-t border-[#1e2330]" : "border-t border-slate-200",
+      dividerLine: isDark ? "bg-[#1e2330]" : "bg-slate-200",
+      alert: isDark ? "border border-[#2d3748] bg-[#1a2130] rounded-xl" : "border border-slate-200 bg-slate-50 rounded-xl",
+      otpCodeFieldInput: isDark
+        ? "bg-[#1e2330] border border-[#2d3748] text-white rounded-xl"
+        : "bg-white border border-slate-300 text-slate-900 rounded-xl",
+      formFieldRow: "space-y-1.5",
+      main: "px-6 py-4",
+      // Clerk injects "Secured by Clerk" into the user popover; the app is
+      // branded Al-Muhandis, so keep that footer out of the UI.
+      userButtonPopoverFooter: "hidden",
+      userButtonPopoverActionButtonText: isDark ? "text-slate-200" : "text-slate-700",
+    },
+  };
+}
+
+function useClerkAppearance() {
+  const { theme } = useTheme();
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+  return useMemo(() => buildClerkAppearance(isDark), [isDark]);
+}
 
 function ClerkQueryClientCacheInvalidator() {
   const { addListener } = useClerk();
@@ -140,13 +179,11 @@ function ClerkQueryClientCacheInvalidator() {
 }
 
 function SignInPage() {
+  const appearance = useClerkAppearance();
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center mx-auto mb-3">
-            <span className="text-primary-foreground text-xl font-bold">م</span>
-          </div>
+        <div className="text-center mb-4">
           <h2 className="text-xl font-bold text-foreground">Welcome back</h2>
           <p className="text-sm text-muted-foreground mt-1">Sign in to Al-Muhandis</p>
         </div>
@@ -154,7 +191,15 @@ function SignInPage() {
           routing="path"
           path={`${basePath}/sign-in`}
           signUpUrl={`${basePath}/sign-up`}
-          appearance={clerkAppearance}
+          appearance={appearance}
+          localization={{
+            signIn: {
+              start: {
+                title: "Sign in to Al-Muhandis",
+                subtitle: "Continue to your Islamic research workspace",
+              },
+            },
+          }}
           fallbackRedirectUrl={`${basePath}/`}
         />
       </div>
@@ -163,13 +208,11 @@ function SignInPage() {
 }
 
 function SignUpPage() {
+  const appearance = useClerkAppearance();
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-background px-4 py-8">
       <div className="w-full max-w-md">
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-2xl bg-primary flex items-center justify-center mx-auto mb-3">
-            <span className="text-primary-foreground text-xl font-bold">م</span>
-          </div>
+        <div className="text-center mb-4">
           <h2 className="text-xl font-bold text-foreground">Create account</h2>
           <p className="text-sm text-muted-foreground mt-1">Join Al-Muhandis — Islamic Intelligence Platform</p>
         </div>
@@ -177,11 +220,123 @@ function SignUpPage() {
           routing="path"
           path={`${basePath}/sign-up`}
           signInUrl={`${basePath}/sign-in`}
-          appearance={clerkAppearance}
+          appearance={appearance}
+          localization={{
+            signUp: {
+              start: {
+                title: "Create your Al-Muhandis account",
+                subtitle: "Quran, hadith, and research tools in one place",
+              },
+            },
+          }}
           fallbackRedirectUrl={`${basePath}/`}
         />
       </div>
     </div>
+  );
+}
+
+function AdminBlocked() {
+  return (
+    <div className="mx-auto max-w-lg px-4 py-16 text-center">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/10">
+        <span className="text-2xl text-amber-500">🔒</span>
+      </div>
+      <h1 className="text-xl font-bold text-foreground">Administrator access required</h1>
+      <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+        This editorial area is private. Sign in with an administrator account to
+        manage collections. Publishing collections, media metadata, and
+        visibility is restricted server-side as well, so the page cannot be
+        opened by guessing the URL.
+      </p>
+      {!clerkEnabled && (
+        <p className="mt-3 rounded-xl border border-border bg-muted/30 px-4 py-3 text-xs text-muted-foreground">
+          Authentication is not configured for this deployment, so admin actions
+          are disabled.
+        </p>
+      )}
+      <Link
+        href="/"
+        className="mt-6 inline-flex rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+      >
+        Back to Al-Muhandis
+      </Link>
+    </div>
+  );
+}
+
+function AdminGate({ children }: { children: React.ReactNode }) {
+  // Being signed in is not the same as being an administrator. Ask the API,
+  // which enforces the role, before rendering the editor. This also covers a
+  // signed-in visitor who manually types the URL.
+  const [allowed, setAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`${basePath}/api/collections`)
+      .then((response) => {
+        if (!cancelled) setAllowed(response.ok);
+      })
+      .catch(() => {
+        if (!cancelled) setAllowed(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <>
+      <Show when="signed-in">
+        {allowed === true ? (
+          children
+        ) : allowed === false ? (
+          <Layout>
+            <AdminBlocked />
+          </Layout>
+        ) : (
+          <Layout>
+            <div className="flex min-h-[60vh] items-center justify-center">
+              <div className="flex flex-col items-center gap-3">
+                <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-500/30 border-t-amber-500" />
+                <p className="text-xs text-muted-foreground">Checking administrator access…</p>
+              </div>
+            </div>
+          </Layout>
+        )}
+      </Show>
+      <Show when="signed-out">
+        <Layout>
+          <AdminBlocked />
+        </Layout>
+      </Show>
+    </>
+  );
+}
+
+function ThemedClerkProvider({
+  children,
+  publishableKey,
+  proxyUrl,
+  routerPush,
+  routerReplace,
+}: {
+  children: React.ReactNode;
+  publishableKey: string;
+  proxyUrl?: string;
+  routerPush: (to: string) => void;
+  routerReplace: (to: string) => void;
+}) {
+  const appearance = useClerkAppearance();
+  return (
+    <ClerkProvider
+      publishableKey={publishableKey}
+      proxyUrl={proxyUrl}
+      appearance={appearance}
+      routerPush={routerPush}
+      routerReplace={routerReplace}
+    >
+      {children}
+    </ClerkProvider>
   );
 }
 
@@ -236,7 +391,7 @@ function Router() {
       <Route path="/analytics" component={() => <Layout><AnalyticsPage /></Layout>} />
       <Route path="/collections" component={() => <Layout><CollectionsPage /></Layout>} />
       <Route path="/collections/:id" component={() => <Layout><CollectionDetailPage /></Layout>} />
-      <Route path="/admin/collections" component={() => <Layout><AdminCollectionsPage /></Layout>} />
+      <Route path="/admin/collections" component={() => (<AdminGate><Layout><AdminCollectionsPage /></Layout></AdminGate>)} />
       <Route path="/profile" component={() => <Layout><ProfilePage /></Layout>} />
       <Route component={() => <Layout><NotFound /></Layout>} />
       </Switch>
@@ -248,7 +403,7 @@ function App() {
   return (
     <ThemeProvider defaultTheme="dark" storageKey="al-muhandis-theme">
       <QueryClientProvider client={queryClient}>
-        <ClerkProvider
+        <ThemedClerkProvider
           publishableKey={clerkPubKey ?? ""}
           proxyUrl={clerkProxyUrl}
           routerPush={(to: string) => {
@@ -267,7 +422,7 @@ function App() {
             </WouterRouter>
           </TooltipProvider>
           <Toaster />
-        </ClerkProvider>
+        </ThemedClerkProvider>
       </QueryClientProvider>
     </ThemeProvider>
   );

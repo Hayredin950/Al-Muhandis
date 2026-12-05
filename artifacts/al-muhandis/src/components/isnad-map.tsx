@@ -59,6 +59,7 @@ const VERB_TRANSLATIONS: Record<string, string> = {
 
 function getReliabilityIcon(reliability: string) {
   const r = reliability.toLowerCase();
+  if (r === "prophet") return { icon: CheckCircle2, color: "text-amber-300" };
   if (r === "companion") return { icon: CheckCircle2, color: "text-amber-400" };
   if (r.includes("thiqa")) return { icon: CheckCircle2, color: "text-emerald-400" };
   if (r.includes("saduq")) return { icon: CheckCircle2, color: "text-blue-400" };
@@ -70,6 +71,7 @@ function getReliabilityIcon(reliability: string) {
 
 function getLineColor(reliability: string): string {
   const r = reliability.toLowerCase();
+  if (r === "prophet") return "bg-amber-400/60";
   if (r === "companion") return "bg-amber-500/50";
   if (r.includes("thiqa")) return "bg-emerald-500/50";
   if (r.includes("saduq")) return "bg-blue-500/50";
@@ -408,7 +410,9 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
         <div className="flex items-center gap-3 mb-5 flex-wrap">
           <p className="text-[10px] text-muted-foreground uppercase tracking-wide font-semibold">Legend:</p>
           {[
-            { label: "Thiqa/Companion", color: "text-emerald-400 bg-emerald-500/15" },
+            { label: "Prophet ﷺ", color: "text-amber-200 bg-amber-300/20" },
+            { label: "Companion", color: "text-amber-400 bg-amber-500/15" },
+            { label: "Thiqa", color: "text-emerald-400 bg-emerald-500/15" },
             { label: "Saduq", color: "text-blue-400 bg-blue-500/15" },
             { label: "Da'if", color: "text-amber-500 bg-amber-500/15" },
             { label: "Unknown", color: "text-muted-foreground bg-muted" },

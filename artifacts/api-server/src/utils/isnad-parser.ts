@@ -1,11 +1,14 @@
 import { findNarratorByName, stripTashkeel, type NarratorEntry } from "../data/narrators.js";
 
+export type NarratorRole = "prophet" | "companion" | "narrator" | "unknown";
+
 export interface ParsedNarrator {
   rawName: string;
   rawNameArabic: string;
   entry?: NarratorEntry;
   position: number;
   transmissionVerb: string;
+  role: NarratorRole;
 }
 
 export interface ParsedIsnad {
@@ -18,99 +21,194 @@ export interface ParsedIsnad {
   defects: string[];
 }
 
-const TRANSMISSION_VERBS_AR = [
-  "حَدَّثَنَا", "حَدَّثَنِي", "حدثنا", "حدثني",
-  "أَخْبَرَنَا", "أَخْبَرَنِي", "أخبرنا", "أخبرني",
-  "أَنْبَأَنَا", "أَنْبَأَنِي", "أنبأنا", "أنبأني",
-  "سَمِعْتُ", "سمعت",
-  "قَالَ", "قال",
-  "عَنْ", "عن",
-];
-
 const VERB_QUALITY: Record<string, number> = {
-  "سمعت": 5, "سَمِعْتُ": 5,
-  "حدثني": 5, "حَدَّثَنِي": 5,
-  "حدثنا": 4, "حَدَّثَنَا": 4,
-  "أخبرني": 4, "أَخْبَرَنِي": 4,
-  "أخبرنا": 3, "أَخْبَرَنَا": 3,
-  "أنبأني": 3, "أَنْبَأَنِي": 3,
-  "أنبأنا": 3, "أَنْبَأَنَا": 3,
-  "عن": 2, "عَنْ": 2,
+  "سمعت": 5,
+  "سمعنا": 5,
+  "سمع": 4,
+  "حدثني": 5,
+  "حدثنا": 4,
+  "أخبرني": 4,
+  "أخبرنا": 3,
+  "أنبأني": 3,
+  "أنبأنا": 3,
+  "ثنا": 4,
+  "عن": 2,
 };
 
-const NOISE_WORDS = new Set([
-  "قال", "قَالَ", "رضي", "رَضِيَ", "الله", "اللَّهِ", "عنه", "عَنْهُ",
-  "عنها", "عَنْهَا", "عليه", "عَلَيْهِ", "وسلم", "وَسَلَّمَ", "صلى", "صَلَّى",
-  "على", "عَلَى", "المنبر", "الْمِنْبَرِ", "أنه", "أَنَّهُ", "أن", "أَنَّ",
-  "يقول", "يَقُولُ", "رحمه", "رَحِمَهُ", "حفظه", "حَفِظَهُ", "سمع", "سَمِعَ",
+/**
+ * Words that cannot begin a narrator's name. The parser slices each chain
+ * segment at the first of these, which is what stops a matn phrase such as
+ * "أشياء" from being mistaken for a narrator.
+ */
+const NAME_STOP_WORDS = new Set([
+  "قال", "قالت", "يقول", "تقول", "سمعت", "سمع", "سمعنا", "عن",
+  "أن", "إن", "أنه", "أنها", "لما", "إذا", "كان", "كانت", "قد",
+  "هذا", "هذه", "هؤلاء", "الناس", "أشياء", "شيء", "في", "من", "إلى",
+  "على", "يوم", "حين", "ثم", "حتى", "وهو", "وهي", "صلى", "رضي",
+  "عليه", "عنها", "عنهم", "المنبر", "بعد", "قبل", "كل", "غير",
+  "بين", "عند", "مع", "أو", "لا", "ما", "يا", "أيها", "أما", "فقال",
+  "فقالت", "فقلت", "قلت", "قلنا", "ذكر", "حدث", "أخبر", "أنبأ",
 ]);
 
-// Main text typically begins with these patterns
-const MAIN_TEXT_MARKERS = [
-  /سَمِعْتُ رَسُولَ اللَّهِ/,
-  /سَمِعْتُ النَّبِيَّ/,
-  /قَالَ رَسُولُ اللَّهِ/,
-  /عَنِ النَّبِيِّ/,
-  /أَنَّ رَسُولَ اللَّهِ/,
-  /أَنَّ النَّبِيَّ/,
-  /\".*?\"/,
+const HONORIFICS = [
+  /رضي\s+الله\s+(?:عنه|عنها|عنهم|عنهما)/g,
+  /صلى\s+الله\s+عليه\s+(?:وسلم|وآله\s+وسلم)/g,
+  /عليه\s+السلام/g,
+  /عليها\s+السلام/g,
+  /رحمه\s+الله/g,
+  /رحمة\s+الله\s+عليه/g,
+  /تعالى\s+ذكره/g,
+  /عز\s+وجل/g,
 ];
 
+// The chain is normalised with alef folding (أ → ا) before this regex runs, so
+// both spellings are listed. Missing the folded "اخبرني" made the parser merge
+// two narrators and drop Muhammad ibn Ibrahim al-Taymi from Bukhari's first chain.
+const TRANSMISSION_RE =
+  /(حدثنا|حدثني|أخبرنا|اخبرنا|أخبرني|اخبرني|أنبأنا|انبأنا|أنبأني|انبأني|سمعنا|سمعت|سمع|ثنا|عن)\s+/g;
+
+/** Strip marks while keeping a map back to the original string indices. */
+function stripWithIndexMap(text: string): { text: string; map: number[] } {
+  let out = "";
+  const map: number[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/.test(ch)) continue;
+    const folded = ch.replace(/[أإآٱ]/, "ا");
+    out += folded;
+    map.push(i);
+  }
+  return { text: out, map };
+}
+
+const MATN_MARKERS = [
+  /(?:سمعت|سمعنا|سمع)\s+(?:رسول\s+الله|النبي|نبي\s+الله|رسولَ\s+الله)/,
+  /(?:قال|قالت)\s+(?:رسول\s+الله|النبي|نبي\s+الله)/,
+  /(?:أن|ان|عن)\s+(?:رسول\s+الله|النبي|نبي\s+الله)/,
+  /(?:قال|قالت)\s+(?:لما|إذا|اذا|إن|ان|قد|كان|كانت|كنت|يا|لا|ما|هذا|هذه|الناس|أشياء)/,
+];
+
+/**
+ * Split the raw hadith into isnad and matn. The isnad ends where the last
+ * narrator introduces the words of the Prophet ﷺ (or where the story/statement
+ * begins). Mapping through a stripped copy keeps the split index aligned with
+ * the original, diacritic-bearing text.
+ */
 function splitChainAndText(arabicText: string): { chain: string; main: string } {
-  // Try to find where the isnad ends and main text begins
-  let splitIdx = -1;
-  for (const marker of MAIN_TEXT_MARKERS) {
-    const match = marker.exec(arabicText);
-    if (match && match.index && match.index > 0) {
-      if (splitIdx === -1 || match.index < splitIdx) {
-        splitIdx = match.index;
-      }
+  const { text: plain, map } = stripWithIndexMap(arabicText);
+
+  let split = -1;
+  for (const marker of MATN_MARKERS) {
+    const match = marker.exec(plain);
+    if (match && match.index > 0 && (split === -1 || match.index < split)) {
+      split = match.index;
     }
   }
 
-  if (splitIdx > 10) {
+  if (split > 0) {
+    const originalIdx = map[split] ?? split;
     return {
-      chain: arabicText.slice(0, splitIdx).trim(),
-      main: arabicText.slice(splitIdx).trim(),
+      chain: arabicText.slice(0, originalIdx).trim(),
+      main: arabicText.slice(originalIdx).trim(),
     };
   }
 
-  // Fallback: first 40% is typically chain for longer texts
-  const split = Math.floor(arabicText.length * 0.4);
-  return { chain: arabicText.slice(0, split), main: arabicText.slice(split) };
+  // A quote or colon reliably separates the chain from a long quotation.
+  const quote = plain.search(/["“»:]/);
+  if (quote > 20) {
+    const originalIdx = map[quote] ?? quote;
+    return {
+      chain: arabicText.slice(0, originalIdx).trim(),
+      main: arabicText.slice(originalIdx).trim(),
+    };
+  }
+
+  return { chain: arabicText.trim(), main: "" };
+}
+
+function normalizeChain(chain: string): string {
+  let text = stripTashkeel(chain);
+  for (const honorific of HONORIFICS) text = text.replace(honorific, " ");
+  return text
+    // "قال حدثنا" / "قال أخبرني" is just a transition between two links.
+    .replace(/\bقال\s+(?=(?:حدثنا|حدثني|أخبرنا|اخبرنا|أخبرني|اخبرني|أنبأنا|انبأنا|أنبأني|انبأني|سمعنا|سمعت|سمع|ثنا|عن)\b)/g, " ")
+    .replace(/\b(?:وحدثنا|وحدثني)\b/g, (m) => m.replace(/^و/, ""))
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function cleanNameSegment(segment: string): string {
+  const words = segment
+    .replace(/[،,؛;:.!?()[\]{}«»"“”]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .filter(Boolean);
+
+  const kept: string[] = [];
+  for (const word of words) {
+    if (NAME_STOP_WORDS.has(word)) break;
+    if (/^(?:رضي|صلى|عليه|عنها|عنهم|رحمه)$/.test(word)) break;
+    if (/^\d+$/.test(word)) break;
+    kept.push(word);
+    // A narrator name is never longer than a kunya + nasab + nisba.
+    if (kept.length >= 10) break;
+  }
+
+  return kept.join(" ").replace(/^و\s+/, "").trim();
+}
+
+function looksLikeName(name: string): boolean {
+  if (!name || name.length < 3) return false;
+  if (/^(?:رسول|النبي|نبي)$/.test(name)) return false;
+  // A known single-word name (سفيان، مسدد، الحميدي) is valid even though it
+  // has no nasab/particle to signal that it is a person.
+  if (findNarratorByName(name)) return true;
+  // Reject a segment whose first word is a verb or a clause particle.
+  const first = name.split(" ")[0] ?? "";
+  if (NAME_STOP_WORDS.has(first)) return false;
+  // Require a name particle, a definite article, or at least two words.
+  const words = name.split(" ");
+  return (
+    words.length >= 2 ||
+    name.startsWith("ال") ||
+    /^(?:أبو|ابو|أبي|ابي|ابن|بن|عبد)/.test(name)
+  );
+}
+
+function roleFor(entry: NarratorEntry | undefined): NarratorRole {
+  if (!entry) return "unknown";
+  if (entry.id === "prophet" || entry.generation === "Prophet") return "prophet";
+  if (entry.generation === "Companion") return "companion";
+  return "narrator";
 }
 
 function extractNarratorsFromChain(chainText: string): Array<{ name: string; verb: string }> {
-  const normalized = stripTashkeel(chainText);
-  const result: Array<{ name: string; verb: string }> = [];
+  const normalized = normalizeChain(chainText);
+  const matches: Array<{ verb: string; index: number; end: number }> = [];
 
-  // Split on transmission verbs (normalized)
-  const verbPattern = /(حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|أنبأني|سمعت|عن)\s+/g;
-  const parts: Array<{ verb: string; text: string }> = [];
-  let lastIndex = 0;
-  let match;
-
-  while ((match = verbPattern.exec(normalized)) !== null) {
-    const verb = match[1];
-    const afterVerb = normalized.slice(match.index + match[0].length);
-
-    // Extract name: take words until we hit قال, ،, or another verb marker
-    const nameEnd = afterVerb.search(/\s*[،,]\s*(قال|حدثنا|حدثني|أخبرنا|أخبرني|سمعت|عن\s)/);
-    const rawName = nameEnd > 0
-      ? afterVerb.slice(0, nameEnd).trim()
-      : afterVerb.slice(0, 60).split(/[،,]/)[0].trim();
-
-    // Clean noise words
-    const cleanWords = rawName.split(/\s+/).filter((w) => !NOISE_WORDS.has(w));
-    const cleanName = cleanWords.slice(0, 6).join(" ").trim();
-
-    if (cleanName.length > 2) {
-      parts.push({ verb, text: cleanName });
-    }
-    lastIndex = match.index;
+  TRANSMISSION_RE.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = TRANSMISSION_RE.exec(normalized)) !== null) {
+    matches.push({
+      verb: match[1]!,
+      index: match.index,
+      end: match.index + match[0].length,
+    });
   }
 
-  return parts.map((p) => ({ name: p.text, verb: p.verb }));
+  const found: Array<{ name: string; verb: string }> = [];
+  for (let i = 0; i < matches.length; i += 1) {
+    const current = matches[i]!;
+    const next = matches[i + 1];
+    const segment = normalized.slice(current.end, next ? next.index : normalized.length);
+    const name = cleanNameSegment(segment);
+    if (looksLikeName(name)) {
+      found.push({ name, verb: current.verb });
+    }
+  }
+
+  return found;
 }
 
 function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string): {
@@ -136,7 +234,10 @@ function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string)
     else if (reliability === "Da'if Jiddan") score = 1;
     else if (reliability === "Matruk") score = 0;
     else if (reliability === "Kadhdhab" || reliability === "Wadda'") score = -1;
-    else if (reliability === "Companion") score = 10;
+    // The Prophet ﷺ, Companions, and the trustworthy link are all above
+    // reproach for this purpose; treating the Prophet as a Companion was the
+    // old bug this branch replaces.
+    else if (reliability === "Prophet" || reliability === "Companion") score = 10;
 
     if (score < weakestScore) {
       weakestScore = score;
@@ -144,23 +245,24 @@ function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string)
     }
 
     if (weaknessReason) defects.push(`${n.entry.name}: ${weaknessReason}`);
-    if (reliability === "Companion") {
-      // No issues
-    } else if (n.entry.transmissionMethod?.includes("tadlis")) {
+    if (
+      reliability !== "Companion" &&
+      reliability !== "Prophet" &&
+      n.entry.transmissionMethod?.includes("tadlis")
+    ) {
       defects.push(`${n.entry.name}: known for tadlis (concealing hearing) — chain method requires examination`);
     }
   }
 
-  // Check for 'an-'an (mu'an'an) chains — potential weakness
   const anChain = narrators.filter((n) => n.transmissionVerb === "عن").length;
   if (anChain > 2 && narrators.length > 0) {
-    defects.push(`Chain uses multiple 'an (عن) transmissions — scholars examine whether narrators confirmed actual hearing`);
+    defects.push("Chain uses multiple 'an (عن) transmissions — scholars examine whether narrators confirmed actual hearing");
   }
 
-  let grade = hadithGrade; // start with the given grade
+  let grade = hadithGrade;
   let analysis = "";
 
-  if (weakestScore === 10) {
+  if (weakestScore >= 10) {
     analysis = "All narrators in this chain are highly reliable (thiqa/thabt). The isnad meets the highest standards.";
   } else if (weakestScore >= 8) {
     analysis = "The chain contains trustworthy narrators. Minor variations in precision do not affect authenticity.";
@@ -177,7 +279,7 @@ function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string)
     analysis = `The chain contains an abandoned narrator (matruk) — ${weakestNarrator?.entry?.name ?? "unknown"}. This narrator was accused of lying or fabricating. The hadith is considered Da'if Jiddan or Matruk.`;
     grade = "Da'if Jiddan";
   } else {
-    analysis = `The chain contains a fabricator. This hadith is considered Mawdu' (fabricated).`;
+    analysis = "The chain contains a fabricator. This hadith is considered Mawdu' (fabricated).";
     grade = "Mawdu'";
   }
 
@@ -188,29 +290,48 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
   const { chain, main } = splitChainAndText(arabicText);
   const extracted = extractNarratorsFromChain(chain);
 
-  const parsed: ParsedNarrator[] = extracted.map((e, i) => ({
-    rawName: e.name,
-    rawNameArabic: e.name,
-    entry: findNarratorByName(e.name),
-    position: i + 1,
-    transmissionVerb: e.verb,
-  }));
+  const parsed: ParsedNarrator[] = [];
+  const seen = new Set<string>();
 
-  // Always add the Prophet ﷺ at the end if not already present
-  const hasProphet = parsed.some((n) => n.entry?.id === "prophet");
-  if (!hasProphet && narrator) {
-    // The Companion who narrated to the first link
-    const companionEntry = findNarratorByName(narrator);
-    if (companionEntry && !parsed.some((p) => p.entry?.id === companionEntry.id)) {
-      parsed.push({
-        rawName: narrator,
-        rawNameArabic: companionEntry?.nameArabic ?? narrator,
-        entry: companionEntry,
-        position: parsed.length + 1,
-        transmissionVerb: "عن",
-      });
-    }
-    // Add Prophet
+  for (const item of extracted) {
+    const entry = findNarratorByName(item.name);
+    const key = entry?.id ?? item.name;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    parsed.push({
+      rawName: entry?.name ?? item.name,
+      rawNameArabic: entry?.nameArabic ?? item.name,
+      entry,
+      position: parsed.length + 1,
+      transmissionVerb: item.verb,
+      role: roleFor(entry),
+    });
+  }
+
+  // The record-level narrator field names the Companion who received the
+  // hadith. Some chains abbreviate or omit that link; add it rather than
+  // silently dropping a Companion.
+  const narratorEntry = narrator ? findNarratorByName(narrator) : undefined;
+  const companionKey = narratorEntry?.id ?? (narrator || "");
+  const hasCompanion = parsed.some(
+    (n) =>
+      n.role === "companion" ||
+      (companionKey && (n.entry?.id === companionKey || n.rawName === narrator)),
+  );
+  if (!hasCompanion && narrator && parsed.every((n) => n.role !== "prophet")) {
+    parsed.push({
+      rawName: narratorEntry?.name ?? narrator,
+      rawNameArabic: narratorEntry?.nameArabic ?? narrator,
+      entry: narratorEntry,
+      position: parsed.length + 1,
+      transmissionVerb: "عن",
+      role: narratorEntry ? roleFor(narratorEntry) : "companion",
+    });
+    seen.add(companionKey);
+  }
+
+  // Close the chain with the Prophet ﷺ, but never call him a Companion.
+  if (!parsed.some((n) => n.role === "prophet")) {
     const prophetEntry = findNarratorByName("النبي");
     parsed.push({
       rawName: "Prophet Muhammad ﷺ",
@@ -218,8 +339,14 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
       entry: prophetEntry,
       position: parsed.length + 1,
       transmissionVerb: "سمعت",
+      role: "prophet",
     });
   }
+
+  // Re-number after any insertions.
+  parsed.forEach((n, i) => {
+    n.position = i + 1;
+  });
 
   const { grade, analysis, defects } = calculateOverallGrade(parsed, existingGrade);
   const weakestLink = parsed.find((n) => {
@@ -237,3 +364,5 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
     defects,
   };
 }
+
+export { VERB_QUALITY };

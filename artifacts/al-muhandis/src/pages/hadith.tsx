@@ -246,7 +246,7 @@ export default function HadithPage() {
               })}
             </div>
             <p className="text-[11px] text-muted-foreground mt-2 text-center">
-              Hover a grade to read its definition · Counts for Abu Dawud, Tirmidhi, Nasa'i &amp; Ibn Majah are scholarly estimates (Al-Albani's Silsilah) · Individual hadith grades load when you open a hadith
+              Counts are taken from the {summary?.totalHadiths?.toLocaleString() ?? "imported"} narrations currently in the corpus, not from estimates. “—” means zero rows carry that grade. Ḥasan Ṣaḥīḥ and Ḍaʿīf Jiddan are derived from each narration's preserved grading text.
             </p>
           </div>
         )}

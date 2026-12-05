@@ -122,12 +122,12 @@ export default function HadithGradePage() {
         </div>
       </motion.div>
 
-      {/* Indexing notice */}
+      {/* Counting notice */}
       {indexing && (
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center gap-2">
-          <Loader2 className="w-4 h-4 text-amber-400 animate-spin shrink-0" />
-          <p className="text-xs text-amber-400">
-            Building grade index from {grade === "Sahih" ? "all collections" : "Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah"} — this may take 15–30 seconds on first load, then it's cached.
+        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mb-4 p-3 rounded-xl bg-muted/30 border border-border flex items-center gap-2">
+          <Loader2 className="w-4 h-4 text-muted-foreground animate-spin shrink-0" />
+          <p className="text-xs text-muted-foreground">
+            Counting the imported corpus directly. No estimate table is used.
           </p>
         </motion.div>
       )}
@@ -142,7 +142,14 @@ export default function HadithGradePage() {
       ) : result?.hadiths.length === 0 ? (
         <div className="py-12 text-center">
           <Icon className="w-10 h-10 mx-auto mb-3 opacity-20 text-muted-foreground" />
-          <p className="text-sm text-muted-foreground mb-2">No hadiths found for this grade in the graded collections.</p>
+          <p className="text-sm font-medium text-foreground mb-1">
+            Zero narrations in the imported corpus carry this grade.
+          </p>
+          <p className="text-xs text-muted-foreground mb-2 max-w-md mx-auto leading-relaxed">
+            This is a real zero, not a loading failure. The headline counts now come
+            from the rows actually imported, so this page will populate automatically
+            if a collection containing this grade is added.
+          </p>
           {grade === "Mawdu'" && (
             <div className="mt-4 max-w-sm mx-auto text-left p-4 rounded-xl border border-rose-500/20 bg-rose-500/5">
               <p className="text-xs font-semibold text-rose-400 mb-1">Why is this empty?</p>

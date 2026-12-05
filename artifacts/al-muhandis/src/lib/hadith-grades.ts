@@ -464,6 +464,15 @@ export const RELIABILITY_GRADES = [
     score: 8,
   },
   {
+    id: "prophet",
+    label: "Prophet (ﷺ)",
+    arabic: "النبي",
+    desc: "The Prophet Muhammad ﷺ — the source of the narration, not a narrator to be graded",
+    color: "text-amber-200",
+    bg: "bg-amber-300/20",
+    score: 10,
+  },
+  {
     id: "companion",
     label: "Companion (ṣaḥābī)",
     arabic: "صحابي",

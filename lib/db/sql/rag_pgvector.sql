@@ -35,5 +35,28 @@ CREATE INDEX IF NOT EXISTS rag_edges_from_relation
 CREATE INDEX IF NOT EXISTS rag_edges_to_relation
   ON rag_edges (to_chunk_id, relation);
 
+-- ── Content search indexes ───────────────────────────────────────────────────
+-- The reader/search API uses ILIKE '%term%', which needs trigram indexes on
+-- the content tables to stay fast once the full corpus is imported.
+CREATE INDEX IF NOT EXISTS hadiths_collection_id_idx
+  ON hadiths (collection_id);
+CREATE INDEX IF NOT EXISTS hadiths_collection_number_idx
+  ON hadiths (collection_id, hadith_number);
+CREATE INDEX IF NOT EXISTS hadiths_grade_idx
+  ON hadiths (grade);
+CREATE INDEX IF NOT EXISTS hadiths_translation_trgm
+  ON hadiths USING gin (translation gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hadiths_arabic_trgm
+  ON hadiths USING gin (arabic_text gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS hadiths_narrator_trgm
+  ON hadiths USING gin (narrator gin_trgm_ops);
+
+CREATE INDEX IF NOT EXISTS ayahs_surah_id_idx
+  ON ayahs (surah_id);
+CREATE INDEX IF NOT EXISTS ayahs_translation_trgm
+  ON ayahs USING gin (translation gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS ayahs_arabic_trgm
+  ON ayahs USING gin (arabic_text gin_trgm_ops);
+
 -- Telemetry retention helper (optional, run periodically).
 -- DELETE FROM rag_query_log WHERE created_at < now() - interval '90 days';

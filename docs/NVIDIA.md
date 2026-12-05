@@ -5,10 +5,10 @@ tested in this repository**. It exists so the AI integration can be built on
 facts, not on remembered model names.
 
 Last verified against the live catalog: **2026-12-05**.
-Live provider calls are **not yet tested** because no `NVIDIA_API_KEY` or
-`GEMINI_API_KEY` is present in the deployment. Everything below marked
-“official docs” was read from `build.nvidia.com`; everything marked “blocked”
-has no live result yet.
+**Live NVIDIA chat is Verified** on the production deployment (1 key, fallback
+order NVIDIA → Gemini → OpenAI). Live embedding, rerank, and a forced Gemini
+fallback drill are still unexercised; everything marked “blocked” has no live
+result yet.
 
 > Rule: a model name below is safe to use only with the endpoint shown. If the
 > catalog changes, re-open the linked page before shipping.
@@ -345,7 +345,20 @@ curl -sS https://ai.api.nvidia.com/v1/retrieval/nvidia/nemotron-3.5-rerank-1b/re
 ```
 
 Record the status code, latency, and a one-line excerpt in this file after each
-run. Until then the rows in `docs/STATUS.md` stay **Blocked**.
+run.
+
+### Live results (production, 2026-12-05)
+
+| Check | Result |
+| --- | --- |
+| `/api/status` provider counts | `nvidia.keys: 1`, `gemini.keys: 1`, `configured: true` |
+| Chat target | `nvidia / nvidia/nemotron-3.5-lightning-30b-a3b` |
+| `POST /api/ai/chat` ("Reply with exactly one word: ready") | `200`, SSE `{"content":"ready"}`, then `done` with provider `nvidia`, model `nvidia/nemotron-3.5-lightning-30b-a3b`, and the disclaimer; **3.275 s** |
+| Embedding / rerank | **Not run** (no local key; not yet exercised in production) |
+| Gemini fallback | **Not run** — Gemini is configured and second in order, but no forced-failure drill has been performed |
+
+Commits: `4ab8491` (deployment) / `4edc48a` (docs). Do not treat the Gemini row
+as Verified until a real drill runs.
 
 ---
 
@@ -377,27 +390,27 @@ run. Until then the rows in `docs/STATUS.md` stay **Blocked**.
 
 ---
 
-## 6. Blocked / not yet verified
+## 6. Verified vs still unverified
 
-**Implementation is done and proven by simulation; live calls are still
-Blocked.** Verified without any network account:
+**Implementation is done and proven by simulation; NVIDIA chat is now Verified
+live.** Verified:
 
 - The registry, key pools, retry/backoff, key rotation, model fallback,
   provider fallback, streaming fallback, circuit breaker, and non-secret status
   all pass 8 mocked checks (§3.5).
-- `/api/status` exposes `aiProviders` with **key counts** (0 in the deployed
-  environment) and `/api/ai/chat` returns `503 ai_unavailable` — confirmed on
-  the live deployment.
+- Live deployment `4ab8491`: `/api/status` reports `nvidia.keys: 1`,
+  `gemini.keys: 1`, `configured: true`, and chat target
+  `nvidia/nemotron-3.5-lightning-30b-a3b`.
+- Live `POST /api/ai/chat` returned `{"content":"ready"}` with provider
+  `nvidia`, the model above, and the disclaimer in **3.275 s**.
 
 Not verified, and therefore not claimed:
 
-- **Live deployment check (commit `b99bd81`):** `/api/status` reports
-  `aiProviders.providers.nvidia.keys: 0` and `gemini.keys: 0`; `/api/ai/chat`
-  returns `503 ai_unavailable`. The Vercel environment must contain
-  `NVIDIA_API_KEY` and `GEMINI_API_KEY` (Production) and a new deployment must
-  be created. Keys pasted into chat are not used by this repository and must be
-  rotated.
-- No live call has been made to any NVIDIA or Gemini endpoint (no key).
+- **Gemini fallback** has not been forced. Gemini is configured and second in
+  the order; run a drill (e.g. temporarily set `AI_PROVIDER_ORDER=gemini` or
+  force the target in a test) before marking it Verified.
+- **Embeddings and rerank** have not been called live. `rag-index` therefore
+  ran with `--no-embeddings` (lexical only).
 - The exact free quota, rate limits, and current trial credit balance are **not**
   verified here. Read the NVIDIA API Trial Terms and your account dashboard;
   do not advertise “unlimited free”.
@@ -407,5 +420,5 @@ Not verified, and therefore not claimed:
 - Gemini model IDs are intentionally not pinned in this document; set
   `GEMINI_MODEL` from the models available to your key.
 
-When a key is added, run §4, record the status/latency here, and only then move
-the AI rows in `docs/STATUS.md` from Blocked to Verified.
+Before marking a row Verified, run the matching command in §4 and record the
+status/latency here.

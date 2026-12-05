@@ -21,6 +21,7 @@ should look like:
   "database": true,
   "databaseConfigured": true,
   "databaseHealth": { "reachable": true, "schemaReady": true },
+  "content": { "surahs": 114, "ayahs": 6236, "hadiths": 36432 },
   "aiProviders": {
     "configured": true,
     "providers": {
@@ -82,12 +83,26 @@ pnpm --filter @workspace/scripts seed
 # 4. Import the full Quran (6,236 ayahs) from QuranEnc
 pnpm --filter @workspace/scripts seed-quran-api
 
-# 5. Import the full hadith mirror (optional but recommended)
+# 5. Import the full hadith mirror (36,432 hadiths across 7 collections)
 pnpm --filter @workspace/scripts seed-hadiths-cdn
+#    or only some collections:
+# pnpm --filter @workspace/scripts seed-hadiths-cdn bukhari muslim
 
 # 6. Build the retrieval index (needs NVIDIA_API_KEY or OPENAI_API_KEY)
 pnpm --filter @workspace/scripts rag-index
 ```
+
+After the seed the database holds:
+
+| Table | Rows |
+| --- | --- |
+| `surahs` | 114 |
+| `ayahs` | 6,236 |
+| `hadiths` | 36,432 |
+| `hadiths` by collection | bukhari 7,589 · muslim 7,563 · nasai 5,765 · abu-dawud 5,274 · ibn-majah 4,343 · tirmidhi 3,998 · malik 1,858 · nawawi-40 42 |
+
+`/api/status` now includes a `content` block with these live counts, so the
+deployment can be checked without shelling into the database.
 
 Then reload `/api/status`:
 

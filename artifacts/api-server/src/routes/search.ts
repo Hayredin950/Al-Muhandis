@@ -1,8 +1,117 @@
 import { Router, type IRouter } from "express";
-import { ilike, or } from "drizzle-orm";
+import { ilike, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
 import { db, ayahsTable, hadithsTable, surahsTable, hadithCollectionsTable } from "@workspace/db";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import { chatWithFallback } from "@workspace/integrations-openai-ai-server";
 import { SearchQueryParams } from "@workspace/api-zod";
+
+const hasArabic = /[\u0600-\u06FF]/;
+const ARABIC_MARKS = /[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g;
+const ARABIC_ALEFS = /[أإآٱ]/g;
+
+const AI_DISCLAIMER =
+  "AI-assisted answer. Not a fatwa. Verify with the cited sources.";
+
+/**
+ * Normalise Arabic for search: strip harakat and Quranic annotation marks,
+ * and fold alef variants to a bare alef. This lets a plain query like
+ * "الرحمة" match the vowelised Quranic text "ٱلرَّحۡمَة".
+ */
+function bareArabic(term: string): string {
+  return term
+    .replace(ARABIC_MARKS, "")
+    .replace(ARABIC_ALEFS, "ا")
+    .replace(/اة/g, "وة");
+}
+
+function arabicExpr(column: AnyColumn, term: string): SQL {
+  return sql`replace(regexp_replace(regexp_replace(${column}, '[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]', '', 'g'), '[أإآٱ]', 'ا', 'g'), 'اة', 'وة') ILIKE ${`%${bareArabic(term)}%`}`;
+}
+
+// Words that carry no retrieval value in natural-language questions.
+const STOPWORDS = new Set([
+  "the", "a", "an", "and", "or", "of", "to", "in", "on", "at", "for", "with",
+  "from", "by", "is", "are", "was", "were", "be", "been", "being", "who",
+  "whom", "whose", "which", "that", "this", "these", "those", "it", "its",
+  "he", "she", "they", "them", "his", "her", "their", "there", "here",
+  "what", "when", "where", "why", "how", "all", "any", "some", "such",
+  "about", "into", "over", "under", "after", "before", "between", "during",
+  "do", "does", "did", "can", "could", "should", "would", "will", "shall",
+  "may", "might", "must", "not", "no", "than", "then", "so", "if", "as",
+  "also", "very", "just", "more", "most", "other", "same", "own", "only",
+  "me", "my", "we", "our", "you", "your", "us", "i",
+]);
+
+/**
+ * Small synonym map for the natural-language questions users actually type.
+ * Synonyms only widen retrieval; the final ranking still requires a real
+ * token overlap with the source text, so this cannot invent a result.
+ */
+const SYNONYMS: Record<string, string[]> = {
+  people: ["person", "persons", "man", "men", "human"],
+  person: ["people", "persons", "man", "men"],
+  shade: ["shadow", "shadows"],
+  shadow: ["shade", "shadows"],
+  throne: ["arsh"],
+  prayer: ["salah", "salat", "prayers"],
+  salah: ["prayer", "salat"],
+  fast: ["fasting", "sawm"],
+  fasting: ["fast", "sawm"],
+  charity: ["sadaqah", "zakat", "almsgiving"],
+  patience: ["sabr", "patient"],
+  paradise: ["jannah", "heaven"],
+  hell: ["jahannam", "fire"],
+  mercy: ["rahmah", "merciful"],
+  forgiveness: ["forgive", "pardon"],
+  intention: ["niyyah", "intentions"],
+  knowledge: ["ilm", "learn"],
+  parents: ["mother", "father"],
+  marriage: ["marry", "nikah", "wife", "husband"],
+  death: ["died", "dying", "deceased"],
+};
+
+function tokenize(query: string): string[] {
+  const raw = query
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}']+/u)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && !STOPWORDS.has(t));
+
+  const expanded: string[] = [];
+  for (const token of raw) {
+    expanded.push(token);
+    for (const synonym of SYNONYMS[token] ?? []) expanded.push(synonym);
+  }
+  // Keep the original token order, de-duplicate, and cap the query size.
+  return [...new Set(expanded)].slice(0, 16);
+}
+
+function tokenCondition(column: AnyColumn, term: string): SQL {
+  return hasArabic.test(term)
+    ? arabicExpr(column, term)
+    : ilike(column, `%${term}%`);
+}
+
+function rowTokens(row: Record<string, unknown>): string {
+  return [
+    row.translation,
+    row.arabicText,
+    row.transliteration,
+    row.narrator,
+    row.collectionName,
+  ]
+    .filter((v): v is string => typeof v === "string")
+    .join(" ")
+    .toLowerCase();
+}
+
+function scoreMatch(haystack: string, tokens: string[]): number {
+  let hits = 0;
+  for (const token of tokens) {
+    const needle = hasArabic.test(token) ? bareArabic(token) : token;
+    if (haystack.includes(needle)) hits += 1;
+  }
+  return hits;
+}
 
 const router: IRouter = Router();
 
@@ -15,6 +124,12 @@ router.get("/search", async (req, res): Promise<void> => {
 
   const { q, type } = query.data;
   const searchType = type ?? "all";
+  const tokens = tokenize(q);
+  const effectiveTokens = tokens.length > 0 ? tokens : [q.toLowerCase()];
+  const minimumHits = Math.max(
+    1,
+    Math.ceil(Math.min(effectiveTokens.length, 8) * 0.25),
+  );
 
   type AyahResult = {
     id: number; surahId: number; surahName: string; ayahNumber: number;
@@ -32,86 +147,101 @@ router.get("/search", async (req, res): Promise<void> => {
   let aiInsight: string | null = null;
 
   if (searchType === "all" || searchType === "quran") {
+    const surahs = await db.select().from(surahsTable);
+    const surahByDbId = new Map(surahs.map((s) => [s.id, s]));
+
+    // Broad OR retrieval, then rank in application code. Requiring every word
+    // to appear verbatim made natural questions return zero even when the
+    // narration used "persons" instead of "people" and "shade" for "shadow".
     const foundAyahs = await db
       .select()
       .from(ayahsTable)
       .where(
         or(
-          ilike(ayahsTable.translation, `%${q}%`),
-          ilike(ayahsTable.transliteration, `%${q}%`)
-        )
+          ...effectiveTokens.flatMap((token) => [
+            tokenCondition(ayahsTable.translation, token),
+            tokenCondition(ayahsTable.transliteration, token),
+            tokenCondition(ayahsTable.arabicText, token),
+          ]),
+        ),
       )
-      .limit(15);
+      .limit(120);
 
-    const surahs = await db.select().from(surahsTable);
-    ayahs = foundAyahs.map((ayah) => {
-      const surah = surahs.find((s) => s.id === ayah.surahId);
-      return { ...ayah, surahName: surah?.nameTransliterated ?? "" };
-    });
-
-    // Also search by surah name
-    if (ayahs.length < 3) {
-      const surahNameMatches = surahs.filter(s =>
-        s.nameTransliterated.toLowerCase().includes(q.toLowerCase()) ||
-        s.nameEnglish.toLowerCase().includes(q.toLowerCase()) ||
-        s.nameArabic.includes(q)
-      );
-      for (const surah of surahNameMatches.slice(0, 3)) {
-        const surahAyahs = await db.select().from(ayahsTable)
-          .where(ilike(ayahsTable.translation, `%${q}%`))
-          .limit(3);
-        for (const ayah of surahAyahs) {
-          if (!ayahs.find(a => a.id === ayah.id)) {
-            ayahs.push({ ...ayah, surahName: surah.nameTransliterated });
-          }
-        }
-      }
-    }
+    ayahs = foundAyahs
+      .map((ayah) => {
+        const surah = surahByDbId.get(ayah.surahId);
+        return {
+          ...ayah,
+          // The Quran reader routes by surah *number*; exposing the DB's
+          // internal id here sent every search result to /quran/115.
+          surahId: surah?.number ?? ayah.surahId,
+          surahName: surah?.nameTransliterated ?? "",
+        };
+      })
+      .map((ayah) => ({ row: ayah, score: scoreMatch(rowTokens(ayah), effectiveTokens) }))
+      .filter(({ score }) => score >= minimumHits)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 15)
+      .map(({ row }) => row);
   }
 
   if (searchType === "all" || searchType === "hadith") {
-    const searchLimit = parseInt(String((req as { query?: Record<string, string> }).query?.limit ?? "20"), 10);
-    const searchPage = parseInt(String((req as { query?: Record<string, string> }).query?.page ?? "1"), 10);
-    const searchOffset = (searchPage - 1) * searchLimit;
+    const collections = await db.select().from(hadithCollectionsTable);
+    const nameById = new Map(collections.map((c) => [c.id, c.name]));
 
     const foundHadiths = await db
       .select()
       .from(hadithsTable)
       .where(
         or(
-          ilike(hadithsTable.translation, `%${q}%`),
-          ilike(hadithsTable.narrator, `%${q}%`)
-        )
+          ...effectiveTokens.flatMap((token) => [
+            tokenCondition(hadithsTable.translation, token),
+            tokenCondition(hadithsTable.arabicText, token),
+            tokenCondition(hadithsTable.narrator, token),
+          ]),
+        ),
       )
-      .limit(searchLimit)
-      .offset(searchOffset);
+      .limit(200);
 
-    const collections = await db.select().from(hadithCollectionsTable);
-    hadiths = foundHadiths.map((h) => {
-      const collection = collections.find((c) => c.id === h.collectionId);
-      return { ...h, collectionName: collection?.name ?? h.collectionId, topics: h.topics ?? [] };
-    });
+    const phrase = q.toLowerCase().trim();
+    hadiths = foundHadiths
+      .map((h) => {
+        const row = {
+          ...h,
+          collectionName: nameById.get(h.collectionId) ?? h.collectionId,
+          topics: h.topics ?? [],
+        };
+        const haystack = rowTokens(row);
+        const phraseBonus = phrase.length > 4 && haystack.includes(phrase) ? 3 : 0;
+        return { row, score: scoreMatch(haystack, effectiveTokens) + phraseBonus };
+      })
+      .filter(({ score }) => score >= minimumHits)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 30)
+      .map(({ row }) => row);
   }
 
-  // AI Semantic Search when keyword results are sparse
+  // AI insight when keyword results are sparse — uses the NVIDIA → Gemini →
+  // OpenAI fallback chain, never a hard-coded single provider. The response
+  // carries the exact required disclaimer; the UI must show it beside the text.
   if (ayahs.length + hadiths.length < 3 && q.length > 4) {
     try {
-      const completion = await openai.chat.completions.create({
-        model: "gpt-5-mini",
+      const completion = await chatWithFallback({
         messages: [
           {
             role: "system",
-            content: "You are an Islamic scholar assistant. When given a search query, provide 3-5 direct relevant Quranic verses (with surah:ayah) and 2-3 relevant hadiths that address the topic. Be concise and scholarly.",
+            content:
+              "You are an Islamic research assistant. When given a search query, provide 3-5 directly relevant Quranic verses (with surah:ayah) and 2-3 relevant hadiths that address the topic. Only cite narrations you are confident exist; say when you are unsure. Be concise and scholarly.",
           },
           {
             role: "user",
             content: `Islamic knowledge search: "${q}"\n\nProvide relevant Quran verses and hadiths addressing this topic, with brief explanations.`,
           },
         ],
-        max_completion_tokens: 600,
+        maxTokens: 600,
       });
 
-      aiInsight = completion.choices[0]?.message?.content ?? null;
+      aiInsight = completion.text || null;
     } catch {
       aiInsight = null;
     }
@@ -123,6 +253,7 @@ router.get("/search", async (req, res): Promise<void> => {
     hadiths,
     total: ayahs.length + hadiths.length,
     aiInsight,
+    aiDisclaimer: aiInsight ? AI_DISCLAIMER : undefined,
   });
 });
 

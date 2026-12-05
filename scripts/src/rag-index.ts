@@ -376,7 +376,7 @@ async function main(): Promise<void> {
 
   if (flags.embed && !embeddingsAvailable()) {
     console.warn(
-      "⚠️  No embedding credentials found. Set AI_INTEGRATIONS_OPENAI_API_KEY and AI_INTEGRATIONS_OPENAI_BASE_URL (or OPENAI_API_KEY).",
+      "⚠️  No embedding credentials found. Set NVIDIA_API_KEY (preferred for Arabic), OPENAI_API_KEY, or AI_INTEGRATIONS_OPENAI_API_KEY (+ BASE_URL).",
     );
     console.warn("   Continuing with lexical full-text indexing only.\n");
   }

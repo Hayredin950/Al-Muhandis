@@ -13,7 +13,6 @@ import {
   HADEETHENC_COLLECTION_ID,
   fetchProxyHadith,
   fetchProxyHadithPage,
-  fetchHadithsByGrade,
   fetchHadeethEncProxyPage,
   isHadeethEncCollection,
   type ProxyHadith,
@@ -28,6 +27,27 @@ const router: IRouter = Router();
 
 function isProxyCollection(collectionId: string): boolean {
   return collectionId in PROXY_COLLECTIONS || isHadeethEncCollection(collectionId);
+}
+
+async function countDbHadiths(collectionId: string): Promise<number> {
+  const [row] = await db
+    .select({ count: sql<number>`cast(count(*) as int)` })
+    .from(hadithsTable)
+    .where(eq(hadithsTable.collectionId, collectionId));
+  return row?.count ?? 0;
+}
+
+async function findDbHadith(collectionId: string, hadithNumber: string) {
+  const [row] = await db
+    .select()
+    .from(hadithsTable)
+    .where(
+      and(
+        eq(hadithsTable.collectionId, collectionId),
+        eq(hadithsTable.hadithNumber, hadithNumber),
+      ),
+    );
+  return row ?? null;
 }
 
 const HADEETHENC_COLLECTION_BASE = {
@@ -114,78 +134,187 @@ function extractDefectsFromReason(gradeReason: string): string[] {
   return defects;
 }
 
+/**
+ * Grades are stored in a small canonical set because the source editions use
+ * different English wordings. Two important sub-grades survive only in the
+ * preserved `grade_reason` text:
+ *   - "Da'if Jiddan" (very weak) was written by the source as "very weak",
+ *     "very daif", "extremely weak", or "da'if jiddan".
+ *   - "Hasan Sahih" appears in Tirmidhi-type gradings as "hasan sahih".
+ * Deriving them here keeps the headline numbers tied to the rows actually in
+ * the database instead of the old hand-written estimate table.
+ */
+const VERY_WEAK_RE = "(jiddan|very weak|very daif|extremely weak|extremely daif)";
+const HASAN_SAHIH_RE = "hasan[[:space:]]+sahih";
+
+function canonicalGrade(grade: string): string {
+  const g = grade.trim().toLowerCase().replace(/[’`]/g, "'");
+  const map: Record<string, string> = {
+    "sahih": "Sahih",
+    "hasan": "Hasan",
+    "hasan sahih": "Hasan Sahih",
+    "da'if": "Da'if",
+    "daif": "Da'if",
+    "da'if jiddan": "Da'if Jiddan",
+    "daif jiddan": "Da'if Jiddan",
+    "munkar": "Munkar",
+    "matruk": "Matruk",
+    "mawdu'": "Mawdu'",
+    "mawdu": "Mawdu'",
+    "mawdhu": "Mawdu'",
+    "mursal": "Mursal",
+    "munqati'": "Munqati'",
+    "munqati": "Munqati'",
+    "shadh": "Shadh",
+    "unknown": "Unknown",
+  };
+  return map[g] ?? grade;
+}
+
+function gradeCondition(grade: string) {
+  const canonical = canonicalGrade(grade);
+  if (canonical === "Da'if Jiddan") {
+    return and(
+      eq(hadithsTable.grade, "Da'if"),
+      sql`lower(coalesce(${hadithsTable.gradeReason}, '')) ~ ${VERY_WEAK_RE}`,
+    )!;
+  }
+  if (canonical === "Hasan Sahih") {
+    return and(
+      eq(hadithsTable.grade, "Hasan"),
+      sql`lower(coalesce(${hadithsTable.gradeReason}, '')) ~ ${HASAN_SAHIH_RE}`,
+    )!;
+  }
+  return eq(hadithsTable.grade, canonical);
+}
+
+// Totals are DB-only. Counting proxy/estimate collections here produced an
+// inflated headline (72k) that did not match the 36k rows users could open.
 router.get("/hadith/summary", async (_req, res): Promise<void> => {
-  const [collections, gradeCounts, narrators] = await Promise.all([
-    db.select().from(hadithCollectionsTable),
+  const [importedCollections, gradeCounts, derivedCounts, narratorCount] = await Promise.all([
+    db.selectDistinct({ collectionId: hadithsTable.collectionId }).from(hadithsTable),
     db.select({
       grade: hadithsTable.grade,
       count: sql<number>`cast(count(*) as int)`,
     }).from(hadithsTable).groupBy(hadithsTable.grade),
-    db.select().from(narratorsTable),
+    Promise.all([
+      db.select({ count: sql<number>`cast(count(*) as int)` }).from(hadithsTable)
+        .where(gradeCondition("Da'if Jiddan")),
+      db.select({ count: sql<number>`cast(count(*) as int)` }).from(hadithsTable)
+        .where(gradeCondition("Hasan Sahih")),
+    ]),
+    db.select({ count: sql<number>`cast(count(distinct ${hadithsTable.narrator}) as int)` })
+      .from(hadithsTable),
   ]);
 
   const totalDbHadiths = gradeCounts.reduce((sum, r) => sum + r.count, 0);
-  const proxyTotal = Object.values(PROXY_COLLECTIONS).reduce((sum, c) => sum + c.total, 0);
+  const gradeMap = new Map(gradeCounts.map((r) => [r.grade, r.count]));
+  const count = (key: string, ...aliases: string[]) =>
+    [key, ...aliases].reduce((sum, k) => sum + (gradeMap.get(k) ?? 0), 0);
 
-  // Aggregate grade estimates from all proxy collections using scholarly grade distributions
-  const proxyGrades = new Map<string, number>();
-  for (const [, estimates] of Object.entries(COLLECTION_GRADE_ESTIMATES)) {
-    for (const [grade, count] of Object.entries(estimates)) {
-      proxyGrades.set(grade, (proxyGrades.get(grade) ?? 0) + count);
-    }
-  }
-
-  const gradeMap = new Map<string, number>();
-  for (const r of gradeCounts) {
-    gradeMap.set(r.grade, r.count);
-  }
-
-  const merge = (key: string, ...aliases: string[]) => {
-    let total = gradeMap.get(key) ?? 0;
-    for (const a of aliases) total += gradeMap.get(a) ?? 0;
-    return total + (proxyGrades.get(key) ?? 0);
-  };
+  const daifJiddan = derivedCounts[0]?.[0]?.count ?? 0;
+  const hasanSahih = derivedCounts[1]?.[0]?.count ?? 0;
 
   res.json({
-    totalCollections: collections.length,
-    totalHadiths: totalDbHadiths + proxyTotal,
-    totalNarrators: narrators.length,
+    totalCollections: importedCollections.length,
+    totalHadiths: totalDbHadiths,
+    totalNarrators: narratorCount[0]?.count ?? 0,
     gradeBreakdown: {
-      sahih:      merge("Sahih"),
-      hasan:      merge("Hasan"),
-      hasanSahih: merge("Hasan Sahih"),
-      daif:       merge("Da'if"),
-      daifJiddan: merge("Da'if Jiddan"),
-      munkar:     merge("Munkar"),
-      matruk:     merge("Matruk"),
-      mawdu:      merge("Mawdu'", "Mawdu"),
-      mursal:     merge("Mursal"),
-      munqati:    merge("Munqati'", "Munqati"),
-      shadh:      merge("Shadh"),
-      unknown:    merge("Unknown"),
+      sahih: count("Sahih"),
+      hasan: Math.max(0, count("Hasan") - hasanSahih),
+      hasanSahih,
+      daif: Math.max(0, count("Da'if", "Daif") - daifJiddan),
+      daifJiddan,
+      munkar: count("Munkar"),
+      matruk: count("Matruk"),
+      mawdu: count("Mawdu'", "Mawdu", "Mawdhu"),
+      mursal: count("Mursal"),
+      munqati: count("Munqati'", "Munqati"),
+      shadh: count("Shadh"),
+      unknown: count("Unknown"),
     },
-    gradeNote: "Grade distribution for Abu Dawud, Tirmidhi, Nasa'i, and Ibn Majah is based on scholarly estimates (Al-Albani's Silsilah and collection-level analysis). Individual hadith grades are available when viewing each hadith.",
+    gradeNote:
+      "Totals come only from the imported collections. Bukhari and Muslim are graded Sahih by scholarly consensus; other collections use the per-hadith grades in their source edition. “Da'if Jiddan” and “Ḥasan Ṣaḥīḥ” are derived from the preserved grading text of each narration.",
   });
 });
 
-// Filter hadiths by grade (builds grade index from CDN bulk download on first call)
+// Filter hadiths by grade. DB-only: an empty grade is a real zero in this
+// corpus, not a reason to serve an unrelated estimate.
 router.get("/hadith/by-grade/:grade", async (req, res): Promise<void> => {
   const grade = decodeURIComponent(String(req.params.grade));
   const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10));
   const limit = Math.min(20, Math.max(5, parseInt(String(req.query.limit ?? "15"), 10)));
   const collection = req.query.collection ? String(req.query.collection) : undefined;
 
-  const result = await fetchHadithsByGrade(grade, page, limit, collection);
-  res.json(result);
+  const conditions = [gradeCondition(grade)];
+  if (collection) conditions.push(eq(hadithsTable.collectionId, collection));
+  const where = and(...conditions);
+
+  const [countRow, collections] = await Promise.all([
+    db
+      .select({ count: sql<number>`cast(count(*) as int)` })
+      .from(hadithsTable)
+      .where(where),
+    db.select().from(hadithCollectionsTable),
+  ]);
+  const dbTotal = countRow?.[0]?.count ?? 0;
+
+  const rows = dbTotal > 0
+    ? await db.select().from(hadithsTable).where(where)
+        .orderBy(
+          hadithsTable.collectionId,
+          sql`nullif(regexp_replace(${hadithsTable.hadithNumber}, '[^0-9.].*$', ''), '')::numeric nulls last`,
+          hadithsTable.hadithNumber,
+        )
+        .limit(limit)
+        .offset((page - 1) * limit)
+    : [];
+
+  const nameById = new Map(collections.map((c) => [c.id, c.name]));
+  res.json({
+    hadiths: rows.map((h) => ({
+      ...h,
+      id: String(h.id),
+      collectionName: nameById.get(h.collectionId) ?? h.collectionId,
+      topics: h.topics ?? [],
+    })),
+    total: dbTotal,
+    page,
+    limit,
+    grade: canonicalGrade(grade),
+    source: "database",
+    note:
+      dbTotal === 0
+        ? "No narration in the imported corpus carries this grade. This is a real zero, not a loading error; the canonical collections do not contain fabricated narrations."
+        : undefined,
+  });
 });
 
-// Per-collection grade stats (from scholarly estimates)
+// Per-collection grade stats — real counts from the imported corpus when
+// available, scholarly estimates only for collections not yet seeded.
 router.get("/hadith/collection-grade-stats/:collectionId", async (req, res): Promise<void> => {
   const { collectionId } = req.params;
+
+  const rows = await db
+    .select({
+      grade: hadithsTable.grade,
+      count: sql<number>`cast(count(*) as int)`,
+    })
+    .from(hadithsTable)
+    .where(eq(hadithsTable.collectionId, collectionId))
+    .groupBy(hadithsTable.grade);
+
+  if (rows.length > 0) {
+    const gradeStats = Object.fromEntries(rows.map((r) => [r.grade, r.count]));
+    const totalHadiths = rows.reduce((sum, r) => sum + r.count, 0);
+    res.json({ collectionId, gradeStats, totalHadiths, hasGradeData: true, source: "database" });
+    return;
+  }
+
   const col = PROXY_COLLECTIONS[collectionId as string];
   if (!col) { res.status(404).json({ error: "Not found" }); return; }
   const gradeStats = COLLECTION_GRADE_ESTIMATES[collectionId as string] ?? {};
-  res.json({ collectionId, gradeStats, totalHadiths: col.total, hasGradeData: col.hasGradeData });
+  res.json({ collectionId, gradeStats, totalHadiths: col.total, hasGradeData: col.hasGradeData, source: "estimate" });
 });
 
 const AUTHENTICITY_ORDER = [
@@ -193,10 +322,19 @@ const AUTHENTICITY_ORDER = [
 ];
 
 router.get("/hadith/collections", async (_req, res): Promise<void> => {
-  const [collections, categories] = await Promise.all([
+  const [collections, categories, counts] = await Promise.all([
     db.select().from(hadithCollectionsTable),
     fetchHadeethEncCategories().catch((): HadeethEncCategory[] => []),
+    db
+      .select({
+        collectionId: hadithsTable.collectionId,
+        count: sql<number>`cast(count(*) as int)`,
+      })
+      .from(hadithsTable)
+      .groupBy(hadithsTable.collectionId),
   ]);
+
+  const countById = new Map(counts.map((c) => [c.collectionId, c.count]));
 
   const curatedTotal = categories
     .filter((category) => !category.parentId)
@@ -207,7 +345,13 @@ router.get("/hadith/collections", async (_req, res): Promise<void> => {
     totalHadiths: curatedTotal,
   };
 
-  const sorted = [...collections].sort((a, b) => {
+  // Only list collections that actually have imported rows, and report the
+  // real row count so the UI never shows a stale/estimated total.
+  const imported = collections
+    .filter((c) => (countById.get(c.id) ?? 0) > 0)
+    .map((c) => ({ ...c, totalHadiths: countById.get(c.id) ?? c.totalHadiths }));
+
+  const sorted = [...imported].sort((a, b) => {
     const ai = AUTHENTICITY_ORDER.indexOf(a.id);
     const bi = AUTHENTICITY_ORDER.indexOf(b.id);
     return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
@@ -284,7 +428,7 @@ router.get("/hadith/collections/:collectionId/hadiths", async (req, res): Promis
 
   const collectionId = params.data.collectionId;
 
-  if (isProxyCollection(collectionId)) {
+  if (isProxyCollection(collectionId) && (await countDbHadiths(collectionId)) === 0) {
     const result = await fetchProxyHadithPage(collectionId, page, limit);
     res.json({
       hadiths: result.hadiths,
@@ -296,11 +440,25 @@ router.get("/hadith/collections/:collectionId/hadiths", async (req, res): Promis
   }
 
   const offset = (page - 1) * limit;
-  const allHadiths = await db.select().from(hadithsTable).where(eq(hadithsTable.collectionId, collectionId));
-  const total = allHadiths.length;
-  const paginated = allHadiths.slice(offset, offset + limit);
-  const collection = await db.select().from(hadithCollectionsTable)
-    .where(eq(hadithCollectionsTable.id, collectionId)).then((r) => r[0]);
+  const [countRow, paginated, collection] = await Promise.all([
+    db
+      .select({ count: sql<number>`cast(count(*) as int)` })
+      .from(hadithsTable)
+      .where(eq(hadithsTable.collectionId, collectionId)),
+    db
+      .select()
+      .from(hadithsTable)
+      .where(eq(hadithsTable.collectionId, collectionId))
+      .orderBy(
+        sql`nullif(regexp_replace(${hadithsTable.hadithNumber}, '[^0-9.].*$', ''), '')::numeric nulls last`,
+        hadithsTable.hadithNumber,
+      )
+      .limit(limit)
+      .offset(offset),
+    db.select().from(hadithCollectionsTable)
+      .where(eq(hadithCollectionsTable.id, collectionId)).then((r) => r[0]),
+  ]);
+  const total = countRow[0]?.count ?? 0;
 
   res.json({
     hadiths: paginated.map((h) => ({
@@ -381,7 +539,23 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
       return;
     }
 
-    // Proxy collections (Bukhari, Muslim)
+    // Seeded proxy collections (Bukhari, Muslim): prefer the database.
+    const seeded = await findDbHadith(collectionId, String(number));
+    if (seeded) {
+      const collection = await db.select().from(hadithCollectionsTable)
+        .where(eq(hadithCollectionsTable.id, seeded.collectionId)).then((r) => r[0]);
+      const isnadChain = buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
+      res.json({
+        ...seeded,
+        id: String(seeded.id),
+        collectionName: collection?.name ?? seeded.collectionId,
+        topics: seeded.topics ?? [],
+        isnadChain,
+      });
+      return;
+    }
+
+    // Proxy collections not yet in the database (CDN fallback)
     if (isProxyCollection(collectionId)) {
       const hadith = await fetchProxyHadith(collectionId, number);
       if (!hadith) { res.status(404).json({ error: "Hadith not found" }); return; }
@@ -426,6 +600,20 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
     const [, collectionId, numberStr] = dashMatch as [string, string, string];
     if (isProxyCollection(collectionId)) {
       const number = parseInt(numberStr, 10);
+      const seeded = await findDbHadith(collectionId, String(number));
+      if (seeded) {
+        const collection = await db.select().from(hadithCollectionsTable)
+          .where(eq(hadithCollectionsTable.id, seeded.collectionId)).then((r) => r[0]);
+        const isnadChain = buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
+        res.json({
+          ...seeded,
+          id: String(seeded.id),
+          collectionName: collection?.name ?? seeded.collectionId,
+          topics: seeded.topics ?? [],
+          isnadChain,
+        });
+        return;
+      }
       const hadith = await fetchProxyHadith(collectionId, number);
       if (hadith) {
         if (isHadeethEncCollection(collectionId)) { res.json(hadith); return; }

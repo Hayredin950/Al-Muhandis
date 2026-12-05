@@ -9,7 +9,8 @@
  *
  * Run: pnpm --filter @workspace/scripts run seed-quran-api
  */
-import { db, surahsTable, ayahsTable } from "@workspace/db";
+import { eq } from "drizzle-orm";
+import { db, surahsTable, ayahsTable, tafseerTable } from "@workspace/db";
 
 const QURANENC_BASE = "https://quranenc.com/api/v1";
 const TRANSLATION_KEY = "english_saheeh";
@@ -129,6 +130,21 @@ async function main() {
   const surahMap = new Map<number, number>();
   for (const surah of surahs) surahMap.set(surah.number, surah.id);
 
+  // Preserve tafsir across the ayah replacement by recording its Quran
+  // reference (surah:ayah) before the old ayah ids disappear.
+  const existingTafsir = await db
+    .select({
+      surahNumber: surahsTable.number,
+      ayahNumber: ayahsTable.ayahNumber,
+      source: tafseerTable.source,
+      arabicText: tafseerTable.arabicText,
+      englishText: tafseerTable.englishText,
+      scholarName: tafseerTable.scholarName,
+    })
+    .from(tafseerTable)
+    .innerJoin(ayahsTable, eq(tafseerTable.ayahId, ayahsTable.id))
+    .innerJoin(surahsTable, eq(ayahsTable.surahId, surahsTable.id));
+
   console.log("🗑️  Clearing existing ayahs...");
   await db.delete(ayahsTable);
 
@@ -175,6 +191,36 @@ async function main() {
     }
 
     totalInserted += values.length;
+  }
+
+  // Re-link the preserved tafsir to the new ayah rows.
+  if (existingTafsir.length > 0) {
+    const freshAyahs = await db
+      .select({
+        id: ayahsTable.id,
+        surahId: ayahsTable.surahId,
+        ayahNumber: ayahsTable.ayahNumber,
+      })
+      .from(ayahsTable);
+    const byRef = new Map(
+      freshAyahs.map((a) => [`${a.surahId}:${a.ayahNumber}`, a.id]),
+    );
+    await db.delete(tafseerTable);
+    let relinked = 0;
+    for (const t of existingTafsir) {
+      const surahId = surahMap.get(t.surahNumber);
+      const ayahId = surahId ? byRef.get(`${surahId}:${t.ayahNumber}`) : undefined;
+      if (!ayahId) continue;
+      await db.insert(tafseerTable).values({
+        ayahId,
+        source: t.source,
+        arabicText: t.arabicText,
+        englishText: t.englishText,
+        scholarName: t.scholarName,
+      });
+      relinked += 1;
+    }
+    console.log(`   Re-linked ${relinked} tafsir entries to the new ayah ids.`);
   }
 
   console.log(`\n✅ Complete! ${totalInserted} ayahs imported into the database.`);

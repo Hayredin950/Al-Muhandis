@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-05T12:20:00Z",
+  "updatedAt": "2026-12-05T18:30:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,16 +19,15 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-024 source catalog and T-021 provider registry are done; next is T-007 (database + keys) and T-003 (evidence-first RAG).",
+  "currentFocus": "T-025 UI/data-quality hardening is code-complete (sidebar, private admin, grade counts, flashcards, isnad, mushaf, Clerk theming); commit and live verification remain.",
   "nextActions": [
     "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
-    "T-007: migrate and seed the configured Postgres (`pnpm --filter @workspace/db push`, then the seed), verify /api/status flips to mode=database, and only then claim full corpus.",
-    "T-021 live drill: add NVIDIA_API_KEY and GEMINI_API_KEY in Vercel (Production), redeploy, confirm key counts > 0, then run the live checks and record status/latency in docs/NVIDIA.md.",
-    "Security: rotate the keys that were pasted into chat; never write them to the repo or logs.",
-    "T-003: build hybrid retrieval (Postgres FTS + pgvector) over the seeded corpus; keep citations mandatory.",
-    "T-004: import emadjumaah/hadith-kg + isnady + Sanadset into narrator/chain tables and build the graph view.",
-    "T-024: keep docs/SOURCES-CATALOG.md current when a source is adopted, rejected, or re-licensed.",
-    "T-023: close the Part 10 page-level verification backlog before marking content Verified."
+    "Commit and push the full-corpus/UI hardening tree; confirm the Vercel deploy matches the new commit.",
+    "Verify live: /api/status, /api/hadith/summary, /api/hadith/by-grade/Da%27if%20Jiddan, /api/hadith/by-grade/Mawdu%27, flashcards, /api/search, isnad Bukhari #1/Abu Dawud #3, /api/quran/ayahs/1, /words, /tafseer, /api/quran/pages/1.",
+    "Confirm /api/collections returns 403/503 unauthenticated and /admin/collections shows the blocked page.",
+    "Check Clerk light/dark popover, own logo, and absence of 'Secured by Clerk'.",
+    "Run a live Gemini fallback drill (AI_PROVIDER_ORDER=gemini or forced target), then record it in docs/NVIDIA.md.",
+    "Build the RAG vector index once an embedding key is available (NVIDIA 2048-d or OpenAI 1536-d)."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",
@@ -44,12 +43,13 @@
     "ci": ".github/workflows/ci.yml"
   },
   "blockers": [
-    "T-007: DATABASE_URL is set and reachable in Vercel, but the schema is not migrated (schemaReady=false) and no corpus is seeded; the API serves the demo subset until `pnpm --filter @workspace/db push` and the seed run.",
-    "T-021/A-038: /api/status reports 0 NVIDIA and 0 Gemini keys. The keys pasted in chat are not visible to the deployment under NVIDIA_API_KEY/GEMINI_API_KEY; they were exposed in chat and should be rotated. Never commit them.",
-    "T-007: Clerk keys exist (CLERK_SECRET_KEY + NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY); the client/server now accept both VITE_ and NEXT_PUBLIC_ names, but the sign-in flow has not been exercised live.",
-    "T-004/T-005 content work needs the migrated, seeded Postgres before live answers can cite the full corpus.",
-    "T-022: the maintainer must send the reply in docs/PARTNERSHIP.md and decide what to ask IslamHouse; the agent must not email on their behalf.",
-    "T-023 Part 10: page-level verification of classical citations, edition checks for narrator data, and the 20-question evaluation set remain before content can be marked Verified."
+    "T-025: the hardening tree is not pushed yet; live verification of the admin 403/503, grade counts, flashcards, put-together mushaf, and Clerk theming follows the deploy.",
+    "T-021: live Gemini fallback has not been forced; NVIDIA chat is Verified (1 key, 3.3 s).",
+    "T-007: Clerk keys exist (CLERK_SECRET_KEY + NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) and the code accepts both names, but the sign-in/sign-out flow has not been exercised live.",
+    "T-007: RAG vector index needs an embedding key; the first pass runs `rag-index --no-embeddings` (lexical only).",
+    "T-022: the maintainer must send the reply in docs/PARTNERSHIP.md; the agent must not email on their behalf.",
+    "T-023 Part 10: page-level verification of classical citations, edition checks, and the 20-question evaluation set remain before content is marked Verified.",
+    "Security: the NVIDIA/Gemini keys and the Neon token were pasted in chat; rotate them when convenient. They are never written to the repo."
   ],
   "envRequired": {
     "buildTime": [
@@ -83,20 +83,26 @@
     ]
   },
   "verified": {
-    "at": "2026-12-05T12:20:00Z",
-    "commit": "27d2cdd (production)",
+    "at": "2026-12-05T18:30:00Z",
+    "commit": "4ab8491 (production) + full-corpus/UI hardening working tree",
     "checks": [
-      "Database configured: /api/status on 27d2cdd reports databaseConfigured=true, reachable=true, schemaReady=false; content routes serve demo with x-al-muhandis-data-mode=demo instead of 500",
-      "Demo fallback verified live: /api/quran/surahs 200, /api/quran/surahs/1/ayahs 200, /api/quran/surahs/3/ayahs 404 demo_subset_limited, /api/hadith/collections 200, /api/search?q=mercy 200 (4 results)",
-      "T-021: 8 mocked provider-fallback checks pass; /api/status exposes aiProviders with zero key counts; /api/ai/chat returns 503 ai_unavailable",
-      "T-024: docs/SOURCES-CATALOG.md evaluates all 173 supplied URLs (160 unique) with HTTP/registry checks, licences, integration paths, and verdicts",
-      "GitHub push to main auto-deployed via the Vercel Git integration; /api/status reports commit 27d2cdd, runtime vercel, environment production",
-      "Hadith references in docs/ISLAMIC-SCIENCE.md verified on sunnah.com: Bukhari 660, 4986, 4987 and Muslim 1031a"
+      "Database migrated and seeded on Neon: 114 surahs, 6,236 ayahs, 36,472 hadiths across 9 imported collections",
+      "Hadith breakdown: bukhari 7,589; muslim 7,563; nasai 5,765; abu-dawud 5,274; ibn-majah 4,343; tirmidhi 3,998; malik 1,858; nawawi-40 42; qudsi 40",
+      "/api/status reports mode=database, schemaReady=true, reachable=true, and live content counts",
+      "Live local API: /api/hadith/collections returns real row totals; bukhari page 1 returns hadith numbers 1,2,3,4 with grade Sahih; /api/hadith/bukhari:1 returns the record with isnad",
+      "Live NVIDIA chat on production 4ab8491: POST /api/ai/chat returned {\"content\":\"ready\"} with provider nvidia, model nvidia/nemotron-3.5-lightning-30b-a3b, disclaimer, 3.275 s",
+      "/api/search?q=mercy returns 15 ayahs + 20 hadiths; Arabic search now folds harakat and alef variants so \"\u0627\u0644\u0631\u062d\u0645\u0629\" matches the vowelised text",
+      "Demo fallback still verified: when the schema was absent the API served the attributed snapshot with x-al-muhandis-data-mode=demo instead of 500",
+      "T-024: docs/SOURCES-CATALOG.md evaluates all 173 supplied URLs (160 unique) plus the follow-up source list in §16.1",
+      "T-021: 8 mocked provider-fallback checks pass",
+      "T-025: api-server and SPA typechecks pass; both production builds pass",
+      "T-025: isnad parser unit run on Bukhari #1 yields Al-Humaidi, Sufyan, Yahya, Muhammad al-Taymi, Alqama, Umar (companion), Prophet (prophet)"
     ]
   },
   "rulesFile": "AGENTS.md",
   "askInboxFile": "USER-ASKS.md",
   "tasksFile": "TASKS.md",
   "sessionFile": "SESSION.md",
-  "continuityDoc": "docs/CONTINUITY.md"
+  "continuityDoc": "docs/CONTINUITY.md",
+  "focus": "T-025 is code-complete; commit/push, confirm the deploy, and verify the live endpoints, admin privacy, and Clerk theming."
 }

@@ -822,6 +822,42 @@ accounted for.** The only entries not usable as supplied are the ones marked
 
 ---
 
+## 16.1 Follow-up sources checked on 2026-12-05
+
+These are the links supplied after the first 173-link audit. Each was checked
+against the job it is supposed to do, not just for reachability.
+
+| Source | Verdict | Live check / decision |
+| --- | --- | --- |
+| `https://api.quran.com/api/v4/verses/by_page/{1..604}` | **Adopt** | Verified page 1 (7 verses) and page 2 (5 verses, lines 3–8). Words include `text_uthmani`, `transliteration`, and `translation`; CORS is `*`. Now powers `/api/quran/pages/:page` and the Mushaf **Page** mode. |
+| `https://api-docs.quran.foundation` | **Reference** | Official documentation for the same API and for OAuth-only endpoints. We use the public v4 read endpoints; no key is required for them. |
+| `https://qul.tarteel.ai` | **Evaluate** | Best source for the 604 QCF per-page fonts and line layouts. Font licensing must be confirmed before self-hosting; the current page mode uses Quran.com line data and local fonts. |
+| `https://github.com/quran/quran.com-frontend-next` | **Reference** | Open-source reference for page navigation, verse menus, and audio sync. Not vendored. |
+| `https://github.com/quran/quran_android` | **Reference** | Reference for 604 page images and offline page storage. Images are exact but heavy and not searchable; text mode remains primary. |
+| `https://github.com/Nodlik/StPageFlip` / `react-pageflip` | **Reference** | Book-turn animation. Deferred: the page layout and navigation are implemented without a new dependency, which keeps the bundle smaller and avoids touch/gesture conflicts. |
+| `https://swiperjs.com` | **Reference** | Swipe navigation alternative. Not needed for the current page controls. |
+| `https://github.com/emadjumaah/hadith` | **Enrichment** | Verified repository: 715,790 hadith, 577,024 linked isnad chains, 49,819 narrator biographies. The SQLite graph is ~1.6 GB (`hadith-kg.db`), so it cannot be imported in a serverless request; needs a one-off ETL into Postgres. The app's local 100-narrator DB remains the current runtime source. |
+| `https://pypi.org/project/isnady/` | **Reference** | CLI/desktop, not a REST API. Its Taqrib narrator list (8,824 entries) is useful as an ETL input, not as a runtime dependency. |
+| Sanadset 650K (`PMC9440281`) | **Enrichment** | CSV corpus with chains; licence and attribution must be recorded before import. |
+| `https://dorar.net` / `dorar-hadith-api` | **Adapter** | Unofficial and rate-limited; useful for Arabic sharh/takhrij enrichment behind a cache, never as the sole grade authority. |
+| `https://github.com/spa5k/tafsir_api` | **Adapter** | Static JSON tafsir editions; useful as an offline fallback. The app currently uses QuranEnc As-Sa'di and shows it verse by verse. |
+| `https://api.quran-tafseer.com` | **Evaluate** | Arabic-only tafsir API; needs a licence/attribution check before production use. |
+| `https://quranenc.com` | **Adopt** | Already the primary translation/tafsir source; Amharic `amharic_sadiq` was verified live and is exposed as `am.sadiq`. |
+| `https://alquran.cloud/api` / `https://everyayah.com` / `https://mp3quran.net/api` | **Adapter** | Audio and text fallbacks. The app's reciter list is local; no key is required. |
+| TTS: Azure, ElevenLabs, Google, Polly, `edge-tts`, Piper, XTTS-v2, Kokoro | **Evaluate** | None is wired into production. Any hadith TTS must first add verified diacritics (Mishkal/CAMeL) and keep the source text unchanged; generation would be labelled AI-assisted. |
+| ASR: Whisper, faster-whisper, Deepgram, AssemblyAI, WhisperLive, Web Speech API | **Evaluate** | Browser Web Speech is already used for voice search. Server transcription is not wired; no audio upload or storage is enabled. |
+| OCR: Tesseract, EasyOCR, PaddleOCR, Florence-2, cloud Vision, Kraken | **Evaluate** | No OCR pipeline is wired. Arabic manuscript scans need human verification before any text enters the corpus. |
+| `https://ui.shadcn.com`, Radix, Tailwind, Lucide, Sonner, cmdk, Vaul | **Adopt** | Already the component foundation. No new UI dependency was added for the mushaf. |
+| TanStack Query, TanStack Virtual, Dexie, Vite PWA | **Adopt / Evaluate** | Query is in use. Virtualisation and IndexedDB caching are planned for very long lists; the current lists are paginated. |
+
+**What changed in the app as a result:** page-by-page Mushaf mode, real word
+data for every ayah, verse-level As-Sa'di tafsir in the reader, and a corrected
+isnad parser. **What did not change:** no 1.6 GB graph was committed, no font
+was self-hosted without a licence check, and no TTS/OCR claim is presented as
+verified.
+
+---
+
 ## 17. Maintenance
 
 1. Re-run the reachability and registry checks when a source is added to the

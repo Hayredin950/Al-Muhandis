@@ -21,6 +21,79 @@ import {
 
 const router: IRouter = Router();
 
+const QURAN_API = "https://api.quran.com/api/v4";
+
+type ResolvedAyah = {
+  ayah: typeof ayahsTable.$inferSelect;
+  surah: typeof surahsTable.$inferSelect;
+};
+
+/**
+ * Resolve an ayah by its database id, falling back to the 1-based global ayah
+ * number. The seeded database assigned global ids that start after the 114
+ * surah rows (surah 1's first ayah is id 115), so `/api/quran/ayahs/1` used to
+ * 404 even though "ayah 1" is perfectly unambiguous. The fallback keeps old
+ * links working without changing the schema.
+ */
+async function resolveAyah(rawId: string | number): Promise<ResolvedAyah | null> {
+  const id = typeof rawId === "number" ? rawId : parseInt(rawId, 10);
+  if (!Number.isFinite(id) || id < 1) return null;
+
+  let [ayah] = await db.select().from(ayahsTable).where(eq(ayahsTable.id, id));
+  if (!ayah && id <= 6236) {
+    [ayah] = await db
+      .select()
+      .from(ayahsTable)
+      .orderBy(ayahsTable.surahId, ayahsTable.ayahNumber)
+      .limit(1)
+      .offset(id - 1);
+  }
+  if (!ayah) return null;
+
+  const [surah] = await db.select().from(surahsTable).where(eq(surahsTable.id, ayah.surahId));
+  if (!surah) return null;
+  return { ayah, surah };
+}
+
+// The page reader needs the translation for every verse on the page. Joining
+// once and caching for ten minutes avoids re-reading 6,236 rows on every turn.
+let ayahMetaCache:
+  | { at: number; map: Map<string, { id: number; translation: string; surahNumber: number; surahName: string }> }
+  | null = null;
+
+async function ayahMeta() {
+  if (ayahMetaCache && Date.now() - ayahMetaCache.at < 10 * 60 * 1000) {
+    return ayahMetaCache.map;
+  }
+  const rows = await db
+    .select({
+      id: ayahsTable.id,
+      ayahNumber: ayahsTable.ayahNumber,
+      translation: ayahsTable.translation,
+      surahNumber: surahsTable.number,
+      surahName: surahsTable.nameTransliterated,
+    })
+    .from(ayahsTable)
+    .innerJoin(surahsTable, eq(ayahsTable.surahId, surahsTable.id));
+
+  const map = new Map(
+    rows.map((row) => [
+      `${row.surahNumber}:${row.ayahNumber}`,
+      {
+        id: row.id,
+        translation: row.translation,
+        surahNumber: row.surahNumber,
+        surahName: row.surahName,
+      },
+    ]),
+  );
+  ayahMetaCache = { at: Date.now(), map };
+  return map;
+}
+
+const pageCache = new Map<number, { at: number; payload: unknown }>();
+const PAGE_CACHE_MS = 6 * 60 * 60 * 1000;
+
 router.get("/quran/summary", async (_req, res): Promise<void> => {
   const surahs = await db.select().from(surahsTable);
   const ayahs = await db.select().from(ayahsTable);
@@ -77,17 +150,178 @@ router.get("/quran/surahs/:surahId/ayahs", async (req, res): Promise<void> => {
 router.get("/quran/ayahs/:ayahId", async (req, res): Promise<void> => {
   const params = GetAyahParams.safeParse({ ayahId: req.params.ayahId });
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
-  const [ayah] = await db.select().from(ayahsTable).where(eq(ayahsTable.id, params.data.ayahId));
-  if (!ayah) { res.status(404).json({ error: "Ayah not found" }); return; }
-  const surah = await db.select().from(surahsTable).where(eq(surahsTable.id, ayah.surahId)).then((r) => r[0]);
-  res.json(withTranslationMeta({ ...ayah, surahName: surah?.nameTransliterated ?? "" }));
+  const resolved = await resolveAyah(params.data.ayahId);
+  if (!resolved) { res.status(404).json({ error: "Ayah not found" }); return; }
+  res.json(
+    withTranslationMeta({
+      ...resolved.ayah,
+      surahName: resolved.surah.nameTransliterated,
+      surahNumber: resolved.surah.number,
+    }),
+  );
 });
+
+type QuranComWord = {
+  position?: number;
+  char_type_name?: string;
+  text_uthmani?: string;
+  text?: string;
+  translation?: { text?: string };
+  transliteration?: { text?: string };
+  root?: string;
+  grammar?: string;
+};
+
+/**
+ * The seeded ayah_words table only contains a demonstration subset. Fall back
+ * to the Quran.com word endpoint so word-by-word mode works for every ayah
+ * while keeping the response shape the SPA already consumes.
+ */
+async function fetchQuranComWords(resolved: ResolvedAyah) {
+  const verseKey = `${resolved.surah.number}:${resolved.ayah.ayahNumber}`;
+  const url = `${QURAN_API}/verses/by_key/${verseKey}?words=true&word_fields=text_uthmani,transliteration,translation,root,grammar`;
+  const response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!response.ok) return [];
+  const data = (await response.json()) as {
+    verse?: { words?: QuranComWord[] };
+    verses?: Array<{ words?: QuranComWord[] }>;
+  };
+  const verses = data.verse?.words ?? data.verses?.[0]?.words ?? [];
+  return verses
+    .filter((w) => (w.char_type_name ?? "word") === "word")
+    .map((w, index) => ({
+      id: index + 1,
+      ayahId: resolved.ayah.id,
+      position: w.position ?? index + 1,
+      arabicText: w.text_uthmani ?? w.text ?? "",
+      transliteration: w.transliteration?.text ?? "",
+      translation: w.translation?.text ?? "",
+      rootWord: w.root ?? "",
+      grammar: w.grammar ?? "",
+      source: "quran.com",
+    }));
+}
 
 router.get("/quran/ayahs/:ayahId/words", async (req, res): Promise<void> => {
   const params = GetAyahWordsParams.safeParse({ ayahId: req.params.ayahId });
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
-  const words = await db.select().from(ayahWordsTable).where(eq(ayahWordsTable.ayahId, params.data.ayahId)).orderBy(ayahWordsTable.position);
-  res.json(words);
+
+  const resolved = await resolveAyah(params.data.ayahId);
+  if (!resolved) { res.status(404).json({ error: "Ayah not found" }); return; }
+
+  const words = await db
+    .select()
+    .from(ayahWordsTable)
+    .where(eq(ayahWordsTable.ayahId, resolved.ayah.id))
+    .orderBy(ayahWordsTable.position);
+  if (words.length > 0) {
+    res.json(words.map((w) => ({ ...w, source: "database" })));
+    return;
+  }
+
+  try {
+    res.json(await fetchQuranComWords(resolved));
+  } catch (err) {
+    req.log.warn({ err }, "Quran.com word fallback failed");
+    res.json([]);
+  }
+});
+
+type QuranComPageVerse = {
+  verse_key?: string;
+  verse_number?: number;
+  juz_number?: number;
+  page_number?: number;
+  hizb_number?: number;
+  sajdah_number?: number | null;
+  words?: QuranComWord[];
+};
+
+/**
+ * Real 604-page mushaf layout. Quran.com supplies the Uthmani word text, the
+ * printed line number, transliteration and word translation; we merge in the
+ * local translation by verse key so the page mode is useful in both languages.
+ */
+router.get("/quran/pages/:page", async (req, res): Promise<void> => {
+  const page = parseInt(String(req.params.page), 10);
+  const mushaf = Math.min(20, Math.max(1, parseInt(String(req.query.mushaf ?? "1"), 10) || 1));
+  if (!Number.isFinite(page) || page < 1 || page > 604) {
+    res.status(400).json({ error: "Page must be between 1 and 604" });
+    return;
+  }
+
+  const cacheKey = page * 100 + mushaf;
+  const cached = pageCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < PAGE_CACHE_MS) {
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.json(cached.payload);
+    return;
+  }
+
+  try {
+    const url =
+      `${QURAN_API}/verses/by_page/${page}?words=true&mushaf=${mushaf}` +
+      `&word_fields=text_uthmani,transliteration,translation&per_page=50`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!response.ok) {
+      res.status(502).json({ error: "Quran.com page request failed" });
+      return;
+    }
+    const data = (await response.json()) as { verses?: QuranComPageVerse[] };
+    const meta = await ayahMeta();
+
+    const verses = (data.verses ?? []).map((verse) => {
+      const verseKey = verse.verse_key ?? "";
+      const [surahPart, ayahPart] = verseKey.split(":");
+      const surahNumber = parseInt(surahPart ?? "", 10);
+      const ayahNumber = parseInt(ayahPart ?? "", 10);
+      const metaRow = meta.get(verseKey);
+      return {
+        id: metaRow?.id ?? 0,
+        verseKey,
+        surahNumber: Number.isFinite(surahNumber) ? surahNumber : 0,
+        ayahNumber: Number.isFinite(ayahNumber) ? ayahNumber : verse.verse_number ?? 0,
+        surahName: metaRow?.surahName ?? "",
+        translation: metaRow?.translation ?? "",
+        juzNumber: verse.juz_number ?? 0,
+        pageNumber: verse.page_number ?? page,
+        hizbNumber: verse.hizb_number ?? 0,
+        sajdahNumber: verse.sajdah_number ?? null,
+        words: (verse.words ?? [])
+          .filter((w) => (w.char_type_name ?? "word") === "word")
+          .map((w, index) => ({
+            position: w.position ?? index + 1,
+            lineNumber: (w as { line_number?: number }).line_number ?? 0,
+            arabicText: w.text_uthmani ?? w.text ?? "",
+            textUthmani: w.text_uthmani ?? w.text ?? "",
+            text: w.text ?? "",
+            translation: w.translation?.text ?? "",
+            transliteration: w.transliteration?.text ?? "",
+            charType: w.char_type_name ?? "word",
+          })),
+      };
+    });
+
+    const payload = {
+      page,
+      totalPages: 604,
+      mushaf,
+      verses,
+      source: {
+        id: "quran.com-api-v4",
+        name: "Quran.com API v4 — verses by page",
+        url: "https://api.quran.com",
+        note:
+          "Page layout, Uthmani word text, transliteration and word translation come from Quran.com. The verse translation is the local QuranEnc English Saheeh edition.",
+      },
+    };
+    pageCache.set(cacheKey, { at: Date.now(), payload });
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.json(payload);
+  } catch (err) {
+    req.log.error({ err, page }, "Mushaf page fetch failed");
+    res.status(503).json({ error: "Mushaf page unavailable" });
+  }
 });
 
 const VALID_TAFSEER_SOURCES = new Set([
@@ -137,8 +371,14 @@ router.get("/quran/ayahs/:ayahId/tafseer", async (req, res): Promise<void> => {
     ? requestedSource
     : "ai-generated";
 
-  // Check DB cache first
-  const results = await db.select().from(tafseerTable).where(eq(tafseerTable.ayahId, params.data.ayahId));
+  const resolved = await resolveAyah(params.data.ayahId);
+  if (!resolved) { res.status(404).json({ error: "Ayah not found" }); return; }
+  const { ayah, surah } = resolved;
+  const ayahDbId = ayah.id;
+
+  // Check DB cache first. Use the resolved database id so old links such as
+  // /ayahs/1 read the same cache row as /ayahs/115.
+  const results = await db.select().from(tafseerTable).where(eq(tafseerTable.ayahId, ayahDbId));
   const cached = results.find((t) => t.source === source)
     ?? (!requestedSource ? results.find((t) => t.source === "ai-generated") : undefined);
 
@@ -146,12 +386,6 @@ router.get("/quran/ayahs/:ayahId/tafseer", async (req, res): Promise<void> => {
     res.json(withTafseerMeta(cached));
     return;
   }
-
-  // Load ayah + surah for all paths
-  const [ayah] = await db.select().from(ayahsTable).where(eq(ayahsTable.id, params.data.ayahId));
-  if (!ayah) { res.status(404).json({ error: "Ayah not found" }); return; }
-  const [surah] = await db.select().from(surahsTable).where(eq(surahsTable.id, ayah.surahId));
-  if (!surah) { res.status(404).json({ error: "Surah not found" }); return; }
 
   // Official QuranEnc tafsir — Arabic As-Sa'di
   if (source === "ar.saadi") {
@@ -161,14 +395,14 @@ router.get("/quran/ayahs/:ayahId/tafseer", async (req, res): Promise<void> => {
       if (!arabicText) { res.status(502).json({ error: "No tafsir data for this verse" }); return; }
 
       const [inserted] = await db.insert(tafseerTable).values({
-        ayahId: params.data.ayahId,
+        ayahId: ayahDbId,
         source,
         scholarName: "Imam Abd al-Rahman al-Sa'di",
         arabicText,
         englishText: "",
       }).returning();
 
-      const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source, scholarName: "Imam Abd al-Rahman al-Sa'di", arabicText, englishText: "" };
+      const row = inserted ?? { id: 0, ayahId: ayahDbId, source, scholarName: "Imam Abd al-Rahman al-Sa'di", arabicText, englishText: "" };
       res.json(withTafseerMeta(row));
       return;
     } catch (err) {
@@ -200,14 +434,14 @@ router.get("/quran/ayahs/:ayahId/tafseer", async (req, res): Promise<void> => {
       if (!englishText) { res.status(502).json({ error: "AI translation returned empty content" }); return; }
 
       const [inserted] = await db.insert(tafseerTable).values({
-        ayahId: params.data.ayahId,
+        ayahId: ayahDbId,
         source,
         scholarName: "As-Sa'di — AI-assisted English rendering",
         arabicText,
         englishText,
       }).returning();
 
-      const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source, scholarName: "As-Sa'di — AI-assisted English rendering", arabicText, englishText };
+      const row = inserted ?? { id: 0, ayahId: ayahDbId, source, scholarName: "As-Sa'di — AI-assisted English rendering", arabicText, englishText };
       res.json(withTafseerMeta(row));
       return;
     } catch (err) {
@@ -225,14 +459,14 @@ router.get("/quran/ayahs/:ayahId/tafseer", async (req, res): Promise<void> => {
       if (!amharicText) { res.status(502).json({ error: "No Amharic translation for this verse" }); return; }
 
       const [inserted] = await db.insert(tafseerTable).values({
-        ayahId: params.data.ayahId,
+        ayahId: ayahDbId,
         source,
         scholarName: "Muhammad Sadiq (QuranEnc)",
         arabicText: "",
         englishText: amharicText,
       }).returning();
 
-      const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source, scholarName: "Muhammad Sadiq (QuranEnc)", arabicText: "", englishText: amharicText };
+      const row = inserted ?? { id: 0, ayahId: ayahDbId, source, scholarName: "Muhammad Sadiq (QuranEnc)", arabicText: "", englishText: amharicText };
       res.json(withTafseerMeta(row));
       return;
     } catch (err) {
@@ -262,7 +496,7 @@ Include: historical context, linguistic insights, main scholarly interpretation,
     const aiText = (completion.choices[0]?.message?.content ?? "").trim();
 
     if (!aiText) {
-      req.log.warn({ ayahId: params.data.ayahId }, "AI returned empty tafseer content");
+      req.log.warn({ ayahId: ayahDbId }, "AI returned empty tafseer content");
       res.status(503).json({ error: "AI returned empty response" });
       return;
     }
@@ -275,7 +509,7 @@ Include: historical context, linguistic insights, main scholarly interpretation,
       englishText: aiText,
     }).returning();
 
-    const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source: "ai-generated", scholarName: "AI Scholar (Al-Muhandis)", arabicText: "", englishText: aiText };
+    const row = inserted ?? { id: 0, ayahId: ayahDbId, source: "ai-generated", scholarName: "AI Scholar (Al-Muhandis)", arabicText: "", englishText: aiText };
     res.json(withTafseerMeta(row));
   } catch (err) {
     req.log.error({ err }, "Tafseer generation failed");
@@ -286,7 +520,9 @@ Include: historical context, linguistic insights, main scholarly interpretation,
 router.get("/quran/ayahs/:ayahId/related-hadiths", async (req, res): Promise<void> => {
   const params = GetAyahRelatedHadithsParams.safeParse({ ayahId: req.params.ayahId });
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
-  const links = await db.select().from(ayahHadithLinksTable).where(eq(ayahHadithLinksTable.ayahId, params.data.ayahId));
+  const resolved = await resolveAyah(params.data.ayahId);
+  if (!resolved) { res.status(404).json({ error: "Ayah not found" }); return; }
+  const links = await db.select().from(ayahHadithLinksTable).where(eq(ayahHadithLinksTable.ayahId, resolved.ayah.id));
   const hadithIds = links.map((l) => l.hadithId);
   if (hadithIds.length === 0) { res.json([]); return; }
   const hadiths = await db.select().from(hadithsTable);

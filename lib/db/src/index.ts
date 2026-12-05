@@ -29,15 +29,23 @@ export class DatabaseUnavailableError extends Error {
   }
 }
 
+function envInt(name: string, fallback: number, min: number, max: number): number {
+  const raw = Number(process.env[name]);
+  if (!Number.isFinite(raw)) return fallback;
+  return Math.min(max, Math.max(min, Math.trunc(raw)));
+}
+
 export const pool = new Pool(
   databaseUrl
     ? {
         connectionString: databaseUrl,
         // Serverless: never hold an invocation open on a dead database.
-        connectionTimeoutMillis: 5_000,
+        // Seeding scripts can raise these with DB_CONNECT_TIMEOUT_MS /
+        // DB_QUERY_TIMEOUT_MS.
+        connectionTimeoutMillis: envInt("DB_CONNECT_TIMEOUT_MS", 5_000, 1_000, 120_000),
         idleTimeoutMillis: 10_000,
-        max: 3,
-        query_timeout: 5_000,
+        max: envInt("DB_POOL_MAX", 3, 1, 20),
+        query_timeout: envInt("DB_QUERY_TIMEOUT_MS", 5_000, 1_000, 300_000),
       }
     : {
         // Never connected when hasDatabase is false. A short timeout keeps a

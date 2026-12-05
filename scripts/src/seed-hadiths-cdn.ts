@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import { db, hadithsTable } from "@workspace/db";
 
 const CDN_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions";
@@ -66,15 +67,30 @@ async function fetchWithRetry(url: string, retries = 3): Promise<Response> {
   throw lastErr;
 }
 
-const COLLECTIONS = [
+interface CollectionSpec {
+  cdnId: string;
+  dbId: string;
+  /** Used when the source edition carries no per-hadith grading. */
+  defaultGrade?: string;
+  defaultGradeReason?: string;
+}
+
+const CONSENSUS_SAHIH =
+  "Sahih by scholarly consensus; this source edition carries no per-hadith grading.";
+
+const COLLECTIONS: CollectionSpec[] = [
+  { cdnId: "bukhari", dbId: "bukhari", defaultGrade: "Sahih", defaultGradeReason: CONSENSUS_SAHIH },
+  { cdnId: "muslim", dbId: "muslim", defaultGrade: "Sahih", defaultGradeReason: CONSENSUS_SAHIH },
   { cdnId: "tirmidhi", dbId: "tirmidhi" },
   { cdnId: "ibnmajah", dbId: "ibn-majah" },
   { cdnId: "abudawud", dbId: "abu-dawud" },
   { cdnId: "nasai", dbId: "nasai" },
   { cdnId: "malik", dbId: "malik" },
+  { cdnId: "qudsi", dbId: "qudsi", defaultGrade: "Sahih", defaultGradeReason: CONSENSUS_SAHIH },
 ];
 
-async function seedCollection(cdnId: string, dbId: string): Promise<number> {
+async function seedCollection(spec: CollectionSpec): Promise<number> {
+  const { cdnId, dbId, defaultGrade, defaultGradeReason } = spec;
   console.log(`\n📚 Fetching ${dbId}...`);
 
   const [engResp, araResp] = await Promise.all([
@@ -97,24 +113,31 @@ async function seedCollection(cdnId: string, dbId: string): Promise<number> {
   const hadiths = engData.hadiths;
   console.log(`  ${hadiths.length} hadiths (${araMap.size} with Arabic)`);
 
-  // Collections are confirmed empty; skipping pre-clear
+  // Replace this collection so re-runs stay idempotent (no duplicate rows).
+  await db.delete(hadithsTable).where(eq(hadithsTable.collectionId, dbId));
 
   const BATCH = 100;
   let inserted = 0;
 
   for (let i = 0; i < hadiths.length; i += BATCH) {
     const batch = hadiths.slice(i, i + BATCH);
-    const values = batch.map((h) => ({
-      collectionId: dbId,
-      hadithNumber: String(h.hadithnumber),
-      arabicText: araMap.get(h.hadithnumber) ?? "",
-      translation: (h.text ?? "").slice(0, 8000),
-      grade: normalizeGrade(h.grades),
-      gradeReason: (h.grades ?? []).map((g) => `${g.name}: ${g.grade}`).join(" | ").slice(0, 1000),
-      narrator: extractNarrator(h.text ?? ""),
-      topics: [] as string[],
-      sharh: "",
-    }));
+    const values = batch.map((h) => {
+      const sourceGrade = normalizeGrade(h.grades);
+      const usesDefault = sourceGrade === "Unknown" && Boolean(defaultGrade);
+      return {
+        collectionId: dbId,
+        hadithNumber: String(h.hadithnumber),
+        arabicText: araMap.get(h.hadithnumber) ?? "",
+        translation: (h.text ?? "").slice(0, 8000),
+        grade: usesDefault ? (defaultGrade as string) : sourceGrade,
+        gradeReason: usesDefault
+          ? (defaultGradeReason ?? "")
+          : (h.grades ?? []).map((g) => `${g.name}: ${g.grade}`).join(" | ").slice(0, 1000),
+        narrator: extractNarrator(h.text ?? ""),
+        topics: [] as string[],
+        sharh: "",
+      };
+    });
 
     await db.insert(hadithsTable).values(values);
     inserted += batch.length;
@@ -128,7 +151,8 @@ async function seedCollection(cdnId: string, dbId: string): Promise<number> {
 
   const grades: Record<string, number> = {};
   for (const h of hadiths) {
-    const g = normalizeGrade(h.grades);
+    const sourceGrade = normalizeGrade(h.grades);
+    const g = sourceGrade === "Unknown" && defaultGrade ? defaultGrade : sourceGrade;
     grades[g] = (grades[g] ?? 0) + 1;
   }
   const topGrades = Object.entries(grades)
@@ -143,15 +167,25 @@ async function seedCollection(cdnId: string, dbId: string): Promise<number> {
 
 async function main() {
   console.log("🕌 Seeding hadith collections from fawazahmed0 CDN...\n");
-  console.log("Collections to seed:", COLLECTIONS.map((c) => c.dbId).join(", "));
+
+  const only = process.argv.slice(2).filter((a) => !a.startsWith("-"));
+  const selected = only.length
+    ? COLLECTIONS.filter((c) => only.includes(c.cdnId) || only.includes(c.dbId))
+    : COLLECTIONS;
+  if (selected.length === 0) {
+    console.error(`No matching collections. Choose from: ${COLLECTIONS.map((c) => c.dbId).join(", ")}`);
+    process.exit(1);
+  }
+
+  console.log("Collections to seed:", selected.map((c) => c.dbId).join(", "));
   console.log("This may take a few minutes...\n");
 
   let total = 0;
-  for (const { cdnId, dbId } of COLLECTIONS) {
-    total += await seedCollection(cdnId, dbId);
+  for (const spec of selected) {
+    total += await seedCollection(spec);
   }
 
-  console.log(`\n✨ Done! Seeded ${total.toLocaleString()} hadiths across ${COLLECTIONS.length} collections.`);
+  console.log(`\n✨ Done! Seeded ${total.toLocaleString()} hadiths across ${selected.length} collections.`);
   console.log("Grade stats will now show Sahih, Hasan, and Da'if counts correctly.\n");
   process.exit(0);
 }

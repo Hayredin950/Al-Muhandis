@@ -1,10 +1,39 @@
 import { Router, type IRouter } from "express";
+import { sql } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
+import {
+  db,
+  surahsTable,
+  ayahsTable,
+  hadithsTable,
+  narratorsTable,
+} from "@workspace/db";
 import { HealthCheckResponse } from "@workspace/api-zod";
 import { hasOpenAI, getAIStatus } from "@workspace/integrations-openai-ai-server";
 import { demoInfo } from "../demo";
 import { getDatabaseHealth } from "../lib/database-health";
 
 const router: IRouter = Router();
+
+async function contentCounts() {
+  const count = async (table: PgTable) => {
+    const [row] = await db.select({ n: sql<number>`cast(count(*) as int)` }).from(table);
+    return row?.n ?? 0;
+  };
+  const [surahs, ayahs, hadiths, collections, narrators] = await Promise.all([
+    count(surahsTable),
+    count(ayahsTable),
+    count(hadithsTable),
+    db
+      .select({
+        n: sql<number>`cast(count(distinct ${hadithsTable.collectionId}) as int)`,
+      })
+      .from(hadithsTable)
+      .then((rows) => rows[0]?.n ?? 0),
+    count(narratorsTable),
+  ]);
+  return { surahs, ayahs, hadiths, hadithCollections: collections, narrators };
+}
 
 router.get("/healthz", async (_req, res) => {
   const data = HealthCheckResponse.parse({ status: "ok" });
@@ -25,6 +54,9 @@ router.get("/status", async (_req, res) => {
   const database = await getDatabaseHealth();
   const usingDatabase = database.reachable && database.schemaReady;
   const ai = getAIStatus();
+  const content = usingDatabase
+    ? await contentCounts().catch(() => null)
+    : null;
 
   res.json({
     status: "ok",
@@ -33,6 +65,7 @@ router.get("/status", async (_req, res) => {
     database: usingDatabase,
     databaseConfigured: database.configured,
     databaseHealth: database,
+    content,
     ai: hasOpenAI || ai.configured,
     aiProviders: ai,
     demo: usingDatabase

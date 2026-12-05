@@ -10,7 +10,7 @@ export type NarratorGeneration =
 export type NarratorReliability =
   | "Thiqa Thabt" | "Thiqa Hafiz" | "Thiqa" | "Saduq"
   | "Saduq Yahim" | "Layyin" | "Da'if" | "Da'if Jiddan"
-  | "Matruk" | "Kadhdhab" | "Wadda'" | "Unknown" | "Companion";
+  | "Matruk" | "Kadhdhab" | "Wadda'" | "Unknown" | "Companion" | "Prophet";
 
 export interface ScholarOpinion {
   scholar: string;
@@ -52,8 +52,11 @@ export const NARRATOR_DB: NarratorEntry[] = [
     bornAH: -53,
     diedAH: 11,
     region: "Mecca / Medina",
-    reliability: "Companion",
-    reliabilityArabic: "المعصوم",
+    // The Prophet ﷺ is not a Companion. Using "Companion" here made the isnad
+    // UI label him as a ṣaḥābī and hid the distinction between the source of
+    // the Sunnah and its narrators.
+    reliability: "Prophet",
+    reliabilityArabic: "النبي المعصوم",
     bio: "The final Prophet and Messenger of Islam (ﷺ). The source of all prophetic traditions. Born in Mecca around 570 CE, received revelation at age 40, migrated to Medina in 622 CE, and passed away in 632 CE.",
     scholarsOpinions: [],
     teachers: [],
@@ -2194,7 +2197,12 @@ const NAME_INDEX = new Map<string, NarratorEntry>();
 const ID_INDEX = new Map<string, NarratorEntry>();
 
 function stripTashkeel(text: string): string {
-  return text.replace(/[\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]/g, "").trim();
+  return text
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    // Fold alef variants so "أبو" and "ابو" index the same narrator.
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 for (const narrator of NARRATOR_DB) {
@@ -2220,6 +2228,20 @@ export function findNarratorByName(name: string): NarratorEntry | undefined {
 
   // 1. Exact match
   if (NAME_INDEX.has(stripped)) return NAME_INDEX.get(stripped);
+
+  // 1b. English display-name/kunya match. Hadith records identify the
+  // Companion in English ("Umar ibn al-Khattab"), while the index is Arabic;
+  // without this the parser appended an unidentified duplicate Companion.
+  const lower = name.trim().toLowerCase().replace(/\s+/g, " ");
+  if (lower.length >= 3 && /[a-z]/.test(lower)) {
+    const byEnglish = NARRATOR_DB.find(
+      (n) =>
+        n.name.toLowerCase() === lower ||
+        n.kunya?.toLowerCase() === lower ||
+        n.laqab?.toLowerCase() === lower,
+    );
+    if (byEnglish) return byEnglish;
+  }
 
   // 2. Normalized name is fully contained in the extracted text (key ⊆ extracted)
   //    Only allow keys that are long enough to be specific (≥ 10 chars, ≥ 2 meaningful words)

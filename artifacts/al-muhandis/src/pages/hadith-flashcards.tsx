@@ -55,6 +55,7 @@ export default function HadithFlashcards() {
   const [results, setResults] = useState<SessionResult[]>([]);
   const [shuffled, setShuffled] = useState(false);
   const [reviewMode, setReviewMode] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const getUnknownNumbers = (deckId: string): number[] => {
     try {
@@ -73,36 +74,59 @@ export default function HadithFlashcards() {
 
   const loadDeck = useCallback(async (deckId: string, reviewUnknown = false) => {
     setLoading(true);
+    setLoadError(null);
     setReviewMode(reviewUnknown);
     try {
-      const deckInfo = DECK_OPTIONS.find((d) => d.id === deckId);
-      const total = deckId === "nawawi-40" ? 42 : deckId === "qudsi" ? 40 : 25;
-      const numbers = Array.from({ length: total }, (_, i) => i + 1);
+      let valid: FlashHadith[] = [];
 
-      // In review mode, prioritize unknown cards from last session
-      let sample: number[];
       if (reviewUnknown) {
-        const unknownNums = getUnknownNumbers(deckId);
-        const unknownSet = new Set(unknownNums);
-        const rest = numbers.filter((n) => !unknownSet.has(n)).sort(() => Math.random() - 0.5);
-        const prioritized = [...unknownNums, ...rest].slice(0, DECK_SIZE);
-        sample = prioritized;
+        // Review mode is keyed by the hadith numbers from the previous session.
+        const unknownNums = getUnknownNumbers(deckId).slice(0, DECK_SIZE);
+        const fetched = await Promise.all(
+          unknownNums.map((n) =>
+            fetch(`${BASE_URL}/api/hadith/${deckId}:${n}`)
+              .then((r) => (r.ok ? (r.json() as Promise<FlashHadith>) : null))
+              .catch(() => null)
+          )
+        );
+        valid = fetched.filter((h): h is FlashHadith => h !== null && Boolean(h.arabicText));
       } else {
-        sample = numbers.sort(() => Math.random() - 0.5).slice(0, DECK_SIZE);
+        // Use the collection page endpoint instead of requesting numbers 1..N.
+        // The old code asked for only the first 25 numbers, so most collections
+        // produced a handful of cards and an old API shape produced none.
+        const first = await fetch(
+          `${BASE_URL}/api/hadith/collections/${deckId}/hadiths?page=1&limit=1`
+        ).then((r) => (r.ok ? (r.json() as Promise<{ total?: number }>) : null));
+        const total = first?.total ?? 0;
+        const pageSize = 60;
+        const pages = Math.max(1, Math.ceil(total / pageSize));
+        const page = Math.floor(Math.random() * pages) + 1;
+
+        const response = await fetch(
+          `${BASE_URL}/api/hadith/collections/${deckId}/hadiths?page=${page}&limit=${pageSize}`
+        );
+        if (!response.ok) throw new Error("collection request failed");
+        const data = (await response.json()) as { hadiths?: FlashHadith[] };
+        valid = (data.hadiths ?? [])
+          .filter((h): h is FlashHadith => Boolean(h && h.arabicText))
+          .sort(() => Math.random() - 0.5)
+          .slice(0, DECK_SIZE);
       }
-      const fetched = await Promise.all(
-        sample.map((n) =>
-          fetch(`${BASE_URL}/api/hadith/${deckId}:${n}`)
-            .then((r) => r.ok ? r.json() as Promise<FlashHadith> : null)
-            .catch(() => null)
-        )
-      );
-      const valid = fetched.filter((h): h is FlashHadith => h !== null);
+
+      if (valid.length === 0) {
+        setLoadError(
+          "This deck has no readable narrations yet. The collection may not be imported in this deployment."
+        );
+        return;
+      }
+
       setCards(valid);
       setCurrentIdx(0);
       setRevealed(false);
       setResults([]);
       setPhase("study");
+    } catch {
+      setLoadError("Could not load this deck. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -227,6 +251,11 @@ export default function HadithFlashcards() {
             );
           })()}
 
+          {loadError && (
+            <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/5 px-4 py-3 text-xs text-amber-600 dark:text-amber-400">
+              {loadError}
+            </div>
+          )}
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Choose a collection</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {DECK_OPTIONS.map((deck) => (

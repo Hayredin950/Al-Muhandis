@@ -289,6 +289,10 @@ export default function SearchPage() {
                   <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line">
                     {(data as typeof data & { aiInsight?: string }).aiInsight}
                   </p>
+                  <p className="mt-3 border-t border-primary/20 pt-2 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                    {(data as typeof data & { aiDisclaimer?: string }).aiDisclaimer ??
+                      "AI-assisted answer. Not a fatwa. Verify with the cited sources."}
+                  </p>
                 </div>
               )}
 
@@ -337,7 +341,7 @@ export default function SearchPage() {
                   </div>
                   <div className="space-y-3">
                     {data.hadiths.filter((h) => gradeFilter === "all" || h.grade === gradeFilter).map((h) => (
-                      <Link key={h.id} href={`/hadith/${h.collectionId}/${h.id}`}>
+                      <Link key={h.id} href={`/hadith/${h.collectionId}/${h.hadithNumber}`}>
                         <div className="p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer">
                           <div className="flex items-center gap-2 mb-2">
                             <span className="text-xs text-muted-foreground font-mono">#{h.hadithNumber}</span>

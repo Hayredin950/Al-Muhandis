@@ -29,6 +29,56 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Full corpus in production; live NVIDIA chat Verified
+
+**Status:** Neon migrated and seeded; API verified locally against the real DB;
+production still on `4ab8491` until this batch is pushed.
+
+**Verified**
+- Neon project `mute-wind-04620158`, branch `production`, migrated with
+  `drizzle-kit push` + `lib/db/sql/rag_pgvector.sql`.
+- **6,236 ayahs / 114 surahs** (QuranEnc `english_saheeh` v1.1.2).
+- **36,432 hadiths**: bukhari 7,589 · muslim 7,563 · nasai 5,765 ·
+  abu-dawud 5,274 · ibn-majah 4,343 · tirmidhi 3,998 · malik 1,858 ·
+  nawawi-40 42. Collections with no source grading (Bukhari, Muslim) are set
+  to the consensus grade **Sahih** with an explicit reason.
+- Local API against Neon: `/api/status` → `mode: database`, `schemaReady: true`,
+  `content: {surahs:114, ayahs:6236, hadiths:36432, hadithCollections:8}`.
+- `/api/hadith/collections` returns real row totals; Bukhari page 1 returns
+  `1,2,3,4` with grade Sahih; `/api/hadith/bukhari:1` returns the record plus
+  parsed isnad.
+- Live production NVIDIA chat (`4ab8491`): `POST /api/ai/chat` →
+  `{"content":"ready"}`, provider `nvidia`, model
+  `nvidia/nemotron-3.5-lightning-30b-a3b`, disclaimer, **3.275 s**.
+
+**Changed**
+- `scripts/src/seed-hadiths-cdn.ts`: added Bukhari/Muslim, per-collection
+  replace (idempotent re-runs), optional CLI collection filter
+  (`… seed-hadiths-cdn bukhari muslim`), and consensus-grade defaults.
+- `artifacts/api-server/src/routes/hadith.ts`: DB-first Bukhari/Muslim (CDN only
+  as fallback), real collection totals, DB-first by-grade and grade-stats,
+  SQL pagination with numeric-aware ordering (`402.2` is a valid number), no
+  double-counting in `/hadith/summary`.
+- `artifacts/api-server/src/routes/search.ts`: Arabic + English search; folds
+  harakat/Quranic marks and alef variants so `الرحمة` matches
+  `ٱلرَّحۡمَة`; sparse-result insight now uses the NVIDIA → Gemini → OpenAI
+  registry instead of a hard-coded OpenAI model.
+- `artifacts/api-server/src/routes/health.ts`: `/api/status` includes a live
+  `content` block (surahs, ayahs, hadiths, imported collections, narrators).
+- `lib/db/src/index.ts`: `DB_CONNECT_TIMEOUT_MS`, `DB_QUERY_TIMEOUT_MS`,
+  `DB_POOL_MAX`.
+- `lib/db/sql/rag_pgvector.sql`: trigram + collection/grade indexes for the
+  content search tables.
+
+**Still open**
+- RAG index: `rag-index --no-embeddings` is building the lexical corpus; the
+  vector pass needs an embedding key.
+- Gemini fallback drill has not run; only NVIDIA is proven live.
+- Clerk sign-in/sign-out has not been exercised.
+- Rotate the keys/token pasted in chat.
+
+---
+
 ## 2026-12-05 — Production was 500ing; demo fallback restored
 
 **Commit:** `27d2cdd` (deployed) plus the Clerk-alias fix.
@@ -449,6 +499,36 @@ screen. Read that before touching code.
 
 **Next step (at the time)**
 - Add the agent contract and task ledger.
+
+---
+
+## 2026-12-05 — UI and data-quality hardening (T-025)
+
+**Commit:** working tree on top of `4ab8491` (pending push)
+
+**Done**
+- Sidebar: grouped collapsible sections inside a scroll region that cannot hide
+  items under the static footer; visible section boundaries; Admin only when
+  signed in, with an honest disabled notice otherwise.
+- Admin privacy: server-side `requireAdmin` on the full collection list and all
+  mutations; SPA gate checks the API before rendering the editor.
+- Hadith grades: DB-only summary; `Da'if Jiddan` and `Ḥasan Ṣaḥīḥ` derived from
+  `grade_reason`; by-grade pages show real zeros with an explanation instead of
+  estimate-based counts.
+- Flashcards: load a real random page from the collection endpoint, filter
+  unreadable rows, and show a load error instead of an empty deck.
+- Isnad: parser keeps every narrator and the Companion and appends the Prophet
+  ﷺ as `role: "prophet"`; UI distinguishes Prophet from Companion.
+- Mushaf: 604-page Quran.com page mode, vertical word-by-word list with
+  translation, and verse-level As-Sa'di tafsir.
+- Clerk: light/dark-aware appearance, own logo, hidden popover footer,
+  localized sign-in/sign-up titles.
+- docs: STATUS/USER-ASKS/TASKS/state updated; new source list evaluated in
+  `docs/SOURCES-CATALOG.md` §16.1.
+
+**Next step (at the time)**
+- Commit/push, wait for the Vercel deploy, then verify the live endpoints,
+  admin privacy, and Clerk theming.
 
 ---
 

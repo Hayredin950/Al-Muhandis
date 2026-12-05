@@ -2,6 +2,7 @@ import { Router, type IRouter } from "express";
 import { eq, asc } from "drizzle-orm";
 import { db, collectionsTable, collectionItemsTable } from "@workspace/db";
 import { z } from "zod";
+import { requireAdmin } from "../middlewares/requireAdmin.js";
 
 const router: IRouter = Router();
 
@@ -24,7 +25,8 @@ const CreateItemBody = z.object({
   type: z.enum(["audio", "video"]).default("audio"),
 });
 
-router.get("/collections", async (_req, res): Promise<void> => {
+// Full list, including drafts, is editorial data: administrator only.
+router.get("/collections", requireAdmin, async (_req, res): Promise<void> => {
   try {
     const collections = await db
       .select()
@@ -51,7 +53,7 @@ router.get("/collections/published", async (_req, res): Promise<void> => {
 
 router.get("/collections/:id", async (req, res): Promise<void> => {
   try {
-    const id = parseInt(req.params.id, 10);
+    const id = parseInt(String(req.params.id), 10);
     if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
     const [collection] = await db.select().from(collectionsTable).where(eq(collectionsTable.id, id));
     if (!collection) { res.status(404).json({ error: "Collection not found" }); return; }
@@ -66,7 +68,7 @@ router.get("/collections/:id", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/collections", async (req, res): Promise<void> => {
+router.post("/collections", requireAdmin, async (req, res): Promise<void> => {
   const parsed = CreateCollectionBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
   try {
@@ -77,8 +79,8 @@ router.post("/collections", async (req, res): Promise<void> => {
   }
 });
 
-router.patch("/collections/:id", async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+router.patch("/collections/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = CreateCollectionBody.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
@@ -95,8 +97,8 @@ router.patch("/collections/:id", async (req, res): Promise<void> => {
   }
 });
 
-router.delete("/collections/:id", async (req, res): Promise<void> => {
-  const id = parseInt(req.params.id, 10);
+router.delete("/collections/:id", requireAdmin, async (req, res): Promise<void> => {
+  const id = parseInt(String(req.params.id), 10);
   if (isNaN(id)) { res.status(400).json({ error: "Invalid id" }); return; }
   try {
     await db.delete(collectionsTable).where(eq(collectionsTable.id, id));
@@ -106,8 +108,8 @@ router.delete("/collections/:id", async (req, res): Promise<void> => {
   }
 });
 
-router.post("/collections/:id/items", async (req, res): Promise<void> => {
-  const collectionId = parseInt(req.params.id, 10);
+router.post("/collections/:id/items", requireAdmin, async (req, res): Promise<void> => {
+  const collectionId = parseInt(String(req.params.id), 10);
   if (isNaN(collectionId)) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = CreateItemBody.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
@@ -119,8 +121,8 @@ router.post("/collections/:id/items", async (req, res): Promise<void> => {
   }
 });
 
-router.patch("/collections/:collectionId/items/:itemId", async (req, res): Promise<void> => {
-  const itemId = parseInt(req.params.itemId, 10);
+router.patch("/collections/:collectionId/items/:itemId", requireAdmin, async (req, res): Promise<void> => {
+  const itemId = parseInt(String(req.params.itemId), 10);
   if (isNaN(itemId)) { res.status(400).json({ error: "Invalid id" }); return; }
   const parsed = CreateItemBody.partial().safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
@@ -137,8 +139,8 @@ router.patch("/collections/:collectionId/items/:itemId", async (req, res): Promi
   }
 });
 
-router.delete("/collections/:collectionId/items/:itemId", async (req, res): Promise<void> => {
-  const itemId = parseInt(req.params.itemId, 10);
+router.delete("/collections/:collectionId/items/:itemId", requireAdmin, async (req, res): Promise<void> => {
+  const itemId = parseInt(String(req.params.itemId), 10);
   if (isNaN(itemId)) { res.status(400).json({ error: "Invalid id" }); return; }
   try {
     await db.delete(collectionItemsTable).where(eq(collectionItemsTable.id, itemId));

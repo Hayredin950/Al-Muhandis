@@ -9,11 +9,14 @@ scoped, committed work. Before starting anything, check the open asks in
 
 ## Current focus
 
-1. **T-007** Full-stack deployment (choose Neon vs Supabase, add keys).
-2. **T-003** Evidence-first study system (RAG modes, corpus, citations).
-3. **T-004 / T-005 / T-006** Hadith-isnad, Quran-preservation, and fiqh layers.
-4. **T-008** Performance and UX polish.
-5. **T-021 live drill** when an AI key exists (code and mocked tests are done).
+1. **T-025** UI and data-quality hardening (sidebar, private admin, grade
+   counts, flashcards, isnad, mushaf, Clerk theming). Code complete; commit and
+   live verification outstanding.
+2. **T-007** Full-stack deployment (Neon/schema/seed done; Clerk live check).
+3. **T-003** Evidence-first study system (RAG modes, corpus, citations).
+4. **T-004 / T-005 / T-006** Hadith-isnad, Quran-preservation, and fiqh layers.
+5. **T-008** Performance and UX polish.
+6. **T-021 live drill** when an AI key exists (code and mocked tests are done).
 
 Recently closed: **T-022** (IslamHouse brief + reply), **T-023**
 (Islamic-science research), **T-024** (deep source catalog), **T-021**
@@ -24,6 +27,39 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 ---
 
 ## Open tasks
+
+### T-025 — UI and data-quality hardening
+
+**Status:** In progress (typecheck/build pass; commit + live verification pending)
+**Touches:** `artifacts/al-muhandis/src`, `artifacts/api-server/src`,
+`docs/STATUS.md`, `USER-ASKS.md`
+**Done (working tree)**
+- Sidebar: grouped collapsible sections in a `min-h-0` scroll region, separated
+  system footer, visible boundaries, Admin only when signed in, disabled notice
+  otherwise.
+- Admin privacy: `requireAdmin` guards the full collection list and every
+  collection/item mutation; the SPA gate checks `/api/collections` before
+  rendering the editor.
+- Grade pages: `/api/hadith/summary` is DB-only; `Da'if Jiddan` and `Ḥasan
+  Ṣaḥīḥ` are derived from `grade_reason`; `/api/hadith/by-grade/:grade` is
+  DB-only and returns a real zero with an explanatory empty state.
+- Flashcards: load a random real page from
+  `/api/hadith/collections/:id/hadiths`, filter unreadable rows, show an error
+  state.
+- Isnad: rewritten parser includes every narrator and the Companion, appends
+  the Prophet ﷺ as `role: "prophet"`; narrator DB, icons and legend distinguish
+  Prophet from Companion.
+- Mushaf: `/api/quran/pages/:page` (604 pages from Quran.com, local translation
+  merge), Surah/Page toggle, jump-to-page, vertical word-by-word panel, and
+  verse-level As-Sa'di tafsir.
+- Clerk: theme follows light/dark, own logo, hidden popover footer, localized
+  sign-in/sign-up titles.
+**Remaining**
+- Commit/push and confirm the Vercel deployment.
+- Verify the live endpoints and the admin 403/503 behaviour.
+- Check Clerk light/dark popover and the absence of “Secured by Clerk”.
+
+---
 
 ### T-001 — Blank page on Vercel
 
@@ -117,17 +153,21 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ### T-007 — Full-stack deployment
 
-**Status:** In progress (API deployed; `DATABASE_URL` + Clerk keys present; schema/seed pending)
+**Status:** In progress (database migrated and seeded; Clerk + RAG verification pending)
 **Touches:** vercel.json, artifacts/api-server, lib/api-client-react, docs
-**Blocker:** `DATABASE_URL` is now set in Vercel and the database is reachable,
-but its schema is **not migrated** (`schemaReady: false`), so the API serves the
-attributed demo subset. Clerk keys are present (`CLERK_SECRET_KEY` +
-`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`; the code now accepts both naming
-conventions). NVIDIA/Gemini keys are **not visible** to the deployment
-(`aiProviders.*.keys = 0`).
-**Decision pending:** Neon vs Supabase for Postgres + pgvector (see
-`docs/NVIDIA.md` and the chat recommendation; the short answer is Neon for the
-database, keep auth separate).
+**Done (2026-12-05)**
+- Neon project `mute-wind-04620158` (branch `production`) migrated with Drizzle
+  and `lib/db/sql/rag_pgvector.sql`.
+- Full Quran imported: 6,236 ayahs / 114 surahs (QuranEnc `english_saheeh`
+  v1.1.2).
+- Full hadith mirror imported: 36,432 rows across 7 collections plus Nawawi 40.
+- `/api/status` reports `mode: "database"`, `schemaReady: true`, and live
+  content counts; `/api/quran/surahs/3/ayahs` and `/api/quran/surahs/18/ayahs`
+  return 200.
+**Remaining**
+- Build the RAG vector index with an embedding key (`rag-index`).
+- Verify the Clerk sign-in/sign-out flow live.
+- Verify bookmarks/journal/admin against the live DB.
 **Acceptance criteria**
 - Postgres with pgvector, migrations applied, official content seeded, RAG index
   built.
@@ -268,7 +308,7 @@ is configured.
 
 ### T-021 — Multi-provider AI: NVIDIA NIM + Gemini with retries and fallback
 
-**Status:** Done (2026-12-05) — code + 8 mocked checks pass; live provider calls remain Blocked on missing keys
+**Status:** In progress — code + 8 mocked checks pass; live NVIDIA chat Verified, live Gemini fallback drill pending
 **Touches:** lib/integrations-openai-ai-server, artifacts/api-server, lib/rag, docs/NVIDIA.md, docs/STATUS.md
 **Why:** The user wants free NVIDIA NIM endpoints plus Gemini with multiple
 keys, retries, and fallback across models/keys for RAG. A single hard-coded
