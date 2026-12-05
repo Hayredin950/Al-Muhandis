@@ -8,7 +8,8 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "session:brief": "node scripts/session-brief.mjs",
-    "task": "node scripts/task.mjs"
+    "task": "node scripts/task.mjs",
+    "eval:retrieval": "node scripts/eval-retrieval.mjs"
   },
   "packageManager": "pnpm@11.25.0",
   "engines": {

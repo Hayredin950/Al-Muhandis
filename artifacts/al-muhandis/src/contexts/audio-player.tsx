@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useRef, useCallback } from "react";
+import React, { createContext, useContext, useState, useRef, useCallback, useEffect } from "react";
 
 export const RECITERS: { id: string; name: string; nameArabic: string; style: string; folder: string }[] = [
   { id: "mishary-rashid", name: "Mishary Rashid Alafasy", nameArabic: "مشاري راشد العفاسي", style: "Murattal", folder: "Mishary_Rashid_Alafasy_128kbps" },
@@ -40,6 +40,8 @@ interface AudioPlayerContextType {
   speed: number;
   repeatMode: RepeatMode;
   loopRange: LoopRange | null;
+  /** A-B loop in seconds inside the current ayah's audio. */
+  abLoop: LoopRange | null;
   play: (params: PlayParams) => void;
   pause: () => void;
   resume: () => void;
@@ -48,6 +50,7 @@ interface AudioPlayerContextType {
   setSpeed: (s: number) => void;
   setRepeatMode: (m: RepeatMode) => void;
   setLoopRange: (range: LoopRange | null) => void;
+  setAbLoop: (range: LoopRange | null) => void;
   playNext: () => void;
   playPrev: () => void;
   close: () => void;
@@ -67,17 +70,20 @@ export function AudioPlayerProvider({ children }: { children: React.ReactNode })
   });
   const [repeatMode, setRepeatMode] = useState<RepeatMode>("off");
   const [loopRange, setLoopRange] = useState<LoopRange | null>(null);
+  const [abLoop, setAbLoop] = useState<LoopRange | null>(null);
 
   const audioRef = useRef<HTMLAudioElement>(null);
   const currentRef = useRef<PlayParams | null>(null);
   const repeatRef = useRef<RepeatMode>("off");
   const loopRangeRef = useRef<LoopRange | null>(null);
+  const abLoopRef = useRef<LoopRange | null>(null);
   const reciterIdRef = useRef(reciterId);
   const speedRef = useRef(speed);
 
   currentRef.current = current;
   repeatRef.current = repeatMode;
   loopRangeRef.current = loopRange;
+  abLoopRef.current = abLoop;
 
   const loadAndPlay = useCallback((params: PlayParams) => {
     const rId = reciterIdRef.current;
@@ -88,6 +94,7 @@ export function AudioPlayerProvider({ children }: { children: React.ReactNode })
     const audio = audioRef.current;
     if (!audio) return;
 
+    setAbLoop(null);
     audio.pause();
     audio.src = url;
     audio.playbackRate = spd;
@@ -140,6 +147,16 @@ export function AudioPlayerProvider({ children }: { children: React.ReactNode })
     loadAndPlay(params);
   }, [loadAndPlay]);
 
+  /** Restart at A when the A-B loop end is reached. */
+  const handleTimeUpdate = useCallback(() => {
+    const audio = audioRef.current;
+    const range = abLoopRef.current;
+    if (!audio || !range) return;
+    if (audio.currentTime >= range.end) {
+      audio.currentTime = range.start;
+    }
+  }, []);
+
   const pause = useCallback(() => {
     audioRef.current?.pause();
     setIsPlaying(false);
@@ -181,7 +198,61 @@ export function AudioPlayerProvider({ children }: { children: React.ReactNode })
     }
     setCurrent(null);
     setIsPlaying(false);
+    setAbLoop(null);
   }, []);
+
+  /**
+   * Lock-screen / OS media controls. Metadata names the surah, ayah and the
+   * human reciter; artwork is Al-Muhandis's own brand mark, not a third-party
+   * asset. Handlers survive track changes because they read refs.
+   */
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+
+    session.setActionHandler("play", () => resume());
+    session.setActionHandler("pause", () => pause());
+    session.setActionHandler("previoustrack", () => playPrev());
+    session.setActionHandler("nexttrack", () => playNext());
+    session.setActionHandler("seekbackward", (details) => {
+      const audio = audioRef.current;
+      if (audio) audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset ?? 5));
+    });
+    session.setActionHandler("seekforward", (details) => {
+      const audio = audioRef.current;
+      if (audio) audio.currentTime = Math.min(audio.duration || Infinity, audio.currentTime + (details.seekOffset ?? 5));
+    });
+
+    return () => {
+      session.setActionHandler("play", null);
+      session.setActionHandler("pause", null);
+      session.setActionHandler("previoustrack", null);
+      session.setActionHandler("nexttrack", null);
+      session.setActionHandler("seekbackward", null);
+      session.setActionHandler("seekforward", null);
+    };
+  }, [pause, playNext, playPrev, resume]);
+
+  useEffect(() => {
+    if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+    const session = navigator.mediaSession;
+    const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+    if (current) {
+      const reciter = RECITERS.find((item) => item.id === reciterId) ?? RECITERS[0]!;
+      session.metadata = new MediaMetadata({
+        title: `${current.surahName} · Ayah ${current.ayahNumber}`,
+        artist: reciter.name,
+        album: "Al-Muhandis — Quran study",
+        artwork: [
+          { src: `${window.location.origin}${base}/brand/icon-192.png`, sizes: "192x192", type: "image/png" },
+          { src: `${window.location.origin}${base}/brand/icon-512.png`, sizes: "512x512", type: "image/png" },
+        ],
+      });
+    } else {
+      session.metadata = null;
+    }
+    session.playbackState = isPlaying ? "playing" : "paused";
+  }, [current, isPlaying, reciterId]);
 
   const handleSetReciterId = useCallback((id: string) => {
     setReciterIdState(id);
@@ -206,18 +277,20 @@ export function AudioPlayerProvider({ children }: { children: React.ReactNode })
 
   return (
     <AudioPlayerContext.Provider value={{
-      isPlaying, current, reciterId, speed, repeatMode, loopRange,
+      isPlaying, current, reciterId, speed, repeatMode, loopRange, abLoop,
       play, pause, resume, toggle,
       setReciterId: handleSetReciterId,
       setSpeed: handleSetSpeed,
       setRepeatMode,
       setLoopRange,
+      setAbLoop,
       playNext, playPrev, close,
       isCurrentAyah,
     }}>
       <audio
         ref={audioRef}
         onEnded={handleEnded}
+        onTimeUpdate={handleTimeUpdate}
         onError={() => setIsPlaying(false)}
         style={{ display: "none" }}
         preload="auto"

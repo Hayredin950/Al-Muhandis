@@ -29,6 +29,53 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Master Plan batch: narrator web, tafsir tabs, audio, PWA, eval
+
+**Status:** Built locally (both typechecks + both production builds pass);
+awaiting push and live verification. Deployed commit is still `3761340`.
+
+**Changed**
+- **Narrator web (Phase 1):** `routes/narrators.ts` (list, profile, hadith,
+  network) on top of the 100-entry curated `NARRATOR_DB` plus live corpus
+  counts; `pages/narrators.tsx`, `pages/narrator.tsx`, `lib/narrators.ts`,
+  `/narrators` routes, sidebar entry, and isnad-node deep links. The page states
+  that the full 49,819-narrator graph is not imported.
+- **Classical tafsir + related ayat (Phase 3):**
+  `/api/quran/ayahs/:id/tafsirs` (Ibn Kathir, Ma'arif, Muyassar, Tabari,
+  Qurtubi, Sa'di from Quran.com v4) and `/api/quran/ayahs/:id/related`
+  (transparent token overlap). The surah reader now renders tafsir tabs and a
+  related-verses panel.
+- **Audio (Phase 4):** Media Session metadata/handlers and an A-B loop inside
+  the current ayah.
+- **Recitation check:** browser Web Speech API with Arabic normalisation and
+  edit-distance alignment; labelled a practice aid, not a tajweed ruling.
+- **PWA (Phase 8):** `public/sw.js` app-shell offline fallback, cache-first
+  assets, stale-while-revalidate read-only Quran/hadith APIs; auth/admin and
+  writes excluded; production-only registration.
+- **Retrieval eval (Phase 5/8):** 100-question set + runner + `docs/EVAL.md`.
+  Baseline on `3761340` was recall@10 28.0%. Root cause: the candidate query
+  sliced the first 120 physical rows, excluding later surahs. Search now pulls
+  every matching ayah and ranks with IDF weights.
+- **Clerk:** Account-dialog footer (`footer`, `footerPages`,
+  `footerPagesLink`, `devModeBadge`) hidden with `!hidden` plus an `index.css`
+  fallback; card sizing untouched.
+
+**Verified**
+- `pnpm --filter @workspace/api-server run typecheck` — pass.
+- `pnpm --filter @workspace/al-muhandis run typecheck` — pass.
+- Both production builds — pass (narrator and surah chunks emitted).
+- Dataset dry run — 100 unique questions.
+
+**Next step**
+- Push, wait for Vercel to report the new commit, then:
+  - run `pnpm eval:retrieval` and record the measured score;
+  - verify `/narrators`, `/narrators/abu-huraira`, Bukhari 1 chain links;
+  - verify tafsir tabs and related verses on a live ayah;
+  - verify the Account-dialog footer is hidden;
+  - verify the service worker registers and an offline reload shows the shell.
+
+---
+
 ## 2026-12-05 — Clerk layout regression + sidebar accordion fixed
 
 **Status:** Code/typecheck/build done; awaiting push and a visual browser pass.

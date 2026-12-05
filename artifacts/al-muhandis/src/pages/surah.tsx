@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, ChevronRight, Bookmark, X, ChevronDown, ChevronUp,
   Play, Pause, Pencil, Check, Trash2, Volume2, Palette, Target,
-  Loader2, RefreshCw, BookOpen, Maximize2, Minimize2,
+  Loader2, RefreshCw, BookOpen, Maximize2, Minimize2, Link2,
 } from "lucide-react";
 import { applyTajweed, TAJWEED_COLORS } from "@/lib/tajweed";
 import {
@@ -20,8 +20,13 @@ import {
   getGetAyahWordsQueryKey,
   getGetAyahTafseerQueryKey,
 } from "@workspace/api-client-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import {
+  fetchClassicalTafsirs,
+  fetchRelatedAyahs,
+  type ClassicalTafsir,
+} from "@/lib/quran-study";
 import { useAudioPlayer } from "@/contexts/audio-player";
 import { useSettings } from "@/hooks/use-settings";
 import { useNote } from "@/hooks/use-notes";
@@ -369,6 +374,169 @@ function IbnKathirContent({ html }: { html: string }) {
           </p>
         );
       })}
+    </div>
+  );
+}
+
+/**
+ * Published classical tafsir editions served by the Quran.com API. Each tab is
+ * a real edition with a named author; Al-Muhandis only presents and attributes
+ * the text and never rewrites it. The English editions are labelled
+ * translations, not originals.
+ */
+function ClassicalTafsirPanel({ ayahId }: { ayahId: number }) {
+  const [activeId, setActiveId] = useState<number | null>(null);
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ["classical-tafsirs", ayahId],
+    queryFn: () => fetchClassicalTafsirs(ayahId),
+    staleTime: 1000 * 60 * 60 * 24,
+    gcTime: 1000 * 60 * 60 * 24,
+    retry: 1,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="mt-3 rounded-xl border border-border bg-card px-4 py-4 space-y-2">
+        <div className="h-3 rounded-full bg-muted/50 animate-pulse w-2/5" />
+        <div className="h-3 rounded-full bg-muted/50 animate-pulse w-full" />
+        <div className="h-3 rounded-full bg-muted/50 animate-pulse w-5/6" />
+        <p className="text-[11px] text-muted-foreground pt-1">Loading classical editions…</p>
+      </div>
+    );
+  }
+
+  if (isError || !data) {
+    return (
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3">
+        <p className="text-xs text-muted-foreground">
+          Classical tafsir editions are unavailable right now.
+        </p>
+        <button
+          onClick={() => refetch()}
+          className="inline-flex items-center gap-1.5 rounded-lg bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary hover:bg-primary/20"
+        >
+          <RefreshCw className="w-3 h-3" />
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  if (data.tafsirs.length === 0) return null;
+  const active: ClassicalTafsir =
+    data.tafsirs.find((tafsir) => tafsir.id === activeId) ?? data.tafsirs[0];
+
+  return (
+    <div className="mt-3 rounded-xl border border-border overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/20 border-b border-border">
+        <BookOpen className="w-3.5 h-3.5 text-primary" />
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+          Classical tafsir · published editions
+        </p>
+      </div>
+
+      <div className="flex gap-1 p-2 bg-muted/10 border-b border-border overflow-x-auto scrollbar-none">
+        {data.tafsirs.map((tafsir) => (
+          <button
+            key={tafsir.id}
+            onClick={() => setActiveId(tafsir.id)}
+            className={cn(
+              "flex-shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-all",
+              active.id === tafsir.id
+                ? "border-primary/40 bg-primary/15 text-primary"
+                : "border-transparent text-muted-foreground hover:bg-muted/30 hover:text-foreground",
+            )}
+          >
+            {tafsir.name}
+            <span className="ml-1 text-[9px] uppercase opacity-70">
+              {tafsir.language.slice(0, 2)}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      <div className="px-4 py-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
+          <p className="text-xs font-semibold text-foreground">{active.name}</p>
+          <p className="text-[10px] text-muted-foreground">{active.author}</p>
+        </div>
+        <div
+          dir={active.direction}
+          className={cn(
+            "max-h-[26rem] overflow-y-auto whitespace-pre-line text-[14px] leading-[1.95] text-foreground/90",
+            active.direction === "rtl" && "text-right",
+          )}
+          style={
+            active.direction === "rtl"
+              ? { fontFamily: "'Scheherazade New', 'Amiri', serif" }
+              : undefined
+          }
+        >
+          {active.text}
+        </div>
+        <p className="mt-3 border-t border-border/40 pt-2 text-[10px] leading-relaxed text-muted-foreground">
+          {data.note} Source:{" "}
+          <a
+            href={active.source.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-primary hover:underline"
+          >
+            {active.source.name}
+          </a>
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function RelatedAyahsPanel({ ayahId }: { ayahId: number }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ["related-ayahs", ayahId],
+    queryFn: () => fetchRelatedAyahs(ayahId),
+    staleTime: 1000 * 60 * 60,
+    retry: 1,
+  });
+
+  if (isLoading) {
+    return (
+      <div className="mt-3 rounded-xl border border-border bg-card px-4 py-3">
+        <div className="h-3 w-1/3 animate-pulse rounded-full bg-muted/50" />
+      </div>
+    );
+  }
+  if (!data || data.related.length === 0) return null;
+
+  return (
+    <div className="mt-3 rounded-xl border border-border overflow-hidden">
+      <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/20 border-b border-border">
+        <Link2 className="w-3.5 h-3.5 text-primary" />
+        <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+          Related verses
+        </p>
+      </div>
+      <div className="divide-y divide-border">
+        {data.related.map((ayah) => (
+          <Link key={ayah.id} href={`/surah/${ayah.surahId}`}>
+            <div className="cursor-pointer px-4 py-2.5 transition-all hover:bg-accent/10">
+              <div className="mb-0.5 flex items-center justify-between gap-2">
+                <span className="text-[10px] font-medium text-primary">
+                  {ayah.surahName} {ayah.surahId}:{ayah.ayahNumber}
+                </span>
+                <span className="text-[9px] text-muted-foreground">
+                  {ayah.score} shared term{ayah.score === 1 ? "" : "s"}
+                </span>
+              </div>
+              <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                {ayah.translation}
+              </p>
+            </div>
+          </Link>
+        ))}
+      </div>
+      <p className="border-t border-border/40 px-4 py-2 text-[10px] leading-relaxed text-muted-foreground">
+        {data.note}
+      </p>
     </div>
   );
 }
@@ -829,6 +997,11 @@ function AyahRow({
                   </div>
                 </div>
               )}
+              {/* Classical tafsir editions — published text, named authors */}
+              <ClassicalTafsirPanel ayahId={ayah.id} />
+
+              {/* Related verses from the transparent lexical signal */}
+              <RelatedAyahsPanel ayahId={ayah.id} />
             </motion.div>
           )}
         </AnimatePresence>

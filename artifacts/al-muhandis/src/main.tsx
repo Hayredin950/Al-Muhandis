@@ -23,3 +23,15 @@ import App from "./App";
 import "./index.css";
 
 createRoot(document.getElementById("root")!).render(<App />);
+
+// Register the offline shell only in production builds. It caches the app
+// shell and read-only Quran/hadith responses; it never caches auth or writes.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    const swUrl = `${import.meta.env.BASE_URL.replace(/\/$/, "")}/sw.js`;
+    navigator.serviceWorker.register(swUrl).catch(() => {
+      // A failed registration must never break the app; offline mode simply
+      // stays unavailable.
+    });
+  });
+}

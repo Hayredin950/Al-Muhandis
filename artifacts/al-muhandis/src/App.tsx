@@ -24,6 +24,8 @@ const HadithPage = lazy(() => import("@/pages/hadith"));
 const HadithCollection = lazy(() => import("@/pages/hadith-collection"));
 const HadithChapter = lazy(() => import("@/pages/hadith-chapter"));
 const HadithDetail = lazy(() => import("@/pages/hadith-detail"));
+const NarratorsPage = lazy(() => import("@/pages/narrators"));
+const NarratorPage = lazy(() => import("@/pages/narrator"));
 const SearchPage = lazy(() => import("@/pages/search"));
 const BookmarksPage = lazy(() => import("@/pages/bookmarks"));
 const SettingsPage = lazy(() => import("@/pages/settings"));
@@ -291,6 +293,8 @@ function Router() {
       <Route path="/hadith/:collectionId" component={() => <Layout><AudioPlayerProvider><HadithCollection /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hadith/:collectionId/chapter/:chapterId" component={() => <Layout><AudioPlayerProvider><HadithChapter /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hadith/:collectionId/:hadithId" component={() => <Layout><AudioPlayerProvider><HadithDetail /><AudioPlayer /></AudioPlayerProvider></Layout>} />
+      <Route path="/narrators" component={() => <Layout><NarratorsPage /></Layout>} />
+      <Route path="/narrators/:narratorId" component={() => <Layout><NarratorPage /></Layout>} />
       <Route path="/search" component={() => <Layout><SearchPage /></Layout>} />
       <Route path="/bookmarks" component={() => <Layout><BookmarksPage /></Layout>} />
       <Route path="/topics/:topicId" component={() => <Layout><TopicDetailPage /></Layout>} />

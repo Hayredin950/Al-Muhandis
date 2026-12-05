@@ -1,6 +1,7 @@
 import { useState } from "react";
+import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, XCircle, User, Link2, Info } from "lucide-react";
+import { ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, XCircle, User, Link2, Info, ArrowUpRight } from "lucide-react";
 import { getReliabilityInfo, type HadithGrade } from "@/lib/hadith-grades";
 import { cn } from "@/lib/utils";
 
@@ -291,6 +292,13 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                     </div>
                   )}
                 </div>
+
+                <Link href={`/narrators/${entry.id}`}>
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+                    Open full narrator profile
+                    <ArrowUpRight className="w-3 h-3" />
+                  </span>
+                </Link>
               </div>
             </motion.div>
           )}

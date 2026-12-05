@@ -19,6 +19,7 @@ function formatTime(sec: number): string {
 export function AudioPlayer() {
   const {
     isPlaying, current, reciterId, speed, repeatMode,
+    abLoop, setAbLoop,
     toggle, playNext, playPrev, close,
     setReciterId, setSpeed, setRepeatMode,
   } = useAudioPlayer();
@@ -29,6 +30,7 @@ export function AudioPlayer() {
   const [volume, setVolume] = useState(1);
   const [muted, setMuted] = useState(false);
   const [showVolume, setShowVolume] = useState(false);
+  const [abStart, setAbStart] = useState<number | null>(null);
   const seekingRef = useRef(false);
 
   const reciter = RECITERS.find((r) => r.id === reciterId) ?? RECITERS[0];
@@ -60,7 +62,24 @@ export function AudioPlayer() {
   }, [getAudioEl, current]);
 
   // Reset time when track changes
-  useEffect(() => { setCurrentTime(0); setDuration(0); }, [current?.surahId, current?.ayahNumber]);
+  useEffect(() => { setCurrentTime(0); setDuration(0); setAbStart(null); }, [current?.surahId, current?.ayahNumber]);
+
+  const cycleAbLoop = () => {
+    const audio = getAudioEl();
+    const t = audio ? audio.currentTime : currentTime;
+    if (abLoop) {
+      setAbLoop(null);
+      setAbStart(null);
+      return;
+    }
+    if (abStart == null) {
+      setAbStart(t);
+      return;
+    }
+    if (t <= abStart + 0.2) return;
+    setAbLoop({ start: abStart, end: t });
+    setAbStart(null);
+  };
 
   const handleSeek = (e: React.ChangeEvent<HTMLInputElement>) => {
     const audio = getAudioEl();
@@ -250,6 +269,27 @@ export function AudioPlayer() {
                 title={repeatMode === "off" ? "No repeat" : repeatMode === "one" ? "Repeat one" : "Repeat surah"}
               >
                 {repeatMode === "one" ? <Repeat1 className="w-4 h-4" /> : <Repeat className="w-4 h-4" />}
+              </button>
+
+              <button
+                onClick={cycleAbLoop}
+                className={cn(
+                  "flex items-center gap-1 rounded-md px-1.5 py-1 text-[10px] font-mono font-bold transition-all",
+                  abLoop
+                    ? "bg-primary/15 text-primary"
+                    : abStart != null
+                      ? "bg-amber-500/15 text-amber-400"
+                      : "text-muted-foreground hover:bg-accent/30 hover:text-foreground",
+                )}
+                title={
+                  abLoop
+                    ? `A-B loop ${formatTime(abLoop.start)}–${formatTime(abLoop.end)} — click to clear`
+                    : abStart != null
+                      ? "Set point B to close the loop"
+                      : "Set point A to start an A-B loop"
+                }
+              >
+                {abLoop ? `${formatTime(abLoop.start)}–${formatTime(abLoop.end)}` : abStart != null ? "B…" : "A-B"}
               </button>
 
               {/* Volume control */}

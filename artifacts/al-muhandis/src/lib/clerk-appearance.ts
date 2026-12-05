@@ -53,7 +53,11 @@ export function buildClerkAppearance(isDark: boolean) {
       footer: "[&_div:has(>a[aria-label='Clerk_logo'])]:hidden",
       footerPages: "hidden",
       footerPagesLink: "hidden",
-      userButtonPopoverFooter: "hidden",
+      userButtonPopoverFooter: "!hidden",
+      // The Account dialog footer holds only Clerk's provider badge and the
+      // development-mode notice (sign-out lives in the UserButton popover).
+      // `!hidden` is required because Clerk's own footer rule sets display:flex.
+      devModeBadge: "!hidden",
       // Core 2 renders the action text directly inside the button, so the old
       // `userButtonPopoverActionButtonText` key no longer exists. Colour the
       // button itself to keep "Manage account" and "Sign out" readable.
@@ -80,7 +84,13 @@ export function buildUserProfileAppearance(
     ...appearance,
     elements: {
       ...appearance.elements,
-      footer: "hidden",
+      // Hide the whole Account-dialog footer. It contains only Clerk's
+      // "Secured by Clerk" provider mark and the development-instance notice;
+      // the real account actions stay in the page columns and popover.
+      footer: "!hidden",
+      footerPages: "!hidden",
+      footerPagesLink: "!hidden",
+      devModeBadge: "!hidden",
     },
   };
 }

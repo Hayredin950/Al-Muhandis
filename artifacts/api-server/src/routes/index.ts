@@ -4,6 +4,7 @@ import { databaseUsable } from "../lib/database-health";
 import healthRouter from "./health";
 import quranRouter from "./quran";
 import hadithRouter from "./hadith";
+import narratorsRouter from "./narrators";
 import searchRouter from "./search";
 import bookmarksRouter from "./bookmarks";
 import aiRouter from "./ai";
@@ -41,6 +42,7 @@ router.use((req, res, next) => {
 router.use(healthRouter);
 router.use(quranRouter);
 router.use(hadithRouter);
+router.use(narratorsRouter);
 router.use(searchRouter);
 router.use(bookmarksRouter);
 router.use(aiRouter);

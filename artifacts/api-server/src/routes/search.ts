@@ -113,6 +113,45 @@ function scoreMatch(haystack: string, tokens: string[]): number {
   return hits;
 }
 
+/**
+ * Weighted ranking. A plain hit count lets ubiquitous words such as "Allah"
+ * outvote the distinctive word that actually identifies the verse. Computing
+ * document frequency over the candidate set and weighting by inverse document
+ * frequency favours the rare, specific term. Tie-break on the shorter text so a
+ * concise verse beats a long one that merely repeats a common word.
+ */
+function rankByWeight(rows: Record<string, unknown>[], tokens: string[]) {
+  const haystacks = rows.map(rowTokens);
+  const total = haystacks.length || 1;
+  const weights = new Map<string, number>();
+  for (const token of tokens) {
+    const needle = hasArabic.test(token) ? bareArabic(token) : token;
+    let df = 0;
+    for (const haystack of haystacks) if (haystack.includes(needle)) df += 1;
+    weights.set(token, Math.log((total + 1) / (df + 1)) + 0.1);
+  }
+  return rows
+    .map((row, index) => {
+      const haystack = haystacks[index]!;
+      let score = 0;
+      let hits = 0;
+      for (const token of tokens) {
+        const needle = hasArabic.test(token) ? bareArabic(token) : token;
+        if (haystack.includes(needle)) {
+          score += weights.get(token) ?? 0;
+          hits += 1;
+        }
+      }
+      return { row, score, hits, length: haystack.length };
+    })
+    .sort(
+      (a, b) =>
+        b.score - a.score ||
+        b.hits - a.hits ||
+        a.length - b.length,
+    );
+}
+
 const router: IRouter = Router();
 
 router.get("/search", async (req, res): Promise<void> => {
@@ -153,6 +192,10 @@ router.get("/search", async (req, res): Promise<void> => {
     // Broad OR retrieval, then rank in application code. Requiring every word
     // to appear verbatim made natural questions return zero even when the
     // narration used "persons" instead of "people" and "shade" for "shadow".
+    // The Quran table is small (6,236 rows), so pull every matching ayah
+    // instead of a physical-order slice. The old `.limit(120)` silently
+    // excluded every later surah from ranking, which made natural questions
+    // about al-Ikhlas or al-Kawthar impossible to answer.
     const foundAyahs = await db
       .select()
       .from(ayahsTable)
@@ -164,25 +207,23 @@ router.get("/search", async (req, res): Promise<void> => {
             tokenCondition(ayahsTable.arabicText, token),
           ]),
         ),
-      )
-      .limit(120);
+      );
 
-    ayahs = foundAyahs
-      .map((ayah) => {
-        const surah = surahByDbId.get(ayah.surahId);
-        return {
-          ...ayah,
-          // The Quran reader routes by surah *number*; exposing the DB's
-          // internal id here sent every search result to /quran/115.
-          surahId: surah?.number ?? ayah.surahId,
-          surahName: surah?.nameTransliterated ?? "",
-        };
-      })
-      .map((ayah) => ({ row: ayah, score: scoreMatch(rowTokens(ayah), effectiveTokens) }))
-      .filter(({ score }) => score >= minimumHits)
-      .sort((a, b) => b.score - a.score)
+    const mappedAyahs = foundAyahs.map((ayah) => {
+      const surah = surahByDbId.get(ayah.surahId);
+      return {
+        ...ayah,
+        // The Quran reader routes by surah *number*; exposing the DB's
+        // internal id here sent every search result to /quran/115.
+        surahId: surah?.number ?? ayah.surahId,
+        surahName: surah?.nameTransliterated ?? "",
+      };
+    });
+
+    ayahs = rankByWeight(mappedAyahs, effectiveTokens)
+      .filter(({ hits }) => hits >= minimumHits)
       .slice(0, 15)
-      .map(({ row }) => row);
+      .map(({ row }) => row as AyahResult);
   }
 
   if (searchType === "all" || searchType === "hadith") {

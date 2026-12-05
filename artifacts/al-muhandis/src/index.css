@@ -300,3 +300,21 @@
     inset: -1px;
   }
 }
+
+/* ------------------------------------------------------------------------- */
+/* Clerk branding cleanup                                                     */
+/* ------------------------------------------------------------------------- */
+/* The Account dialog footer contains only Clerk's provider badge and the     */
+/* development-instance notice. Sign-out lives in the UserButton popover, so  */
+/* hiding this footer removes third-party branding without hiding account    */
+/* actions or changing Clerk's card size/layout. The `!important` is needed   */
+/* because Clerk's own footer rule sets `display:flex`.                       */
+.cl-userProfile-root .cl-footer,
+.cl-userProfile-root .cl-footerPages,
+.cl-userProfile-root .cl-footerPagesLink,
+.cl-userProfile-root .cl-devModeBadge,
+.cl-modalContent .cl-footer,
+.cl-modalContent .cl-footerPages,
+.cl-modalContent .cl-footerPagesLink {
+  display: none !important;
+}

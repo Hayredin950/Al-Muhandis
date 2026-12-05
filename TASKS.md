@@ -68,6 +68,84 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ---
 
+### T-026 — Narrator web and profile pages (Master Plan Phase 1)
+
+**Status:** In progress (code + typecheck/build done; live verification after deploy)
+**Touches:** `artifacts/api-server/src/routes/narrators.ts`,
+`artifacts/api-server/src/data/narrators.ts`,
+`artifacts/al-muhandis/src/pages/narrators.tsx`,
+`artifacts/al-muhandis/src/pages/narrator.tsx`,
+`artifacts/al-muhandis/src/lib/narrators.ts`, `components/isnad-map.tsx`
+**Done**
+- `/api/narrators` lists the 100 curated entries with real corpus counts,
+  generation/reliability filters and a source block.
+- `/api/narrators/:id` returns biography, jarh wa ta'dil statements with the
+  critic named, resolved teachers/students, and verified `hadith_isnad` links.
+- `/api/narrators/:id/hadiths` labels whether a row matched the narrator field
+  or only the chain text; `/network` returns a teacher/student graph.
+- `/narrators` and `/narrators/:id` pages, sidebar entry, isnad-map deep links.
+**Remaining**
+- Live verification of the list, Abu Huraira profile, and Bukhari 1 links.
+- The full 49,819-narrator hadith-kg graph is not imported; the page says so.
+
+### T-027 — Classical tafsir tabs and related verses (Master Plan Phase 3)
+
+**Status:** In progress (code + typecheck/build done; live verification after deploy)
+**Touches:** `artifacts/api-server/src/routes/quran.ts`, `pages/surah.tsx`,
+`lib/quran-study.ts`
+**Done**
+- `/api/quran/ayahs/:id/tafsirs` returns six published editions (Ibn Kathir,
+  Ma'arif, Muyassar, Tabari, Qurtubi, Sa'di) from Quran.com API v4, with author,
+  language, direction, source URL and a six-hour server cache.
+- `/api/quran/ayahs/:id/related` ranks related ayat by transparent
+  translation-token overlap and names the method.
+- The reader shows classical tafsir tabs and a related-verses panel.
+**Remaining**
+- asbab al-nuzul ingestion and tafsir cross-reference/embedding signals.
+- Live panel check against production.
+
+### T-028 — Audio lock-screen controls, A-B loop, recitation check, PWA shell (Master Plan Phase 4/8)
+
+**Status:** In progress (code + typecheck/build done; browser check after deploy)
+**Touches:** `contexts/audio-player.tsx`, `components/audio-player.tsx`,
+`components/recitation-recorder.tsx`, `lib/speech-recognition.ts`,
+`public/sw.js`, `src/main.tsx`
+**Done**
+- Media Session metadata (surah, ayah, human reciter, own brand artwork) and
+  play/pause/prev/next/seek handlers.
+- A-B loop inside the current ayah with a visible 0:00–0:00 control.
+- Recitation check via the browser Web Speech API: Arabic normalisation,
+  look-ahead alignment with edit-distance tolerance, word coverage, missed and
+  extra words, and an explicit “practice aid, not a tajweed ruling” label.
+- PWA service worker: app-shell offline fallback, cache-first hashed assets,
+  stale-while-revalidate for read-only Quran/hadith APIs; auth/admin and writes
+  are never cached.
+**Remaining**
+- Word-level timings and forced alignment (Phase 4) are not implemented.
+- Recitation check runs on the browser recogniser, not a Quran-tuned Whisper
+  worker; accuracy targets await a labelled test set.
+
+### T-029 — Retrieval evaluation and ranking fix (Master Plan Phase 5/8)
+
+**Status:** In progress (dataset validated; baseline measured; new ranking needs a live run)
+**Touches:** `scripts/eval/questions.json`, `scripts/eval-retrieval.mjs`,
+`routes/search.ts`, `docs/EVAL.md`
+**Done**
+- 100-question Quran evaluation set with canonical expected references and an
+  explicit “starter set — needs domain review” label.
+- Runner measures recall@k, top-1 and MRR against the live search API and exits
+  non-zero below the gate.
+- Baseline on `3761340`: recall@10 28.0%, top-1 12.0%, MRR 0.182. Root cause
+  found: the candidate query sliced the first 120 physical rows, so later
+  surahs could never be returned.
+- Fix: fetch every matching ayah and rank with IDF weights plus hit and length
+  tie-breakers.
+**Remaining**
+- Run the eval after deploy and record the measured result.
+- Hadith questions, reranker, embeddings, grouped answers and image search.
+
+---
+
 ### T-001 — Blank page on Vercel
 
 **Status:** Done (2026-12-05, commits `acef05c` + `aa87ca2` + `2cc9217`)

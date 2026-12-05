@@ -26,6 +26,7 @@ import {
   ChevronDown,
   BookMarked,
   ShieldAlert,
+  Users,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { DataModeBanner } from "@/components/data-mode-banner";
@@ -63,6 +64,7 @@ const NAV_SECTIONS: Array<{ id: string; label: string; items: NavItem[] }> = [
     label: "Hadith",
     items: [
       { href: "/hadith", label: "Hadith", icon: ScrollText },
+      { href: "/narrators", label: "Narrators", icon: Users },
       { href: "/collections", label: "Collections", icon: Library },
       { href: "/hadith/flashcards", label: "Flash Cards", icon: BookMarked },
       { href: "/hadith/weak", label: "Weak Narrations", icon: ShieldAlert },

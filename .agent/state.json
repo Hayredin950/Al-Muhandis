@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-05T22:10:00Z",
+  "updatedAt": "2026-12-06T00:30:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,13 +19,12 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-025 regression fix is deployed as 2643597. Playwright/Chromium verified the sign-in card (logo, dark theme, no 'Secured by Clerk'), the sidebar accordion, the fixed user row, and the mobile nav. Only a manual signed-in Account-dialog visual check remains (Turnstile blocks automated signup), then T-007, the Gemini drill, and the RAG vector index.",
+  "currentFocus": "Master Plan batch built locally on top of 3761340: Phase 1 narrator web, Phase 3 classical tafsir tabs + related verses, Phase 4 Media Session + A-B loop, browser recitation check, PWA service worker, and a 100-question retrieval eval with an IDF ranking fix. Both typechecks and both production builds pass. Next: secret scan, commit as Hayredin950, push main, wait for the new deploy, then run the eval and the live Playwright checks.",
   "nextActions": [
-    "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
-    "Do a manual signed-in check of the Account dialog (Manage account): confirm no 'Secured by Clerk', readable actions, and sign-out still present.",
-    "Verify the Clerk sign-in/sign-out flow live and mark auth Verified only after a real check.",
-    "Run a live Gemini fallback drill (AI_PROVIDER_ORDER=gemini or forced target), then record it in docs/NVIDIA.md.",
-    "Build the RAG vector index once an embedding key is available (NVIDIA 2048-d or OpenAI 1536-d)."
+    "Secret-scan the working tree, commit as Hayredin950 <hayredin.950@gmail.com>, push main, and wait for /api/status to report the new commit.",
+    "Run `pnpm eval:retrieval` against the new deploy and record recall@k/top-1/MRR in docs/EVAL.md and docs/STATUS.md.",
+    "Verify /narrators, /narrators/abu-huraira, Bukhari 1 chain/profile links, tafsir tabs, related verses, the Account-dialog footer, and the service worker offline shell.",
+    "Continue Master Plan phases: Phase 2 sharh/context, Phase 4 word timings, Phase 5 grouped/voice/image search, Phase 6 worker ASR, Phase 7 library, Phase 8 i18n/accessibility."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",
@@ -82,9 +81,14 @@
     ]
   },
   "verified": {
-    "at": "2026-12-05T22:10:00Z",
-    "commit": "2643597 (production)",
+    "at": "2026-12-06T00:30:00Z",
+    "commit": "3761340 (production) + Master Plan batch built locally",
     "checks": [
+      "Master Plan batch: api-server typecheck, SPA typecheck, api-server build and SPA production build all pass",
+      "Retrieval eval dataset validates: 100 unique Quran questions; baseline on 3761340 was recall@10 28.0%, top-1 12.0%, MRR 0.182",
+      "Search ranking fix: all matching ayahs are considered and ranked by IDF weights; no live score recorded yet",
+      "Admin gate live on 3761340: non-admin /api/auth/admin returns admin:false, authenticated:true; /api/collections returns 403 admin_required; no Admin link in the sidebar",
+      "Narrator API/UI, classical tafsir tabs, related verses, Media Session/A-B loop, browser recitation check and PWA service worker are code-complete and compile; live checks pending",
       "Database migrated and seeded on Neon: 114 surahs, 6,236 ayahs, 36,472 hadiths across 9 imported collections",
       "Hadith breakdown: bukhari 7,589; muslim 7,563; nasai 5,765; abu-dawud 5,274; ibn-majah 4,343; tirmidhi 3,998; malik 1,858; nawawi-40 42; qudsi 40",
       "/api/status reports mode=database, schemaReady=true, reachable=true, and live content counts",
