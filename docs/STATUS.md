@@ -7,7 +7,7 @@ changes state. Three states only:
 - **Demo** — works against bundled sample data; not a production corpus.
 - **Blocked** — code exists but cannot run without a missing dependency.
 
-Last updated: 2026-12-05 · deployed commit `1b29a05` · live
+Last updated: 2026-12-05 · deployed commit `2643597` · live
 <https://al-muhandis.vercel.app/>
 
 | Area | State | Evidence | What is missing |
@@ -35,11 +35,11 @@ Last updated: 2026-12-05 · deployed commit `1b29a05` · live
 | Live NVIDIA call (primary chat) | Verified | `/api/status` reports `nvidia.keys: 1`, `configured: true`, `chat.target.provider: "nvidia"`; live chat answered in ~3.3 s | — |
 | Live Gemini call (fallback) | Blocked | `gemini.keys: 1` is configured and Gemini is second in the order, but no forced-failure drill has exercised it | Temporarily set `AI_PROVIDER_ORDER=gemini` (or force a target) and run one live call |
 | RAG vector index | Blocked | `rag-index --no-embeddings` builds the lexical corpus; no embedding key is available locally | Run `rag-index` with `NVIDIA_API_KEY` (2048-d) or `OPENAI_API_KEY` (1536-d) |
-| Clerk auth | Blocked (keys present, flow not exercised) | `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` are configured; the client accepts both `VITE_` and `NEXT_PUBLIC_` names. Theming is now colour/branding only: Clerk's native card sizing is left alone, the app logo is shown, the Account dialog receives the same appearance through `userProfileProps`, and the provider badge is hidden from the footer/popover. The “Development mode” badge remains a Clerk-instance setting, not app code | A real sign-in/sign-out check after deploy; production Clerk keys or the dashboard “Remove branding” toggle |
+| Clerk auth | Blocked (sign-in flow not exercised; sign-in card visually verified) | `CLERK_SECRET_KEY` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` are configured; the client accepts both `VITE_` and `NEXT_PUBLIC_` names. Playwright/Chromium on `2643597`: `/sign-in` renders the real Clerk card with the Al-Muhandis logo, dark theme, gold primary, and the “Don’t have an account? Sign up” action; **no “Secured by Clerk” text**; only the development-instance “Development mode” notice remains. Theming is colour/branding only (native sizing restored) and the Account dialog is themed through `userProfileProps` | A real sign-in/sign-out check and a visual Account-dialog check; automated sign-up is blocked by Clerk’s Turnstile bot check, so that dialog still needs a manual signed-in view. Production Clerk keys or the dashboard “Remove branding” toggle are required to remove the dev notice |
 | Bookmarks / journal persistence | Blocked | UI renders | Clerk + DB + API |
 | Admin | Verified server-side; SPA gate code-verified | `/api/collections` (full list) and every collection/item mutation require `requireAdmin`. Live check on `1b29a05`: an unauthenticated request returns `403 {"code":"admin_required"}`. The SPA gate also verifies `/api/collections` before rendering the editor, so a signed-in non-admin or a direct URL gets the blocked page. Set `ADMIN_USER_IDS` or a Clerk admin role to use the editor | Visual check of the blocked page in a browser |
 | Source/tool evaluation | Verified | `docs/SOURCES-CATALOG.md` evaluates all 173 originally supplied URLs (160 unique) with live HTTP/registry checks, licences, integration paths, and verdicts; §16.1 evaluates the follow-up Quran/mushaf/rijal/tafsir/audio/TTS/OCR/UI links. Rejected sources have concrete reasons | — |
-| Sidebar navigation | Verified in code; live visual re-check after deploy | One scroll container with a single-open accordion: opening a group collapses the others; System is a normal collapsible group inside the same scroll area, so nothing hides under a static footer; the user row is the only fixed element; navigating opens the group that owns the route; Admin appears in System only when signed in, with a disabled notice otherwise | Live visual confirmation after deploy |
+| Sidebar navigation | Verified | Playwright/Chromium on `2643597`: one scroll container with a single-open accordion (opening Read closed System and vice versa), System sits inside the nav (not a static footer), and the “Sign In” row is fixed at the bottom and fully inside the 1000 px viewport; mobile 390×844 shows the same System/Sources/Sign In rows | — |
 | Brand icon / OG image | Verified | Supplied arch/meem/mihrab artwork wired into favicon, sidebar, home hero, and a 1200×630 OG card; production build passes | Crawler-debugger re-scrape after cache expiry |
 
 ### Turning Demo into Verified

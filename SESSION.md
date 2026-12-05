@@ -54,6 +54,22 @@ screen. Read that before touching code.
 - Push as `Hayredin950`, let Vercel deploy, confirm `/api/status` reports the new
   commit, then do the visual pass (or record it as still blocked).
 
+**Result**
+- Deployed `2643597`. Live `/api/status` reports the new commit, mode database,
+  114 surahs / 6,236 ayahs / 36,472 hadiths / 9 collections.
+- Playwright/Chromium checks on production:
+  - `/sign-in`: real Clerk card renders with the Al-Muhandis logo, dark theme,
+    gold primary, and the sign-up action; `body` contains **no “Secured by”**;
+    only “Development mode” remains (development Clerk instance).
+  - `/settings`: System is inside the nav; the “Sign In” row is fixed at the
+    bottom and fully inside the viewport; initial System=open/Read=closed;
+    clicking Read closes System (Sources disappears); clicking System closes
+    Read again. Light mode body background is `rgb(249, 248, 246)`.
+  - Mobile 390×844: the open nav shows System, Sources & Credits, and Sign In.
+- Account dialog (`UserProfile`) still needs a manual signed-in view: automated
+  sign-up reaches Clerk's Turnstile “Verifying your request” gate. The code
+  passes `userProfileProps.appearance` with its footer hidden.
+
 ---
 
 ## 2026-12-05 — Full corpus in production; live NVIDIA chat Verified

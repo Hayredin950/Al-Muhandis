@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-05T20:00:00Z",
+  "updatedAt": "2026-12-05T22:10:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,11 +19,10 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-025 regression fix: Clerk appearance is colour/branding only (native dialog layout restored, popover contrast fixed, Account-dialog badge hidden via userProfileProps) and the sidebar is a single-open accordion with System inside the scroll region. Typecheck and build pass; next is push + deploy + visual pass.",
+  "currentFocus": "T-025 regression fix is deployed as 2643597. Playwright/Chromium verified the sign-in card (logo, dark theme, no 'Secured by Clerk'), the sidebar accordion, the fixed user row, and the mobile nav. Only a manual signed-in Account-dialog visual check remains (Turnstile blocks automated signup), then T-007, the Gemini drill, and the RAG vector index.",
   "nextActions": [
     "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
-    "Push the regression fix as Hayredin950, wait for Vercel, and confirm /api/status reports the new commit.",
-    "Do a visual browser pass of the sidebar and the Clerk light/dark Account dialog; mark A-039/A-045/A-047 fully verified if it holds.",
+    "Do a manual signed-in check of the Account dialog (Manage account): confirm no 'Secured by Clerk', readable actions, and sign-out still present.",
     "Verify the Clerk sign-in/sign-out flow live and mark auth Verified only after a real check.",
     "Run a live Gemini fallback drill (AI_PROVIDER_ORDER=gemini or forced target), then record it in docs/NVIDIA.md.",
     "Build the RAG vector index once an embedding key is available (NVIDIA 2048-d or OpenAI 1536-d)."
@@ -42,7 +41,7 @@
     "ci": ".github/workflows/ci.yml"
   },
   "blockers": [
-    "T-025: live API verification is complete, but the sidebar and Clerk Account dialog were not viewed in a browser (no browser tooling in the session); a visual pass remains.",
+    "T-025: sidebar, mobile nav and sign-in card are Playwright-verified on 2643597. The signed-in Account dialog still needs a manual check because Clerk's Turnstile gate blocks automated sign-up.",
     "T-007: the Clerk “Development mode” badge comes from a development instance/test keys, not repo code; it needs production keys or the Clerk dashboard “Remove branding” toggle.",
     "T-021: live Gemini fallback has not been forced; NVIDIA chat is Verified (1 key, 3.3 s).",
     "T-007: Clerk keys exist (CLERK_SECRET_KEY + NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) and the code accepts both names, but the sign-in/sign-out flow has not been exercised live.",
@@ -83,8 +82,8 @@
     ]
   },
   "verified": {
-    "at": "2026-12-05T18:30:00Z",
-    "commit": "1b29a05 (production)",
+    "at": "2026-12-05T22:10:00Z",
+    "commit": "2643597 (production)",
     "checks": [
       "Database migrated and seeded on Neon: 114 surahs, 6,236 ayahs, 36,472 hadiths across 9 imported collections",
       "Hadith breakdown: bukhari 7,589; muslim 7,563; nasai 5,765; abu-dawud 5,274; ibn-majah 4,343; tirmidhi 3,998; malik 1,858; nawawi-40 42; qudsi 40",
@@ -98,7 +97,9 @@
       "T-025: api-server and SPA typechecks pass; both production builds pass",
       "T-025: isnad parser unit run on Bukhari #1 yields Al-Humaidi, Sufyan, Yahya, Muhammad al-Taymi, Alqama, Umar (companion), Prophet (prophet); Abu Dawud #3 keeps Hammad and the unnamed shaykh and adds a gap defect instead of inventing a Prophet link",
       "T-025: live checks on a1613fd — summary 36,472/9 collections, Da'if Jiddan 231, Mawdu' 67, Hasan Sahih 797, admin /api/collections 403, ayah 1 resolves 1:1, mushaf page 1 returns 7 verses",
-      "T-025 regression fix (code): SPA typecheck + production build pass after moving Clerk appearance to src/lib/clerk-appearance.ts; cardBox/main structural overrides removed; UserButton passes userProfileProps.appearance; sidebar accordion + System-in-scroll implemented"
+      "T-025 regression fix (code): SPA typecheck + production build pass after moving Clerk appearance to src/lib/clerk-appearance.ts; cardBox/main structural overrides removed; UserButton passes userProfileProps.appearance; sidebar accordion + System-in-scroll implemented",
+      "T-025 regression fix (live 2643597): /api/status reports commit 2643597, mode database, 114 surahs / 6,236 ayahs / 36,472 hadiths / 9 collections",
+      "T-025 regression fix (Playwright/Chromium): /sign-in renders the real Clerk card with the Al-Muhandis logo and no 'Secured by Clerk'; only 'Development mode' remains. /settings sidebar: System inside nav, fixed Sign In row inside the viewport, accordion Read↔System mutual exclusion, light mode bg rgb(249,248,246). Mobile 390x844 shows System/Sources/Sign In."
     ]
   },
   "rulesFile": "AGENTS.md",
@@ -106,5 +107,5 @@
   "tasksFile": "TASKS.md",
   "sessionFile": "SESSION.md",
   "continuityDoc": "docs/CONTINUITY.md",
-  "focus": "T-025 regression fix is code-complete and build-verified; push/deploy and the visual browser pass remain before T-007, the Gemini drill, and the RAG vector index."
+  "focus": "T-025 regression fix is deployed and Playwright-verified (sidebar, mobile nav, sign-in card). Only the manual signed-in Account-dialog check remains, then T-007, the Gemini drill, and the RAG vector index."
 }

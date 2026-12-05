@@ -59,9 +59,11 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
   badge hidden, and the old dark `colorNeutral` override removed so popover
   actions stay readable; sign-in/sign-up titles localized.
 **Remaining**
-- A live visual pass of the sidebar and the Clerk light/dark Account dialog
-  (the code, typecheck and build are verified; no browser session was available
-  to screenshot it).
+- Visual check of the signed-in Account dialog. Playwright/Chromium now
+  verifies the sidebar accordion, the fixed user row, the mobile nav, and the
+  sign-in card (logo, dark/light theme, no “Secured by Clerk”); automated
+  sign-up is stopped by Clerk's Turnstile check, so the Account dialog itself
+  still needs a manual signed-in view.
 - Page-level verification of more isnad chains across collections.
 
 ---
