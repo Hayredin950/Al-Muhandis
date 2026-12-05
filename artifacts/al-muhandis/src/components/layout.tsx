@@ -7,6 +7,7 @@ import {
   LogIn, Pencil, Library, Shield, Link2,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
+import { DataModeBanner } from "@/components/data-mode-banner";
 import { cn } from "@/lib/utils";
 import { Show, UserButton } from "@/lib/auth";
 
@@ -231,6 +232,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
       {/* Main Content */}
       <main className="flex-1 overflow-auto md:pt-0 pt-14 md:ml-60">
+        <DataModeBanner />
         {children}
       </main>
     </div>

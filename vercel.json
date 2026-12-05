@@ -1,11 +1,21 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "pnpm install --frozen-lockfile",
-  "buildCommand": "pnpm --filter @workspace/al-muhandis run build",
+  "buildCommand": "pnpm --filter @workspace/al-muhandis run build && pnpm --filter @workspace/api-server run build",
   "outputDirectory": "artifacts/al-muhandis/dist/public",
+  "functions": {
+    "api/**/*.mjs": {
+      "maxDuration": 60,
+      "memory": 1024
+    }
+  },
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/api/:path*",
+      "destination": "/api"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]
