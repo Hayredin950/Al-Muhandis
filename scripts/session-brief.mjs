@@ -127,6 +127,33 @@ if (checkpointMatches.length > 0) {
   }
 }
 
+/* --------------------------------------------------------------- user asks */
+
+const asksText = read("USER-ASKS.md");
+const askRows = [...asksText.matchAll(/^\|\s*(A-\d+)\s*\|([^|]*)\|([^|]*)\|([^|]*)\|/gm)]
+  .map((match) => {
+    const [, id, ask, status, tracked] = match;
+    const raw = status.replace(/[*`]/g, "").trim();
+    const lower = raw.toLowerCase();
+    let state = "pending";
+    if (lower.includes("deferred")) state = "deferred";
+    else if (lower.includes("blocked")) state = "blocked";
+    else if (lower.includes("in progress")) state = "in progress";
+    else if (lower.includes("pending")) state = "pending";
+    else if (lower.includes("answered")) state = "answered";
+    else if (lower.includes("done")) state = "done";
+    return {
+      id,
+      ask: ask.replace(/[*`]/g, "").trim(),
+      raw,
+      state,
+      tracked: tracked.replace(/[*`]/g, "").trim(),
+    };
+  });
+const openAsks = askRows.filter((row) =>
+  ["pending", "in progress", "blocked"].includes(row.state),
+);
+
 /* --------------------------------------------------------------- env names */
 
 function envNamesFromFile(path) {
@@ -219,6 +246,26 @@ for (const task of groups["not started"].slice(0, 4)) say(`  ○ ${task.id}  ${t
 if (groups["not started"].length > 4) say(`  … ${groups["not started"].length - 4} more in TASKS.md`);
 say();
 
+/* ------------------------------------------------------------ user asks */
+
+say("USER ASKS");
+say(line());
+if (askRows.length === 0) {
+  say("  ⚠  USER-ASKS.md missing or unparsable — log every request there.");
+} else if (openAsks.length === 0) {
+  say(`  All ${askRows.length} recorded asks are Done, Answered, or Deferred.`);
+} else {
+  say(
+    `  ${openAsks.length} open of ${askRows.length} recorded — answer or defer each before stopping:`,
+  );
+  for (const row of openAsks.slice(0, 8)) {
+    const ask = row.ask.length > 64 ? `${row.ask.slice(0, 61)}…` : row.ask;
+    say(`  ! ${row.id}  [${row.raw}]  ${ask}`);
+  }
+  if (openAsks.length > 8) say(`  … ${openAsks.length - 8} more in USER-ASKS.md`);
+}
+say();
+
 /* --------------------------------------------------------------- claims */
 
 let claims = [];
@@ -295,11 +342,12 @@ if (envStatus.length > 0) {
 
 say("RESUME PROTOCOL");
 say(line());
-say("1. Read the LATEST CHECKPOINT above.");
-say("2. Read `TASKS.md` for the full task + acceptance criteria.");
-say("3. Confirm live state with `git log -3` and `git status`; trust git over any summary.");
-say(`4. Continue NEXT ACTIONS. Commit as ${author.name} <${author.email}> and push.`);
-say("5. Before stopping, append a SESSION.md checkpoint, update .agent/state.json and TASKS.md, then commit.");
+say("1. Read USER ASKS above — every open row is owed to the user, even if the newest message did not mention it.");
+say("2. Read the LATEST CHECKPOINT above.");
+say("3. Read `TASKS.md` for the full task + acceptance criteria.");
+say("4. Confirm live state with `git log -3` and `git status`; trust git over any summary.");
+say(`5. Continue NEXT ACTIONS. Commit as ${author.name} <${author.email}> and push.`);
+say("6. Before stopping, reconcile USER-ASKS.md, append a SESSION.md checkpoint, update .agent/state.json and TASKS.md, then commit.");
 say();
 say(line("═"));
 

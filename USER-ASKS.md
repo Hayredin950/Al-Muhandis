@@ -1,0 +1,80 @@
+# User asks — the inbox of record
+
+This file exists because requests arrive **out of order and on top of each
+other**. A new instruction must never bury an earlier one. `TASKS.md` is the
+committed backlog; this file is the inbox that feeds it.
+
+**Rule:** every distinct user request is appended here *immediately*, before any
+decision about how to do it. An ask becomes a `T-0xx` task only after it is
+scoped. If it is a question answered in chat, or a suggestion we adopt, it stays
+here with that disposition. Nothing is deleted.
+
+Statuses: `Pending` · `In progress` · `Blocked` · `Done` · `Answered` · `Deferred`.
+
+Last audit: 2026-12-05 · HEAD `59dbc3d`.
+
+| ID | Ask (as received, condensed) | Status | Tracked in |
+| --- | --- | --- | --- |
+| A-001 | Fix the commit labelled “initial commit” after ~70 commits and give it a real name. | Done | `TASKS.md` T-010 |
+| A-002 | Fix the commit author email across the whole history. | Done | `TASKS.md` T-010 |
+| A-003 | Squash the ~75 fake README-only commits into meaningful history. | Done | `TASKS.md` T-010 |
+| A-004 | Research the IslamHouse.com team that invited the project; give a brief and a recommendation. | Pending | **not previously tracked** — now T-022 |
+| A-005 | Reply safely to the invitation: no secrets, no exclusivity/payment, clarify what “partner” means, ask for written confirmation for app stores, keep branding to source credit. | Pending | T-022 (reply draft) |
+| A-006 | Migrate the Quran/tafsir/hadith data layer to the official IslamHouse / QuranEnc / HadeethEnc APIs and add attribution UI. | Done | T-011, T-012 |
+| A-007 | Follow the publishers' content conditions (no text edits, cite source/author, keep version metadata, refresh copies, no bad ads, never present AI text as official, no ISBN/exclusivity, label abridgements). | Done | `SOURCES.md`, `README.md`, T-012 |
+| A-008 | Add a Sources/Credits page, an in-UI attribution line, and the AI disclaimer. | Done | T-012, `docs/STATUS.md` |
+| A-009 | Implement the RAG system with `light`/`long`/`graph` modes, n8n, and new tooling; research existing apps, gaps, and libraries to reuse. | In progress | T-003, T-014, T-015, `docs/RAG.md`, `docs/RESEARCH.md` |
+| A-010 | Fix the blank page after connecting GitHub to Vercel. | Done | T-001 |
+| A-011 | Deep research on the science of hadith and Quran preservation: revelation, collection, narrators, scholars, madhhabs, fiqh, collection history. | Pending | T-004/T-005/T-006 plan, **but no research deliverable yet** — now T-023 |
+| A-012 | Build semantic lookup that helps when the user knows the concept but not the reference; combine Quran + tafsir + hadith; show authenticity, isnad, narrator history, and clickable citations. | In progress | T-003, T-004 |
+| A-013 | Write agent/task instructions so no earlier ask is forgotten; track done/pending/not-started; always commit with the user's identity. | Done | T-002, `AGENTS.md` §0.1–0.2, this file |
+| A-014 | Check existing libraries, repos, and APIs; reuse before building; optimise on top of them. | Done | `AGENTS.md` §0.3, `docs/RESEARCH.md` |
+| A-015 | Provide better session continuity than copying session md/json, including across machines, and explain how to reuse it. | Done | T-016, `docs/CONTINUITY.md`, `pnpm session:brief` |
+| A-016 | Replace the suspended Replit live link with `https://al-muhandis.vercel.app/`. | Done | `README.md`, `AGENTS.md` §5 |
+| A-017 | Deploy by pushing to GitHub and letting Vercel auto-deploy, not by direct CLI deploy. | Done | T-016, T-020 |
+| A-018 | Explain what the user must do for reliable Vercel ↔ GitHub auto-deploy. | Answered | chat + `AGENTS.md` §5 |
+| A-019 | Give prompts to generate the app icon/logo and the social preview image. | Done | `docs/BRANDING.md` §1–2 |
+| A-020 | Handle missing `DATABASE_URL`/Clerk/AI keys: demo or simulate now, integrate later; every claim must be backed by test, simulation, research, or verification. | Done (demo) / Blocked (full) | T-018, T-020, `docs/STATUS.md`, `AGENTS.md` §0.4 |
+| A-021 | Anyone forking/cloning must continue without asking the maintainer; support parallel task claims, sync, and distribution. | Done | T-019, `docs/COLLABORATION.md`, `CONTRIBUTING.md` |
+| A-022 | Continue T-018 demo mode and convert the Express API to Vercel functions. | Done | T-018, T-020 |
+| A-023 | Answer side questions in chat without stopping the current task. | Done | behaviour; answers recorded in chat |
+| A-024 | Give leak-free, step-by-step key placement and rotation instructions (Vercel / Neon / Supabase / NVIDIA / Gemini). | Done | `docs/NVIDIA.md` §5 |
+| A-025 | Recommend Neon or Supabase. | Answered | chat; decision recorded in T-007 (Neon recommended) |
+| A-026 | Add Clerk publishable/secret keys and `VITE_CLERK_PUBLISHABLE_KEY`. | Blocked | T-007; needs keys from the user |
+| A-027 | Use NVIDIA free NIM endpoints + Gemini with multiple keys, retries, and fallback across models then keys. | In progress | T-021, `docs/NVIDIA.md` |
+| A-028 | Research the three NVIDIA pages (models, agentic-tools/skills, blueprints); find suitable free models; verify before use. | Done (docs) / Blocked (live) | `docs/NVIDIA.md`; live calls need `NVIDIA_API_KEY` |
+| A-029 | Inspect and use the three supplied brand images (arch banner, meem icon, mosque-book emblem). | Done | T-017, commit `59dbc3d` |
+| A-030 | Confirm GitHub → Vercel auto-redeploy is configured. | Done | T-016, live `/api/status` commit match |
+| A-031 | Explain the stale commit count / unmerged branch and merge so Vercel redeploys. | Done | PR #1 merged as `292c050` |
+| A-032 | Consider a multi-agent swarm to build faster. | Answered | adopted where work parallelises; no standalone deliverable |
+| A-033 | Keep a user-asks file so no request is lost; promote to `TASKS.md` after a decision. | In progress | this file + `AGENTS.md` §0.2 |
+| A-034 | Finish wiring the brand artwork (sidebar, hero, OG card, Sources emblem). | Done | T-017, commit `59dbc3d` |
+| A-035 | Document the NVIDIA/Gemini integration and answer the database and multi-key-provider questions. | Done | `docs/NVIDIA.md`, chat |
+| A-036 | Make the app fast, efficient, and high-performance. | In progress | T-008 |
+
+---
+
+## Gaps found by the 2026-12-05 audit
+
+1. **A-004 / A-005 — the IslamHouse invitation.** No research note or reply
+   draft existed anywhere in the repo. The invite is real and time-sensitive,
+   so it is now tracked as **T-022**.
+2. **A-011 — deep Islamic-science research.** T-004/T-005/T-006 describe the
+   *data model and UI*, but no document actually lays out hadith science, Quran
+   preservation, narrator criticism, or madhhab differences with sources. Now
+   tracked as **T-023**.
+
+Everything else is either Done, answered in chat, or correctly Blocked on a
+missing key.
+
+---
+
+## How this file is maintained
+
+1. On every new user message, append a row (or update an existing one) before
+   starting the work. One row per distinct ask.
+2. If the ask needs implementation, create or link a `T-0xx` in `TASKS.md`.
+3. Keep the status honest: `Done` only with a commit/test/live check; otherwise
+   `In progress`, `Blocked`, or `Pending`.
+4. At every checkpoint, reconcile this file with `TASKS.md` and `.agent/state.json`.
+5. Never delete a row. If an ask is dropped, mark it `Deferred` with the reason.

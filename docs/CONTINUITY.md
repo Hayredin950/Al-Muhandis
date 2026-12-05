@@ -13,10 +13,11 @@ run one command and read one screen.
 
 | Layer | File | Answers |
 | --- | --- | --- |
+| Ask inbox | `USER-ASKS.md` | Every request the user made, its status, and where it is tracked. Checked before any work. |
 | Backlog | `TASKS.md` | What exists, what is done, blocked, or not started, and the acceptance criteria. |
 | Journal | `SESSION.md` | What happened, in what order, what was verified, and the exact next step. Append-only, newest first. |
 | Pointer | `.agent/state.json` | Current focus, next actions, blockers, required env var **names**, last verified commit. Machine-readable. |
-| Brief | `scripts/session-brief.mjs` | Live git state + the three files above, rendered in one screen. |
+| Brief | `scripts/session-brief.mjs` | Live git state + the four files above (including open asks), rendered in one screen. |
 
 Git is the final authority. If a file claims something was committed and git says
 otherwise, git wins; fix the file in the next checkpoint.
@@ -95,21 +96,23 @@ A checkpoint is a small, complete save of working context. Do it:
 - before a risky refactor,
 - at minimum, every ~30 minutes of active work.
 
-A checkpoint has three edits plus one commit:
+A checkpoint has four edits plus one commit:
 
-1. **`TASKS.md`** — update the task status and add any task that appeared.
-2. **`SESSION.md`** — prepend a new entry (date + title) with:
+1. **`USER-ASKS.md`** — append any new ask; reconcile every `Pending`,
+   `In progress`, and `Blocked` row. No row may stay silently open.
+2. **`TASKS.md`** — update the task status and add any task that appeared.
+3. **`SESSION.md`** — prepend a new entry (date + title) with:
    - commit hash if there is one,
    - what changed,
    - what was verified (commands + result),
    - the exact next step,
    - open questions.
-3. **`.agent/state.json`** — update `updatedAt`, `currentFocus`,
+4. **`.agent/state.json`** — update `updatedAt`, `currentFocus`,
    `nextActions`, `blockers`, `envRequired`, and `verified` (commit + checks).
-4. Commit and push together:
+5. Commit and push together:
 
 ```bash
-git add TASKS.md SESSION.md .agent/state.json
+git add USER-ASKS.md TASKS.md SESSION.md .agent/state.json
 git commit -m "chore(session): checkpoint — <one line>"
 git push
 ```
@@ -129,7 +132,9 @@ Rules:
 
 `AGENTS.md` makes this mandatory:
 
-- every new user request is written to `TASKS.md` before implementation,
+- every new user request is written to `USER-ASKS.md` before implementation,
+- every open ask is answered or explicitly deferred before a reply or a stop,
+- every new request is scoped into `TASKS.md`,
 - every stop/compaction/handoff produces a checkpoint,
 - every new session starts with `pnpm session:brief`,
 - commits always use `Hayredin950 <hayredin.950@gmail.com>`.

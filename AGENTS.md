@@ -56,6 +56,36 @@ The mechanical version of this is the **checkpoint ritual** in
 [`docs/CONTINUITY.md`](./docs/CONTINUITY.md): update `TASKS.md`, prepend a
 `SESSION.md` entry, update `.agent/state.json`, commit all three, push.
 
+### 0.2.1 Ask inbox — answer every ask, not just the newest
+
+The newest message is not the only open request. Requests arrive on top of each
+other, and the failure mode is: start the new ask, finish it well, and silently
+drop the earlier one. [`USER-ASKS.md`](./USER-ASKS.md) is the inbox that prevents
+that. It is **not** optional.
+
+- **Before writing any code or docs, read `USER-ASKS.md`.** Every row whose status
+  is `Pending`, `In progress`, or `Blocked` is an unanswered ask. Decide, for
+  each one, whether this turn will answer it, continue it, or explicitly defer
+  it with a reason. Do not let a new request hide an old one.
+- **Append immediately.** The moment a new ask appears, add a row
+  (`A-0xx`, the ask in the user's words, `Pending`). Do this *before* starting the
+  work, even if the work is a one-line fix.
+- **Promote after scoping.** If an ask needs implementation, create or link a
+  `T-0xx` in `TASKS.md` and put that ID in the `Tracked in` column. Some asks are
+  questions or opinions: mark them `Answered` and say where the answer lives.
+  Some are dropped by the user: mark them `Deferred` with the reason.
+- **Reply gate.** Before sending a final answer, stopping, or handing off,
+  reconcile every row. A row may be left open only if you state its next action
+  in the reply (for example, “Blocked: needs `DATABASE_URL`”). **Never end a turn
+  while a ask is silently unanswered.**
+- **Honest status.** `Done` requires a commit, test, or live check. Code that
+  exists but cannot run is `Blocked`, not `Done`.
+- **Never delete a row.** The history is the point.
+
+`pnpm session:brief` prints the open asks, so a new session sees them before it
+sees anything else. If the brief lists an open ask that the current request did
+not mention, it is still owed to the user.
+
 ### 0.3 Reuse before building
 
 Before adding a dependency, service, or large module, **research what already
@@ -220,11 +250,12 @@ survive context compaction, a closed session, and a different machine.
 
 | File | Purpose |
 | --- | --- |
+| `USER-ASKS.md` | The ask inbox: every request, its status, and where it is tracked. Checked before any work. |
 | `TASKS.md` | Full backlog and acceptance criteria. |
 | `SESSION.md` | Append-only journal, newest checkpoint first. |
 | `.agent/state.json` | Focus, next actions, blockers, env names, last verified commit. |
 | `docs/CONTINUITY.md` | The human-readable protocol. |
-| `scripts/session-brief.mjs` | Prints git + the above in one screen. |
+| `scripts/session-brief.mjs` | Prints git + the above (including open asks) in one screen. |
 
 ### On every new session, compacted session, or fresh machine
 
@@ -233,10 +264,10 @@ git pull --ff-only
 pnpm session:brief
 ```
 
-Then read the newest `SESSION.md` checkpoint and follow its **Next step**.
-Confirm with `git log -3` and `git status`. **Git and `SESSION.md` outrank any
-conversation summary**; if they disagree, trust git, then correct the files in
-the new checkpoint.
+Then read the **open asks** and the newest `SESSION.md` checkpoint, and follow
+its **Next step**. Confirm with `git log -3` and `git status`. **Git and
+`SESSION.md` outrank any conversation summary**; if they disagree, trust git,
+then correct the files in the new checkpoint.
 
 On a fresh machine without the repo:
 
@@ -250,12 +281,14 @@ Environment values and the local database are not in git. Recreate `.env` from
 
 ### On every stop, handoff, or completed task
 
-1. Update `TASKS.md` status (and add any task that appeared).
-2. Prepend a `SESSION.md` checkpoint: what changed, what was verified, next step,
+1. Reconcile `USER-ASKS.md`: close answered rows, add any new ask, and make sure
+   no row is silently open.
+2. Update `TASKS.md` status (and add any task that appeared).
+3. Prepend a `SESSION.md` checkpoint: what changed, what was verified, next step,
    open questions. Never rewrite old entries.
-3. Update `.agent/state.json` (`updatedAt`, `currentFocus`, `nextActions`,
+4. Update `.agent/state.json` (`updatedAt`, `currentFocus`, `nextActions`,
    `blockers`, `verified`).
-4. Commit the three files together (`chore(session): checkpoint — …`) and push.
+5. Commit the four files together (`chore(session): checkpoint — …`) and push.
 
 If work is not pushed, it is not durable. Push before you stop.
 

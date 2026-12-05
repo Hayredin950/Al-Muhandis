@@ -3,12 +3,17 @@
 This file is the durable memory for the project. Every request gets a task.
 Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
+Raw requests land in [`USER-ASKS.md`](./USER-ASKS.md) first; this ledger holds the
+scoped, committed work. Before starting anything, check the open asks in
+`USER-ASKS.md` — the newest request is rarely the only one still owed.
+
 ## Current focus
 
-1. **T-017** Brand assets and social preview (artwork supplied; wiring in progress).
-2. **T-021** Multi-provider AI: NVIDIA NIM + Gemini keys with retries/fallback.
-3. **T-007** Full-stack deployment (choose Neon vs Supabase, add keys).
-4. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
+1. **T-022** IslamHouse invitation: verify, brief the maintainer, draft a safe reply.
+2. **T-023** Islamic-science research foundation (hadith, Quran preservation, fiqh).
+3. **T-021** Multi-provider AI: NVIDIA NIM + Gemini keys with retries/fallback.
+4. **T-017** Brand assets and social preview (wiring verified in `59dbc3d`).
+5. **T-007** Full-stack deployment (choose Neon vs Supabase, add keys).
 
 Resume with `pnpm session:brief`, then read `SESSION.md`.
 
@@ -145,7 +150,7 @@ database, keep auth separate).
 
 ### T-017 — Brand assets and social preview
 
-**Status:** In progress (artwork supplied by the maintainer; wiring in progress)
+**Status:** Done (2026-12-05, commit `59dbc3d`)
 **Touches:** artifacts/al-muhandis/public, artifacts/al-muhandis/index.html, docs/BRANDING.md
 **Scope**
 - Replace the placeholder favicon (a plain `#FF3C00` square) and the م-only logo
@@ -282,6 +287,57 @@ keys, retries, and fallback across models/keys for RAG. A single hard-coded
 - No key appears in client bundles, logs, or API responses.
 - The AI disclaimer is present on every AI answer.
 - `docs/NVIDIA.md` separates official-doc facts from unverified claims.
+
+---
+
+### T-022 — IslamHouse invitation: verify, brief, and reply safely
+
+**Status:** Not started
+**Reported:** 2026-12-05 (audit of `user-asks.txt`)
+**Why:** Abdullah Radman of IslamHouse.com / QuranEnc.com / HadeethEnc.com
+invited the project to become a partner. The user asked for deep research, a
+brief, and a recommendation, and it was never recorded or delivered.
+**Touches:** docs, README, SOURCES.md
+**Scope**
+- Verify the sender, organisation, and the claims in the email against official
+  pages (`islamiccontent.org`, `dev.islamiccontent.org`,
+  `github.com/IslamHouse-API`, QuranEnc/HadeethEnc terms).
+- Write `docs/PARTNERSHIP.md`: who they are, what they offer, what “partner”
+  likely means, what it does not mean, and the open questions to ask.
+- Draft a reply the maintainer can send: confirm the project name, state what we
+  need (API access, confirmation of attribution terms, written permission for
+  app-store distribution), ask for written confirmation, and explicitly decline
+  exclusivity, payment, or endorsement claims.
+- Include the safety rules: no keys/tokens/OTPs, branding limited to source
+  credit, no claim that they endorse the AI output.
+**Acceptance criteria**
+- Every factual claim is linked to an official page.
+- The reply never sends a secret and never agrees to exclusivity or payment.
+- The user is told exactly what to send and what to decide; the agent does not
+  email on the user's behalf.
+
+### T-023 — Islamic-science research foundation
+
+**Status:** Not started
+**Reported:** 2026-12-05 (audit of `user-asks.txt`)
+**Why:** The user asked for deep research on hadith science, Quran preservation
+and revelation, narrator criticism, scholars, madhhabs, and fiqh. T-004/T-005/
+T-006 model the data and UI but no research document exists to ground them.
+**Touches:** docs, lib/db, lib/rag
+**Scope**
+- `docs/ISLAMIC-SCIENCE.md`: hadith structure (isnad/matn), grading, `'ilal`,
+  narrator criticism (`jarh wa ta'dil`), the major collections and their
+  methodologies, and the history of hadith collection.
+- Quran: revelation, memorisation and writing during the Prophet's life, Abu
+  Bakr's compilation, Uthman's standardisation, and the cited evidence.
+- The four madhhabs and where they differ, with fiqh examples that link back to
+  Quran/hadith evidence.
+- Separate established history, scholarly disagreement, and AI-assisted summary.
+  Cite a source for every historical claim; never invent a chain or a grade.
+**Acceptance criteria**
+- The document is organised as a source map for T-004/T-005/T-006, not a fatwa.
+- Each section lists the references and the tables/UI it feeds.
+- Anything unverified is labelled or omitted.
 
 ---
 

@@ -29,6 +29,47 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Ask ledger added; two dropped asks recovered
+
+**Commit:** `59dbc3d` (brand wiring, deployed) plus this checkpoint.
+
+**Why this entry exists**
+- The maintainer flagged that when several requests arrive mid-task, an earlier
+  one can be silently dropped. A record of all asks was added at
+  `USER-ASKS.md` and the agent contract now gates on it.
+
+**Done**
+- Audited `/home/hayredin/Music/user-asks.txt` against `TASKS.md`, `docs/`,
+  `SESSION.md`, and git. Most asks were Done or correctly Blocked.
+- Found **two real gaps that were never tracked**:
+  - the IslamHouse.com / QuranEnc / HadeethEnc partnership invitation (research
+    + brief + safe reply) — now **T-022**;
+  - the deep Islamic-science research (hadith science, narrator criticism,
+    Quran preservation, madhhabs/fiqh) — now **T-023**.
+- Added `USER-ASKS.md` with 36 deduplicated rows and an honest status each.
+- Made the ask inbox a hard rule in `AGENTS.md` §0.2.1: append immediately,
+  read open rows before working, and **never end a turn with a silently
+  unanswered ask**.
+- `pnpm session:brief` now prints `USER ASKS` (open count + rows) before claims.
+- `docs/CONTINUITY.md` checkpoint ritual now reconciles `USER-ASKS.md` too.
+- Marked T-017 Done; the brand artwork is live in `59dbc3d`.
+- Verified `59dbc3d` is the production commit; typecheck and both builds pass.
+
+**Verified**
+- `pnpm session:brief` prints the open-ask section without error.
+- `git log -1` = `59dbc3d`, author `Hayredin950 <hayredin.950@gmail.com>`.
+- `python3 -c json.load(.agent/state.json)` passes.
+
+**Next step**
+- Work **T-022** (invitation research + reply draft) and **T-023**
+  (Islamic-science research doc), then **T-021** when a provider key exists.
+
+**Open questions**
+- Which answer does the maintainer want to send IslamHouse: a short acceptance,
+  or the full list of questions in `T-022`?
+
+---
+
 ## 2026-12-05 — Live API on Vercel, demo corpus verified
 
 **Commit:** `292c050` (merge of PR #1) and the docs/brand commits after it.

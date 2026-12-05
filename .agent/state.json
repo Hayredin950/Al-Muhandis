@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-05T09:20:00Z",
+  "updatedAt": "2026-12-05T10:05:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,9 +19,11 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-017 brand assets, then T-021 multi-provider AI (NVIDIA NIM + Gemini keys with retries/fallback), then T-007 database choice.",
+  "currentFocus": "Answer every open ask in USER-ASKS.md: T-022 IslamHouse invitation research/reply, T-023 Islamic-science research foundation, then T-021 multi-provider AI.",
   "nextActions": [
-    "T-017: finish wiring the supplied arch banner, meem icon, and mihrab emblem into the favicon set, sidebar, home hero, and OG card; verify the production build and live tags.",
+    "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
+    "T-022: verify the IslamHouse/QuranEnc/HadeethEnc team, write docs/PARTNERSHIP.md, and draft a safe reply with no secrets, no exclusivity/payment, and a written-confirmation request for app-store distribution.",
+    "T-023: write docs/ISLAMIC-SCIENCE.md (hadith science, narrator criticism, collection history, Quran preservation, madhhabs/fiqh) with cited sources; it feeds T-004/T-005/T-006.",
     "T-021: implement the provider registry, key pools, retry/backoff, and fallback across NVIDIA NIM and Gemini; document in docs/NVIDIA.md; test live once keys exist.",
     "T-007: choose Neon (recommended) or Supabase for Postgres + pgvector, then add DATABASE_URL and run migrations/seed.",
     "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
@@ -43,7 +45,9 @@
   "blockers": [
     "T-007: no DATABASE_URL, Clerk keys, or AI provider keys are present, so the full corpus, auth, and AI answers stay Demo/Blocked even though the API is live.",
     "T-021: no NVIDIA_API_KEY or GEMINI_API_KEY in the environment; live provider calls and fallback drills are blocked until a key is added in Vercel.",
-    "T-004/T-005 content work needs a seeded Postgres with pgvector and the RAG index built before live answers can cite it."
+    "T-004/T-005 content work needs a seeded Postgres with pgvector and the RAG index built before live answers can cite it.",
+    "T-022: the maintainer must send the reply and decide what to ask IslamHouse; the agent must not email on their behalf.",
+    "T-023: the research document needs cited sources; no chain or grade may be invented, so unverified sections stay labelled."
   ],
   "envRequired": {
     "buildTime": ["VITE_CLERK_PUBLISHABLE_KEY"],
@@ -66,18 +70,20 @@
     ]
   },
   "verified": {
-    "at": "2026-12-05T09:20:00Z",
-    "commit": "292c050",
+    "at": "2026-12-05T10:05:00Z",
+    "commit": "59dbc3d",
     "checks": [
-      "GitHub push to main auto-deployed via the Vercel Git integration; /api/status reports commit 292c050, runtime vercel, environment production",
+      "Brand artwork wired and deployed: commit 59dbc3d is production; typecheck, frontend build, and api-server build pass",
+      "GitHub push to main auto-deployed via the Vercel Git integration; /api/status reports the pushed commit, runtime vercel, environment production",
       "API routes return JSON, never the SPA shell: /api/status, /api/healthz, /api/quran/surahs, /api/quran/surahs/1/ayahs, /api/hadith/collections, /api/search?q=mercy",
       "/api/quran/surahs/3/ayahs returns an explicit 404 demo_subset_limited; /api/ai/chat returns 503 ai_unavailable; unknown routes return 404 JSON",
       "Static routes /, /quran, /hadith, /sources return 200 HTML",
       "Demo snapshot coverage: 114 surah metadata, 9 surahs with text, 178 ayahs, 11 hadiths; sources QuranEnc english_saheeh v1.1.2 and HadeethEnc",
-      "pnpm run typecheck, frontend build, api-server build, smoke-api, GitHub Actions CI, and the Vercel preview pass"
+      "USER-ASKS.md audit: A-004/A-005 (IslamHouse invitation) and A-011 (Islamic-science research) were the two untracked gaps; now T-022 and T-023"
     ]
   },
   "rulesFile": "AGENTS.md",
+  "askInboxFile": "USER-ASKS.md",
   "tasksFile": "TASKS.md",
   "sessionFile": "SESSION.md",
   "continuityDoc": "docs/CONTINUITY.md"
