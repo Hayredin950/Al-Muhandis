@@ -1,9 +1,19 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, ayahsTable, surahsTable, tafseerTable, hadithsTable, hadithCollectionsTable } from "@workspace/db";
-import { openai } from "@workspace/integrations-openai-ai-server";
+import {
+  openai,
+  requireOpenAI,
+} from "@workspace/integrations-openai-ai-server";
 
 const router: IRouter = Router();
+
+// Every route in this file needs an AI provider. Fail with a clear 503
+// (AIUnavailableError) instead of attempting a request with a placeholder key.
+router.use("/ai", (_req, _res, next) => {
+  requireOpenAI();
+  next();
+});
 
 const SCHOLAR_SYSTEM_PROMPT = `You are an expert Islamic scholar and educator with comprehensive knowledge of:
 - The Holy Quran, its Tafseer (exegesis), and Quranic sciences
