@@ -122,6 +122,7 @@ Al-Muhandis/
 │   ├── RAG.md              # RAG architecture, API, configuration
 │   ├── RESEARCH.md         # Landscape, gaps, build/buy decisions
 │   ├── SOURCES-CATALOG.md  # Every supplied API/library, evaluated
+│   ├── PRODUCTION-SETUP.md # Keys, migrations, seed, and live verification
 │   └── n8n/                # Importable n8n workflows
 ├── SOURCES.md
 └── CREDITS.md

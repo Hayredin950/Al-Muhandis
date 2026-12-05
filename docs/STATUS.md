@@ -34,6 +34,15 @@ Last updated: 2026-12-05 · commit `27d2cdd` + Clerk-alias working tree · live
 | Source/tool evaluation | Verified | `docs/SOURCES-CATALOG.md` evaluates all 173 supplied URLs (160 unique) with live HTTP/registry checks, licences, integration paths, and verdicts; rejected sources have concrete reasons | — |
 | Brand icon / OG image | Verified | Supplied arch/meem/mihrab artwork wired into favicon, sidebar, home hero, and a 1200×630 OG card; production build passes | Crawler-debugger re-scrape after cache expiry |
 
+### Turning Demo into Verified
+
+Follow [`docs/PRODUCTION-SETUP.md`](./PRODUCTION-SETUP.md): add the Vercel env
+names, run `db push` + `rag_pgvector.sql` + the seed scripts, then confirm
+`/api/status` flips to `mode: "database"`, `schemaReady: true`, and
+`aiProviders.*.keys >= 1`.
+
+---
+
 ## Rules
 
 1. A claim in the README, UI, or a commit must map to a row here.
