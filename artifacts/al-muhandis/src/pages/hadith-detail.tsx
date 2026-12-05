@@ -693,7 +693,7 @@ export default function HadithDetail() {
                 <button
                   onClick={() => {
                     const text = `📖 *${hadith.collectionName} #${hadith.hadithNumber}*\n\n"${hadith.translation.slice(0, 300)}${hadith.translation.length > 300 ? "…" : ""}"\n\n— Al-Muhandis`;
-                    const url = `https://t.me/share/url?url=https://al--muhandis750.replit.app&text=${encodeURIComponent(text)}`;
+                    const url = `https://t.me/share/url?url=https://al-muhandis.vercel.app&text=${encodeURIComponent(text)}`;
                     window.open(url, "_blank", "noopener,noreferrer");
                   }}
                   title="Share on Telegram"

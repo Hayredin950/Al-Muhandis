@@ -6,6 +6,8 @@
 
 **An independent Quran and hadith study platform — Arabic text, translations, tafsir, and AI-assisted reading tools.**
 
+**Live app:** <https://al-muhandis.vercel.app/>
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)
