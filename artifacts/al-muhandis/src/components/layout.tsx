@@ -31,6 +31,7 @@ import { useTheme } from "@/components/theme-provider";
 import { DataModeBanner } from "@/components/data-mode-banner";
 import { cn } from "@/lib/utils";
 import { Show, UserButton, clerkEnabled } from "@/lib/auth";
+import { useAdminStatus } from "@/lib/admin";
 import {
   useClerkAppearance,
   buildUserProfileAppearance,
@@ -189,6 +190,24 @@ function NavRow({
         <span className="truncate">{item.label}</span>
       </div>
     </Link>
+  );
+}
+
+function AdminNavRow({
+  location,
+  onNavigate,
+}: {
+  location: string;
+  onNavigate?: () => void;
+}) {
+  const { data, isLoading } = useAdminStatus();
+  if (isLoading || !data?.admin) return null;
+  return (
+    <NavRow
+      item={{ href: "/admin/collections", label: "Admin", icon: Shield }}
+      location={location}
+      onNavigate={onNavigate}
+    />
   );
 }
 
@@ -364,10 +383,7 @@ function DesktopNav({
         divider
       >
         <Show when="signed-in">
-          <NavRow
-            item={{ href: "/admin/collections", label: "Admin", icon: Shield }}
-            location={location}
-          />
+          <AdminNavRow location={location} />
         </Show>
         <SystemNote />
         <ThemeToggleRow />
@@ -414,15 +430,7 @@ function MobileNav({
           divider
         >
           <Show when="signed-in">
-            <NavRow
-              item={{
-                href: "/admin/collections",
-                label: "Admin",
-                icon: Shield,
-              }}
-              location={location}
-              onNavigate={onNavigate}
-            />
+            <AdminNavRow location={location} onNavigate={onNavigate} />
           </Show>
           <SystemNote />
           <ThemeToggleRow />
