@@ -57,12 +57,12 @@ screen. Read that before touching code.
   - release empties the board.
 - `pnpm session:brief` renders the claims section.
 - `pnpm run typecheck` and the frontend build pass.
-- CI run result is recorded after the push.
+- GitHub Actions run `47494456820` on `212524d`: green (install, typecheck,
+  frontend build). Vercel auto-deployed the same commit with `source=git`.
 
 **Next step**
-- Confirm the GitHub Actions CI run is green, then mark T-019 Done in
-  `TASKS.md` and `docs/STATUS.md`.
-- Continue T-018 (demo data mode).
+- T-019 is done. Start T-018 (demo data mode): verify bundling terms, then add
+  the bounded snapshot and fallback chain.
 
 **Open questions**
 - Which contributor will own the first parallel task, so the claim flow gets a

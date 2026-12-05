@@ -19,12 +19,12 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-019 collaboration/claims verification, then T-018 demo data mode and T-017 brand assets.",
+  "currentFocus": "T-018 demo data mode (honest static demo), then T-017 brand assets and T-004/T-005.",
   "nextActions": [
-    "T-019: verify CI on the next push, then mark it Done and record the evidence.",
     "T-018: verify QuranEnc and HadeethEnc bundling terms, then add a bounded build-time snapshot with API → snapshot → empty-state fallback and a 'Demo subset' banner.",
     "T-017: generate the icon set and a 1200x630 social card from docs/BRANDING.md, wire them into index.html and the sidebar.",
     "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
+    "Start T-005: per-surah/ayah revelation and collection history with cited sources.",
     "T-007: choose a Postgres/pgvector host and an API host before adding keys."
   ],
   "collaboration": {
@@ -59,12 +59,14 @@
     ]
   },
   "verified": {
-    "at": "2026-12-05T07:05:04Z",
-    "commit": "2cc9217",
+    "at": "2026-12-05T07:35:00Z",
+    "commit": "212524d",
     "checks": [
       "GitHub push 2cc9217 produced a Vercel deployment with source=git",
       "Static routes render without page errors: / /quran /hadith /search /ask-scholar /sources /sign-in",
-      "Clerk is optional; sign-in shows a configuration notice instead of crashing"
+      "Clerk is optional; sign-in shows a configuration notice instead of crashing",
+      "GitHub Actions CI run 47494456820 passed typecheck + frontend build on 212524d",
+      "Vercel auto-deployed 212524d from git"
     ]
   },
   "rulesFile": "AGENTS.md",

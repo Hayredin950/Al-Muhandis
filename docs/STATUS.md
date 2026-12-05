@@ -7,7 +7,7 @@ changes state. Three states only:
 - **Demo** — works against bundled sample data; not a production corpus.
 - **Blocked** — code exists but cannot run without a missing dependency.
 
-Last updated: 2026-12-05 · commit `f8e8994` · live
+Last updated: 2026-12-05 · commit `212524d` · live
 <https://al-muhandis.vercel.app/>
 
 | Area | State | Evidence | What is missing |
@@ -16,6 +16,7 @@ Last updated: 2026-12-05 · commit `f8e8994` · live
 | Git push → Vercel deploy | Verified | Push `f8e8994` created `source=git` deployment, READY, aliased to `al-muhandis.vercel.app` | — |
 | Session continuity | Verified | `pnpm session:brief` in a clean tree; `SESSION.md`/`TASKS.md`/state loaded together | — |
 | Collaboration claims | Verified | `pnpm task claim/release/status/suggest`; stale leases and path conflicts reported | GitHub write access for claim commits (fork flow documented) |
+| CI gate | Verified | GitHub Actions run `47494456820` on `212524d`: install, typecheck, frontend build all green | — |
 | Typecheck / build | Verified | `pnpm run typecheck`, `pnpm --filter @workspace/al-muhandis run build` | — |
 | Clerk auth | Blocked | Adapter renders honest stubs when no key; `/sign-in` explains | `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` |
 | Quran reader content | Blocked | Empty state renders; API client guards HTML responses | `DATABASE_URL`, seeded Postgres, API host |

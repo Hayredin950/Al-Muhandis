@@ -5,10 +5,10 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
 ## Current focus
 
-1. **T-019** Finish and verify the collaboration/task-claim system.
-2. **T-018** Demo data mode (unblocks the static demo honestly).
-3. **T-017** Brand assets and social preview.
-4. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
+1. **T-018** Demo data mode (unblocks the static demo honestly).
+2. **T-017** Brand assets and social preview.
+3. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
+4. **T-005** Quran preservation and revelation knowledge layer.
 
 Resume with `pnpm session:brief`, then read `SESSION.md`.
 
@@ -192,37 +192,16 @@ later without a rewrite.
 
 ---
 
-### T-019 — Parallel collaboration and task claims
-
-**Status:** In progress
-**Touches:** .agent, scripts, docs, .github, CONTRIBUTING.md
-**Why:** A collaborator must continue on another laptop, claim work, and run in
-parallel without asking the maintainer what happened or colliding on files.
-
-**Scope**
-- Committed claim board (`.agent/claims.json`) with owner, branch, expiry,
-  base commit, and touched paths.
-- `pnpm task status|suggest|claim|release|who` CLI with stale-lease and
-  path-overlap warnings.
-- `pnpm session:brief` shows claims, orphaned in-progress tasks, and stale
-  leases.
-- `CONTRIBUTING.md` and `docs/COLLABORATION.md`: onboarding, distribution,
-  conflict rules, handoff, fork flow, definition of done.
-- PR template and GitHub Actions CI (typecheck + frontend build).
-- Pinned toolchain: `.nvmrc`, `packageManager`, `engines`.
-
-**Acceptance criteria**
-- A new contributor can clone, install, and see the exact next step in one
-  command, with no private context.
-- Two people cannot claim the same active task through the CLI; overlapping
-  paths produce a warning that requires `--force` after agreement.
-- A stale claim is visible and can be taken over.
-- CI runs on pushes and PRs; README and AGENTS point to the protocol.
-
 ---
 
 ## Done
 
+- **T-019** Parallel collaboration and task claims: `.agent/claims.json`,
+  `pnpm task status|suggest|claim|release|who`, a claims section in
+  `pnpm session:brief`, `CONTRIBUTING.md`, `docs/COLLABORATION.md`, a PR
+  template, and GitHub Actions CI. Verified on `212524d`: CI run `47494456820`
+  passed (typecheck + frontend build) and Vercel auto-deployed with
+  `source=git`.
 - **T-016** Session continuity and reliable GitHub → Vercel auto-deploy:
   `SESSION.md`, `.agent/state.json`, `docs/CONTINUITY.md`,
   `scripts/session-brief.mjs` + `pnpm session:brief`. Verified that push
