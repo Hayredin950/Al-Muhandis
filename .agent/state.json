@@ -96,7 +96,7 @@
       "T-024: docs/SOURCES-CATALOG.md evaluates all 173 supplied URLs (160 unique) plus the follow-up source list in §16.1",
       "T-021: 8 mocked provider-fallback checks pass",
       "T-025: api-server and SPA typechecks pass; both production builds pass",
-      "T-025: isnad parser unit run on Bukhari #1 yields Al-Humaidi, Sufyan, Yahya, Muhammad al-Taymi, Alqama, Umar (companion), Prophet (prophet)"
+      "T-025: isnad parser unit run on Bukhari #1 yields Al-Humaidi, Sufyan, Yahya, Muhammad al-Taymi, Alqama, Umar (companion), Prophet (prophet); Abu Dawud #3 keeps Hammad and the unnamed shaykh and adds a gap defect instead of inventing a Prophet link"
     ]
   },
   "rulesFile": "AGENTS.md",

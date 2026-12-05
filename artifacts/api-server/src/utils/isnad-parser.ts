@@ -94,22 +94,32 @@ const MATN_MARKERS = [
  * begins). Mapping through a stripped copy keeps the split index aligned with
  * the original, diacritic-bearing text.
  */
-function splitChainAndText(arabicText: string): { chain: string; main: string } {
+function splitChainAndText(arabicText: string): {
+  chain: string;
+  main: string;
+  reachesProphet: boolean;
+} {
   const { text: plain, map } = stripWithIndexMap(arabicText);
 
   let split = -1;
-  for (const marker of MATN_MARKERS) {
+  let reachesProphet = false;
+  MATN_MARKERS.forEach((marker, index) => {
     const match = marker.exec(plain);
     if (match && match.index > 0 && (split === -1 || match.index < split)) {
       split = match.index;
+      // The first three markers name the Prophet ﷺ explicitly ("عن النبي",
+      // "قال رسول الله", "سمعت رسول الله"). That is what justifies closing the
+      // chain with him. A plain "قال لما..." introduction does not.
+      reachesProphet = index <= 2;
     }
-  }
+  });
 
   if (split > 0) {
     const originalIdx = map[split] ?? split;
     return {
       chain: arabicText.slice(0, originalIdx).trim(),
       main: arabicText.slice(originalIdx).trim(),
+      reachesProphet,
     };
   }
 
@@ -120,10 +130,11 @@ function splitChainAndText(arabicText: string): { chain: string; main: string } 
     return {
       chain: arabicText.slice(0, originalIdx).trim(),
       main: arabicText.slice(originalIdx).trim(),
+      reachesProphet,
     };
   }
 
-  return { chain: arabicText.trim(), main: "" };
+  return { chain: arabicText.trim(), main: "", reachesProphet };
 }
 
 function normalizeChain(chain: string): string {
@@ -167,13 +178,15 @@ function looksLikeName(name: string): boolean {
   // Reject a segment whose first word is a verb or a clause particle.
   const first = name.split(" ")[0] ?? "";
   if (NAME_STOP_WORDS.has(first)) return false;
-  // Require a name particle, a definite article, or at least two words.
   const words = name.split(" ");
-  return (
-    words.length >= 2 ||
-    name.startsWith("ال") ||
-    /^(?:أبو|ابو|أبي|ابي|ابن|بن|عبد)/.test(name)
-  );
+  // The segment between two transmission verbs is syntactically the narrator
+  // slot. Single-word narrators such as حماد and شيخ are therefore real names
+  // (or deliberately unnamed narrators) and must be kept, not silently dropped.
+  if (words.length === 1) {
+    return !/^(?:شيء|أشياء|أمر|حديث|كلام|ذلك|هذا|تلك|الذي|التي)$/.test(first);
+  }
+  // Require a name particle, a definite article, or at least two words.
+  return name.startsWith("ال") || /^(?:أبو|ابو|أبي|ابي|ابن|بن|عبد)/.test(name) || words.length >= 2;
 }
 
 function roleFor(entry: NarratorEntry | undefined): NarratorRole {
@@ -287,7 +300,7 @@ function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string)
 }
 
 export function parseIsnad(arabicText: string, narrator: string, existingGrade: string): ParsedIsnad {
-  const { chain, main } = splitChainAndText(arabicText);
+  const { chain, main, reachesProphet } = splitChainAndText(arabicText);
   const extracted = extractNarratorsFromChain(chain);
 
   const parsed: ParsedNarrator[] = [];
@@ -330,8 +343,19 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
     seen.add(companionKey);
   }
 
-  // Close the chain with the Prophet ﷺ, but never call him a Companion.
-  if (!parsed.some((n) => n.role === "prophet")) {
+  const last = parsed[parsed.length - 1];
+  const narratorReachesProphet =
+    narratorEntry !== undefined &&
+    (roleFor(narratorEntry) === "prophet" || roleFor(narratorEntry) === "companion");
+  // Close the chain with the Prophet ﷺ only when the text actually links to
+  // him: either the last link is a Companion, the record names a Companion,
+  // or the source says "عن النبي / قال رسول الله". A chain that stops at an
+  // unnamed shaykh must not be silently completed — that would invent a link.
+  const shouldAppendProphet =
+    !parsed.some((n) => n.role === "prophet") &&
+    (last?.role === "companion" || narratorReachesProphet || reachesProphet);
+
+  if (shouldAppendProphet) {
     const prophetEntry = findNarratorByName("النبي");
     parsed.push({
       rawName: "Prophet Muhammad ﷺ",
@@ -349,6 +373,27 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
   });
 
   const { grade, analysis, defects } = calculateOverallGrade(parsed, existingGrade);
+
+  const unnamed = parsed.find(
+    (n) => !n.entry && /^(?:شيخ|شيخة|رجل|امرأة|امراه|غلام|مولى)$/.test(n.rawName.trim()),
+  );
+  if (unnamed) {
+    defects.push(
+      `The chain names an unnamed narrator (${unnamed.rawName}) instead of a specific person; that link cannot be verified.`,
+    );
+  }
+
+  const reachesTheProphet = parsed.some((n) => n.role === "prophet");
+  if (!reachesTheProphet) {
+    defects.push(
+      "The source text does not explicitly reach the Prophet ﷺ; the chain stops at an unidentified narrator and must not be shown as continuous.",
+    );
+  }
+
+  const chainAnalysis = reachesTheProphet
+    ? analysis
+    : `${analysis} The isnad in the source text stops before the Prophet ﷺ, so no direct link to him is asserted here.`;
+
   const weakestLink = parsed.find((n) => {
     const r = n.entry?.reliability;
     return r === "Da'if" || r === "Da'if Jiddan" || r === "Matruk" || r === "Kadhdhab";
@@ -360,7 +405,7 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
     mainText: main || arabicText,
     overallGrade: grade,
     weakestLink,
-    chainAnalysis: analysis,
+    chainAnalysis,
     defects,
   };
 }
