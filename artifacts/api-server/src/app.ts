@@ -107,7 +107,7 @@ app.use((error: unknown, req: Request, res: Response, _next: NextFunction) => {
     res.status(503).json({
       error: error.message,
       code: "ai_unavailable",
-      hint: "Set OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) and redeploy. Reading, search, and demo content still work.",
+      hint: "Set NVIDIA_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY (Production) and redeploy. Reading, search, and demo content still work.",
     });
     return;
   }

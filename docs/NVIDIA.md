@@ -391,6 +391,12 @@ Blocked.** Verified without any network account:
 
 Not verified, and therefore not claimed:
 
+- **Live deployment check (commit `b99bd81`):** `/api/status` reports
+  `aiProviders.providers.nvidia.keys: 0` and `gemini.keys: 0`; `/api/ai/chat`
+  returns `503 ai_unavailable`. The Vercel environment must contain
+  `NVIDIA_API_KEY` and `GEMINI_API_KEY` (Production) and a new deployment must
+  be created. Keys pasted into chat are not used by this repository and must be
+  rotated.
 - No live call has been made to any NVIDIA or Gemini endpoint (no key).
 - The exact free quota, rate limits, and current trial credit balance are **not**
   verified here. Read the NVIDIA API Trial Terms and your account dashboard;
