@@ -18,8 +18,8 @@ Last audit: 2026-12-05 · HEAD `59dbc3d`.
 | A-001 | Fix the commit labelled “initial commit” after ~70 commits and give it a real name. | Done | `TASKS.md` T-010 |
 | A-002 | Fix the commit author email across the whole history. | Done | `TASKS.md` T-010 |
 | A-003 | Squash the ~75 fake README-only commits into meaningful history. | Done | `TASKS.md` T-010 |
-| A-004 | Research the IslamHouse.com team that invited the project; give a brief and a recommendation. | Pending | **not previously tracked** — now T-022 |
-| A-005 | Reply safely to the invitation: no secrets, no exclusivity/payment, clarify what “partner” means, ask for written confirmation for app stores, keep branding to source credit. | Pending | T-022 (reply draft) |
+| A-004 | Research the IslamHouse.com team that invited the project; give a brief and a recommendation. | Done | T-022, `docs/PARTNERSHIP.md` |
+| A-005 | Reply safely to the invitation: no secrets, no exclusivity/payment, clarify what “partner” means, ask for written confirmation for app stores, keep branding to source credit. | Done | T-022, draft in `docs/PARTNERSHIP.md` (maintainer sends) |
 | A-006 | Migrate the Quran/tafsir/hadith data layer to the official IslamHouse / QuranEnc / HadeethEnc APIs and add attribution UI. | Done | T-011, T-012 |
 | A-007 | Follow the publishers' content conditions (no text edits, cite source/author, keep version metadata, refresh copies, no bad ads, never present AI text as official, no ISBN/exclusivity, label abridgements). | Done | `SOURCES.md`, `README.md`, T-012 |
 | A-008 | Add a Sources/Credits page, an in-UI attribution line, and the AI disclaimer. | Done | T-012, `docs/STATUS.md` |
@@ -47,7 +47,7 @@ Last audit: 2026-12-05 · HEAD `59dbc3d`.
 | A-030 | Confirm GitHub → Vercel auto-redeploy is configured. | Done | T-016, live `/api/status` commit match |
 | A-031 | Explain the stale commit count / unmerged branch and merge so Vercel redeploys. | Done | PR #1 merged as `292c050` |
 | A-032 | Consider a multi-agent swarm to build faster. | Answered | adopted where work parallelises; no standalone deliverable |
-| A-033 | Keep a user-asks file so no request is lost; promote to `TASKS.md` after a decision. | In progress | this file + `AGENTS.md` §0.2 |
+| A-033 | Keep a user-asks file so no request is lost; promote to `TASKS.md` after a decision. | Done | `USER-ASKS.md`, `AGENTS.md` §0.2.1, `pnpm session:brief` |
 | A-034 | Finish wiring the brand artwork (sidebar, hero, OG card, Sources emblem). | Done | T-017, commit `59dbc3d` |
 | A-035 | Document the NVIDIA/Gemini integration and answer the database and multi-key-provider questions. | Done | `docs/NVIDIA.md`, chat |
 | A-036 | Make the app fast, efficient, and high-performance. | In progress | T-008 |
@@ -56,9 +56,10 @@ Last audit: 2026-12-05 · HEAD `59dbc3d`.
 
 ## Gaps found by the 2026-12-05 audit
 
-1. **A-004 / A-005 — the IslamHouse invitation.** No research note or reply
-   draft existed anywhere in the repo. The invite is real and time-sensitive,
-   so it is now tracked as **T-022**.
+1. **A-004 / A-005 — the IslamHouse invitation.** It had no research note or
+   reply draft anywhere in the repo. Closed in **T-022**:
+   `docs/PARTNERSHIP.md` verifies the organisation and includes a safe reply.
+   The maintainer still has to send the email.
 2. **A-011 — deep Islamic-science research.** T-004/T-005/T-006 describe the
    *data model and UI*, but no document actually lays out hadith science, Quran
    preservation, narrator criticism, or madhhab differences with sources. Now

@@ -292,7 +292,7 @@ keys, retries, and fallback across models/keys for RAG. A single hard-coded
 
 ### T-022 — IslamHouse invitation: verify, brief, and reply safely
 
-**Status:** Not started
+**Status:** Done (2026-12-05) — research and reply draft in `docs/PARTNERSHIP.md`; the maintainer sends the email
 **Reported:** 2026-12-05 (audit of `user-asks.txt`)
 **Why:** Abdullah Radman of IslamHouse.com / QuranEnc.com / HadeethEnc.com
 invited the project to become a partner. The user asked for deep research, a
@@ -310,6 +310,16 @@ brief, and a recommendation, and it was never recorded or delivered.
   exclusivity, payment, or endorsement claims.
 - Include the safety rules: no keys/tokens/OTPs, branding limited to source
   credit, no claim that they endorse the AI output.
+
+**What shipped**
+- `docs/PARTNERSHIP.md`: verified that the sender, the three sites, the free-use
+  policy, the GitHub org, and the developer platform (APIs, MCP server, SDK) are
+  real; separated likely meanings of “partner” from what it does not mean; and
+  included a ready-to-send reply plus a decision checklist.
+- The reply asks only for a definition, written confirmation, attribution
+  wording, update notifications, MCP/SDK stability, and a corrections channel.
+  It explicitly declines exclusivity, payment, and endorsement claims.
+
 **Acceptance criteria**
 - Every factual claim is linked to an official page.
 - The reply never sends a secret and never agrees to exclusivity or payment.

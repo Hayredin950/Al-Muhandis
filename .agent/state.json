@@ -19,11 +19,11 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Answer every open ask in USER-ASKS.md: T-022 IslamHouse invitation research/reply, T-023 Islamic-science research foundation, then T-021 multi-provider AI.",
+  "currentFocus": "Answer every open ask in USER-ASKS.md: T-023 Islamic-science research foundation next, then T-021 multi-provider AI. T-022 invitation research/reply is drafted.",
   "nextActions": [
     "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
-    "T-022: verify the IslamHouse/QuranEnc/HadeethEnc team, write docs/PARTNERSHIP.md, and draft a safe reply with no secrets, no exclusivity/payment, and a written-confirmation request for app-store distribution.",
     "T-023: write docs/ISLAMIC-SCIENCE.md (hadith science, narrator criticism, collection history, Quran preservation, madhhabs/fiqh) with cited sources; it feeds T-004/T-005/T-006.",
+    "T-022: the maintainer sends the drafted reply in docs/PARTNERSHIP.md and decides what to ask IslamHouse.",
     "T-021: implement the provider registry, key pools, retry/backoff, and fallback across NVIDIA NIM and Gemini; document in docs/NVIDIA.md; test live once keys exist.",
     "T-007: choose Neon (recommended) or Supabase for Postgres + pgvector, then add DATABASE_URL and run migrations/seed.",
     "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
@@ -46,7 +46,7 @@
     "T-007: no DATABASE_URL, Clerk keys, or AI provider keys are present, so the full corpus, auth, and AI answers stay Demo/Blocked even though the API is live.",
     "T-021: no NVIDIA_API_KEY or GEMINI_API_KEY in the environment; live provider calls and fallback drills are blocked until a key is added in Vercel.",
     "T-004/T-005 content work needs a seeded Postgres with pgvector and the RAG index built before live answers can cite it.",
-    "T-022: the maintainer must send the reply and decide what to ask IslamHouse; the agent must not email on their behalf.",
+    "T-022: the maintainer must send the reply in docs/PARTNERSHIP.md and decide what to ask IslamHouse; the agent must not email on their behalf.",
     "T-023: the research document needs cited sources; no chain or grade may be invented, so unverified sections stay labelled."
   ],
   "envRequired": {

@@ -54,15 +54,22 @@ screen. Read that before touching code.
 - `docs/CONTINUITY.md` checkpoint ritual now reconciles `USER-ASKS.md` too.
 - Marked T-017 Done; the brand artwork is live in `59dbc3d`.
 - Verified `59dbc3d` is the production commit; typecheck and both builds pass.
+- Closed the invitation gap in **T-022**: `docs/PARTNERSHIP.md` verifies the
+  sender, organisation, free-use policy, GitHub org, and developer platform
+  (APIs, MCP server, SDK), and includes a ready-to-send reply. The maintainer
+  still sends the email.
 
 **Verified**
 - `pnpm session:brief` prints the open-ask section without error.
 - `git log -1` = `59dbc3d`, author `Hayredin950 <hayredin.950@gmail.com>`.
 - `python3 -c json.load(.agent/state.json)` passes.
+- Official pages confirm the invitation: `islamiccontent.org`,
+  `dev.islamiccontent.org`, the `IslamHouse-API` repo, and the QuranEnc/HadeethEnc
+  homepages.
 
 **Next step**
-- Work **T-022** (invitation research + reply draft) and **T-023**
-  (Islamic-science research doc), then **T-021** when a provider key exists.
+- Work **T-023** (Islamic-science research doc), then **T-021** when a provider
+  key exists.
 
 **Open questions**
 - Which answer does the maintainer want to send IslamHouse: a short acceptance,
