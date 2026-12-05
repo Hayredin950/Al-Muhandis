@@ -1,15 +1,40 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
-  BookOpen, ScrollText, Search, Bookmark, Moon, Sun, Menu, X,
-  Home, Tag, Settings2, Sparkles, BookText, Target, CalendarDays, BarChart2,
-  LogIn, Pencil, Library, Shield, Link2, ChevronDown, BookMarked, ShieldAlert,
+  BookOpen,
+  ScrollText,
+  Search,
+  Bookmark,
+  Moon,
+  Sun,
+  Menu,
+  X,
+  Home,
+  Tag,
+  Settings2,
+  Sparkles,
+  BookText,
+  Target,
+  CalendarDays,
+  BarChart2,
+  LogIn,
+  Pencil,
+  Library,
+  Shield,
+  Link2,
+  ChevronDown,
+  BookMarked,
+  ShieldAlert,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { DataModeBanner } from "@/components/data-mode-banner";
 import { cn } from "@/lib/utils";
 import { Show, UserButton, clerkEnabled } from "@/lib/auth";
+import {
+  useClerkAppearance,
+  buildUserProfileAppearance,
+} from "@/lib/clerk-appearance";
 
 type NavItem = { href: string; label: string; icon: typeof Home };
 
@@ -66,33 +91,8 @@ const SYSTEM_NAV: NavItem[] = [
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];
 
-const SECTION_STATE_KEY = "al-muhandis-nav-sections";
-
-function useSectionState() {
-  const [open, setOpen] = useState<Record<string, boolean>>(() => {
-    try {
-      const stored = localStorage.getItem(SECTION_STATE_KEY);
-      if (stored) return JSON.parse(stored) as Record<string, boolean>;
-    } catch {
-      /* ignore */
-    }
-    return Object.fromEntries(NAV_SECTIONS.map((s) => [s.id, true]));
-  });
-
-  const toggle = (id: string) => {
-    setOpen((prev) => {
-      const next = { ...prev, [id]: !prev[id] };
-      try {
-        localStorage.setItem(SECTION_STATE_KEY, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-      return next;
-    });
-  };
-
-  return { open, toggle };
-}
+const SYSTEM_SECTION_ID = "system";
+const OPEN_SECTION_KEY = "al-muhandis-nav-open-group";
 
 function isActive(location: string, href: string): boolean {
   if (href === "/") return location === "/";
@@ -100,16 +100,77 @@ function isActive(location: string, href: string): boolean {
   return location === href || location.startsWith(`${href}/`);
 }
 
+function activeSectionId(location: string): string | null {
+  const section = NAV_SECTIONS.find((candidate) =>
+    candidate.items.some((item) => isActive(location, item.href)),
+  );
+  if (section) return section.id;
+  if (
+    SYSTEM_NAV.some((item) => isActive(location, item.href)) ||
+    location.startsWith("/admin")
+  ) {
+    return SYSTEM_SECTION_ID;
+  }
+  return null;
+}
+
+/**
+ * Single-open accordion. Opening a group closes the previously open one.
+ * The user's choice is persisted; when nothing is stored we open the group
+ * that owns the current route (falling back to Read).
+ */
+function useAccordionState(location: string) {
+  const [openId, setOpenId] = useState<string | null>(() => {
+    try {
+      const stored = localStorage.getItem(OPEN_SECTION_KEY);
+      if (stored === "none") return null;
+      if (stored) return stored;
+    } catch {
+      /* ignore */
+    }
+    return activeSectionId(location) ?? "read";
+  });
+
+  const toggle = (id: string) => {
+    setOpenId((previous) => {
+      const next = previous === id ? null : id;
+      try {
+        localStorage.setItem(OPEN_SECTION_KEY, next ?? "none");
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
+  };
+
+  // Navigating to a page opens the group that owns it, so the active link is
+  // never hidden inside a collapsed group. Manual toggles still win while the
+  // route stays the same.
+  useEffect(() => {
+    const active = activeSectionId(location);
+    if (!active) return;
+    setOpenId((previous) => {
+      if (previous === active) return previous;
+      try {
+        localStorage.setItem(OPEN_SECTION_KEY, active);
+      } catch {
+        /* ignore */
+      }
+      return active;
+    });
+  }, [location]);
+
+  return { openId, toggle };
+}
+
 function NavRow({
   item,
   location,
   onNavigate,
-  compact = false,
 }: {
   item: NavItem;
   location: string;
   onNavigate?: () => void;
-  compact?: boolean;
 }) {
   const active = isActive(location, item.href);
   const Icon = item.icon;
@@ -118,8 +179,7 @@ function NavRow({
       <div
         onClick={onNavigate}
         className={cn(
-          "flex items-center gap-3 rounded-lg text-sm font-medium transition-all cursor-pointer",
-          compact ? "px-3 py-2.5" : "px-3 py-2.5",
+          "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all cursor-pointer",
           active
             ? "bg-primary text-primary-foreground shadow-sm"
             : "text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
@@ -132,170 +192,280 @@ function NavRow({
   );
 }
 
-function DesktopNav({ location }: { location: string }) {
-  const { open, toggle } = useSectionState();
+function SectionHeader({
+  label,
+  isOpen,
+  hasActive,
+  onToggle,
+}: {
+  label: string;
+  isOpen: boolean;
+  hasActive: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={isOpen}
+      className={cn(
+        "group flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
+        hasActive
+          ? "text-primary"
+          : "text-muted-foreground/70 hover:text-sidebar-foreground",
+      )}
+    >
+      <span>{label}</span>
+      <ChevronDown
+        className={cn(
+          "h-3.5 w-3.5 opacity-60 transition-transform duration-200 group-hover:opacity-100",
+          !isOpen && "-rotate-90",
+        )}
+      />
+    </button>
+  );
+}
 
+function SidebarSection({
+  id,
+  label,
+  items,
+  location,
+  isOpen,
+  onToggle,
+  onNavigate,
+  divider = false,
+  children,
+}: {
+  id: string;
+  label: string;
+  items: NavItem[];
+  location: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  onNavigate?: () => void;
+  divider?: boolean;
+  children?: React.ReactNode;
+}) {
+  const hasActive = items.some((item) => isActive(location, item.href));
+  return (
+    <div
+      className={cn("pb-1", divider && "mt-2 border-t border-border/60 pt-2")}
+    >
+      <SectionHeader
+        label={label}
+        isOpen={isOpen}
+        hasActive={hasActive}
+        onToggle={onToggle}
+      />
+      <AnimatePresence initial={false}>
+        {isOpen && (
+          <motion.div
+            key={id}
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="space-y-0.5 pt-0.5">
+              {items.map((item) => (
+                <NavRow
+                  key={item.href}
+                  item={item}
+                  location={location}
+                  onNavigate={onNavigate}
+                />
+              ))}
+              {children}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function ThemeToggleRow() {
+  const { theme, setTheme } = useTheme();
+  const isDark =
+    theme === "dark" ||
+    (theme === "system" &&
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-color-scheme: dark)").matches);
+
+  return (
+    <button
+      onClick={() => setTheme(isDark ? "light" : "dark")}
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-all hover:bg-sidebar-accent"
+    >
+      {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+      {isDark ? "Light Mode" : "Dark Mode"}
+    </button>
+  );
+}
+
+function SystemNote() {
+  if (clerkEnabled) return null;
+  return (
+    <div className="mx-3 mt-1 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">
+      Admin is disabled: authentication is not configured for this deployment.
+    </div>
+  );
+}
+
+function AccountButton() {
+  const appearance = useClerkAppearance();
+  const userProfileAppearance = useMemo(
+    () => buildUserProfileAppearance(appearance),
+    [appearance],
+  );
+  return (
+    <UserButton
+      appearance={appearance}
+      userProfileProps={{ appearance: userProfileAppearance }}
+    />
+  );
+}
+
+function DesktopNav({
+  location,
+  openId,
+  toggle,
+}: {
+  location: string;
+  openId: string | null;
+  toggle: (id: string) => void;
+}) {
   return (
     <nav
       aria-label="Main navigation"
       className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 py-3 premium-scroll"
     >
-      {NAV_SECTIONS.map((section, sectionIndex) => {
-        const isOpen = open[section.id] !== false;
-        const hasActive = section.items.some((item) => isActive(location, item.href));
-        return (
-          <div
-            key={section.id}
-            className={cn(
-              "pb-1",
-              sectionIndex > 0 && "mt-2 border-t border-border/60 pt-2",
-            )}
-          >
-            <button
-              type="button"
-              onClick={() => toggle(section.id)}
-              aria-expanded={isOpen}
-              className={cn(
-                "group flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] transition-colors",
-                hasActive
-                  ? "text-primary"
-                  : "text-muted-foreground/70 hover:text-sidebar-foreground",
-              )}
-            >
-              <span>{section.label}</span>
-              <ChevronDown
-                className={cn(
-                  "h-3.5 w-3.5 opacity-60 transition-transform duration-200 group-hover:opacity-100",
-                  !isOpen && "-rotate-90",
-                )}
-              />
-            </button>
-            <AnimatePresence initial={false}>
-              {isOpen && (
-                <motion.div
-                  key={section.id}
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.18, ease: "easeOut" }}
-                  className="overflow-hidden"
-                >
-                  <div className="space-y-0.5 pt-0.5">
-                    {section.items.map((item) => (
-                      <NavRow key={item.href} item={item} location={location} />
-                    ))}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        );
-      })}
+      {NAV_SECTIONS.map((section, sectionIndex) => (
+        <SidebarSection
+          key={section.id}
+          id={section.id}
+          label={section.label}
+          items={section.items}
+          location={location}
+          isOpen={openId === section.id}
+          onToggle={() => toggle(section.id)}
+          divider={sectionIndex > 0}
+        />
+      ))}
+      <SidebarSection
+        id={SYSTEM_SECTION_ID}
+        label="System"
+        items={SYSTEM_NAV}
+        location={location}
+        isOpen={openId === SYSTEM_SECTION_ID}
+        onToggle={() => toggle(SYSTEM_SECTION_ID)}
+        divider
+      >
+        <Show when="signed-in">
+          <NavRow
+            item={{ href: "/admin/collections", label: "Admin", icon: Shield }}
+            location={location}
+          />
+        </Show>
+        <SystemNote />
+        <ThemeToggleRow />
+      </SidebarSection>
     </nav>
   );
 }
 
 function MobileNav({
   location,
+  openId,
+  toggle,
   onNavigate,
 }: {
   location: string;
+  openId: string | null;
+  toggle: (id: string) => void;
   onNavigate: () => void;
 }) {
-  const { open, toggle } = useSectionState();
-
   return (
     <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 premium-scroll">
-        {NAV_SECTIONS.map((section, sectionIndex) => {
-          const isOpen = open[section.id] !== false;
-          return (
-            <div
-              key={section.id}
-              className={cn(
-                "pb-1",
-                sectionIndex > 0 && "mt-2 border-t border-border/60 pt-2",
-              )}
-            >
-              <button
-                type="button"
-                onClick={() => toggle(section.id)}
-                aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/70"
-              >
-                <span>{section.label}</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 opacity-70 transition-transform",
-                    !isOpen && "-rotate-90",
-                  )}
-                />
-              </button>
-              {isOpen && (
-                <div className="space-y-0.5 pt-0.5">
-                  {section.items.map((item) => (
-                    <NavRow
-                      key={item.href}
-                      item={item}
-                      location={location}
-                      onNavigate={onNavigate}
-                      compact
-                    />
-                  ))}
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="shrink-0 border-t border-border bg-sidebar px-3 py-2">
-        {SYSTEM_NAV.map((item) => (
-          <NavRow
-            key={item.href}
-            item={item}
+        {NAV_SECTIONS.map((section, sectionIndex) => (
+          <SidebarSection
+            key={section.id}
+            id={section.id}
+            label={section.label}
+            items={section.items}
             location={location}
+            isOpen={openId === section.id}
+            onToggle={() => toggle(section.id)}
             onNavigate={onNavigate}
-            compact
+            divider={sectionIndex > 0}
           />
         ))}
-        <Show when="signed-in">
-          <NavRow
-            item={{ href: "/admin/collections", label: "Admin", icon: Shield }}
-            location={location}
-            onNavigate={onNavigate}
-            compact
-          />
-        </Show>
-        <div className="mt-2 border-t border-border/60 pt-2">
-          <MobileUserSection onNavigate={onNavigate} />
-        </div>
+        <SidebarSection
+          id={SYSTEM_SECTION_ID}
+          label="System"
+          items={SYSTEM_NAV}
+          location={location}
+          isOpen={openId === SYSTEM_SECTION_ID}
+          onToggle={() => toggle(SYSTEM_SECTION_ID)}
+          onNavigate={onNavigate}
+          divider
+        >
+          <Show when="signed-in">
+            <NavRow
+              item={{
+                href: "/admin/collections",
+                label: "Admin",
+                icon: Shield,
+              }}
+              location={location}
+              onNavigate={onNavigate}
+            />
+          </Show>
+          <SystemNote />
+          <ThemeToggleRow />
+        </SidebarSection>
       </div>
+
+      <UserSection onNavigate={onNavigate} mobile />
     </div>
   );
 }
 
-function UserSection() {
+function UserSection({
+  onNavigate,
+  mobile = false,
+}: {
+  onNavigate?: () => void;
+  mobile?: boolean;
+}) {
   return (
-    <div className="px-3 py-3">
+    <div
+      className={cn(
+        "shrink-0 border-t border-border bg-sidebar",
+        mobile ? "px-3 py-3" : "px-3 py-3",
+      )}
+    >
       <Show when="signed-in">
-        <div className="flex items-center gap-3 px-2 py-2">
-          <UserButton
-            appearance={{
-              elements: {
-                avatarBox: "w-7 h-7",
-                userButtonPopoverFooter: "hidden",
-              },
-            }}
-          />
-          <span className="text-sm text-sidebar-foreground font-medium truncate">
-            Account
-          </span>
+        <div className="flex items-center gap-3 px-2">
+          <AccountButton />
+          <Link
+            href="/profile"
+            onClick={onNavigate}
+            className="min-w-0 flex-1 truncate text-sm font-medium text-sidebar-foreground hover:text-primary"
+          >
+            My Account
+          </Link>
         </div>
       </Show>
       <Show when="signed-out">
         <Link href="/sign-in">
-          <div className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all cursor-pointer">
+          <div
+            onClick={onNavigate}
+            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-all hover:bg-sidebar-accent hover:text-sidebar-accent-foreground cursor-pointer"
+          >
             <LogIn className="w-4 h-4 shrink-0" />
             Sign In
           </div>
@@ -305,75 +475,10 @@ function UserSection() {
   );
 }
 
-function MobileUserSection({ onNavigate }: { onNavigate: () => void }) {
-  return (
-    <div>
-      <Show when="signed-in">
-        <div className="flex items-center gap-3 px-2 py-2">
-          <UserButton appearance={{ elements: { avatarBox: "w-8 h-8" } }} />
-          <span className="text-sm text-sidebar-foreground">My Account</span>
-        </div>
-      </Show>
-      <Show when="signed-out">
-        <Link href="/sign-in">
-          <div
-            onClick={onNavigate}
-            className="flex items-center gap-3 px-3 py-3 rounded-lg text-sm font-medium text-sidebar-foreground hover:bg-sidebar-accent cursor-pointer"
-          >
-            <LogIn className="w-4 h-4 shrink-0" />
-            Sign In / Register
-          </div>
-        </Link>
-      </Show>
-    </div>
-  );
-}
-
-function SystemFooter({ location }: { location: string }) {
-  const { theme, setTheme } = useTheme();
-  const isDark =
-    theme === "dark" ||
-    (theme === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches);
-
-  return (
-    <div className="shrink-0 border-t border-border bg-sidebar shadow-[0_-10px_24px_-18px_rgba(0,0,0,0.9)]">
-      <p className="px-6 pt-3 pb-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground/60">
-        System
-      </p>
-      <div className="space-y-0.5 px-3">
-        {SYSTEM_NAV.map((item) => (
-          <NavRow key={item.href} item={item} location={location} />
-        ))}
-        <Show when="signed-in">
-          <NavRow
-            item={{ href: "/admin/collections", label: "Admin", icon: Shield }}
-            location={location}
-          />
-        </Show>
-        {!clerkEnabled && (
-          <div className="mx-3 mt-1 rounded-lg border border-border/70 bg-muted/20 px-3 py-2 text-[10px] leading-relaxed text-muted-foreground">
-            Admin is disabled: authentication is not configured for this
-            deployment.
-          </div>
-        )}
-        <button
-          onClick={() => setTheme(isDark ? "light" : "dark")}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-sidebar-foreground transition-all hover:bg-sidebar-accent"
-        >
-          {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-          {isDark ? "Light Mode" : "Dark Mode"}
-        </button>
-      </div>
-      <UserSection />
-    </div>
-  );
-}
-
 export function Layout({ children }: { children: React.ReactNode }) {
-  const [location, navigate] = useLocation();
+  const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { openId, toggle } = useAccordionState(location);
   const prevLocation = useRef("/");
 
   useEffect(() => {
@@ -388,7 +493,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
-      {/* Desktop sidebar: header + scrollable nav + clearly separated system footer */}
+      {/* Desktop sidebar: header + one scrollable accordion (System included) + user row */}
       <aside className="fixed left-0 top-0 bottom-0 z-30 hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar md:flex">
         <div className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-4">
           <img
@@ -406,9 +511,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
 
-        <DesktopNav location={location} />
+        <DesktopNav location={location} openId={openId} toggle={toggle} />
 
-        <SystemFooter location={location} />
+        <UserSection />
       </aside>
 
       {/* Mobile header */}
@@ -427,7 +532,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </Link>
         <div className="flex items-center gap-2">
           <Show when="signed-in">
-            <UserButton appearance={{ elements: { avatarBox: "w-7 h-7" } }} />
+            <AccountButton />
           </Show>
           <Show when="signed-out">
             <Link href="/sign-in">
@@ -462,6 +567,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
           >
             <MobileNav
               location={location}
+              openId={openId}
+              toggle={toggle}
               onNavigate={() => setMobileOpen(false)}
             />
           </motion.div>

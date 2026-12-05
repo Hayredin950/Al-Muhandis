@@ -29,6 +29,33 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Clerk layout regression + sidebar accordion fixed
+
+**Status:** Code/typecheck/build done; awaiting push and a visual browser pass.
+
+**Changed**
+- Clerk appearance moved to `src/lib/clerk-appearance.ts` and reduced to
+  colours/branding. Removed the `cardBox` fixed width, `main` padding, and
+  card/footer structural classes that had squeezed the Account dialog. The
+  dark `colorNeutral` override was removed (it made the user popover actions
+  dark-on-dark), and the Core-2 `userButtonPopoverActionButton` is coloured
+  explicitly.
+- `UserButton` now receives `userProfileProps.appearance`, so the Account dialog
+  uses the same theme; its footer is hidden (it contains only Clerk's provider
+  badge, not sign-out). The sign-in/sign-up footer hides only the "Secured by
+  Clerk" mark, keeping the footer action.
+- Sidebar rewritten as a single-open accordion. Read/Study/Hadith/Discover/
+  Personal/System share the same scroll container; System is collapsible and
+  scrollable, and the fixed user row no longer hides nav items. Navigating opens
+  the group that owns the route; the open group is persisted. The `rootBox:
+  "w-full"` override was removed, fixing the truncated "Acc…" label.
+
+**Next step**
+- Push as `Hayredin950`, let Vercel deploy, confirm `/api/status` reports the new
+  commit, then do the visual pass (or record it as still blocked).
+
+---
+
 ## 2026-12-05 — Full corpus in production; live NVIDIA chat Verified
 
 **Status:** Neon migrated and seeded; API verified locally against the real DB;

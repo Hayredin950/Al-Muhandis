@@ -9,8 +9,9 @@ scoped, committed work. Before starting anything, check the open asks in
 
 ## Current focus
 
-1. **T-025** UI and data-quality hardening — done and live-verified; only a
-   visual browser pass remains.
+1. **T-025** UI and data-quality hardening — done and live-verified; the Clerk
+   layout regression and sidebar accordion were fixed after the first pass, and
+   only a visual browser pass remains.
 2. **T-007** Full-stack deployment (Neon/schema/seed done; Clerk live check).
 3. **T-003** Evidence-first study system (RAG modes, corpus, citations).
 4. **T-004 / T-005 / T-006** Hadith-isnad, Quran-preservation, and fiqh layers.
@@ -29,13 +30,15 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ### T-025 — UI and data-quality hardening
 
-**Status:** Done (2026-12-05, commits `88a2c31`, `f016cfc`, `a1613fd`, `1b29a05`)
+**Status:** Done (2026-12-05, commits `88a2c31`, `f016cfc`, `a1613fd`, `1b29a05`, plus the Clerk/sidebar regression fix)
 **Touches:** `artifacts/al-muhandis/src`, `artifacts/api-server/src`,
 `docs/STATUS.md`, `USER-ASKS.md`
 **Done (working tree)**
-- Sidebar: grouped collapsible sections in a `min-h-0` scroll region, separated
-  system footer, visible boundaries, Admin only when signed in, disabled notice
-  otherwise.
+- Sidebar: one scroll container with a single-open accordion (opening a group
+  collapses the others); System is a normal collapsible group inside the same
+  scroll region, so nothing is hidden under the fixed user row; navigating
+  opens the group that owns the route; visible boundaries; Admin only when
+  signed in, disabled notice otherwise.
 - Admin privacy: `requireAdmin` guards the full collection list and every
   collection/item mutation; the SPA gate checks `/api/collections` before
   rendering the editor.
@@ -51,11 +54,14 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 - Mushaf: `/api/quran/pages/:page` (604 pages from Quran.com, local translation
   merge), Surah/Page toggle, jump-to-page, vertical word-by-word panel, and
   verse-level As-Sa'di tafsir.
-- Clerk: theme follows light/dark, own logo, hidden popover footer, localized
-  sign-in/sign-up titles.
+- Clerk: colours/branding only — native card spacing/sizing restored, own
+  logo, Account dialog themed via `userProfileProps`, provider footer/popover
+  badge hidden, and the old dark `colorNeutral` override removed so popover
+  actions stay readable; sign-in/sign-up titles localized.
 **Remaining**
-- A live visual pass of the sidebar and the Clerk light/dark popover (the code
-  and build are verified; no browser session was available to screenshot it).
+- A live visual pass of the sidebar and the Clerk light/dark Account dialog
+  (the code, typecheck and build are verified; no browser session was available
+  to screenshot it).
 - Page-level verification of more isnad chains across collections.
 
 ---

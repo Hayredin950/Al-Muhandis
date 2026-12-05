@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Switch, Route, Router as WouterRouter, Redirect, Link, useLocation } from "wouter";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Switch, Route, Router as WouterRouter, Link } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { ThemeProvider, useTheme } from "@/components/theme-provider";
+import { ThemeProvider } from "@/components/theme-provider";
 import { Layout } from "@/components/layout";
 import { AudioPlayerProvider } from "@/contexts/audio-player";
 import { AudioPlayer } from "@/components/audio-player";
@@ -15,8 +15,8 @@ import {
   clerkEnabled,
   useClerk,
 } from "@/lib/auth";
+import { useClerkAppearance } from "@/lib/clerk-appearance";
 import { publishableKeyFromHost } from "@clerk/react/internal";
-import { dark } from "@clerk/themes";
 const Home = lazy(() => import("@/pages/home"));
 const Quran = lazy(() => import("@/pages/quran"));
 const SurahPage = lazy(() => import("@/pages/surah"));
@@ -69,97 +69,6 @@ function stripBase(path: string): string {
   return basePath && path.startsWith(basePath)
     ? path.slice(basePath.length) || "/"
     : path;
-}
-
-/**
- * Clerk's prebuilt components ship their own light/dark styling. We pass a
- * theme that follows the app's active theme instead of always forcing dark,
- * otherwise the sign-in popover stays white while the app is dark (and the
- * reverse in light mode). The logo is our own mark, not the old placeholder.
- */
-function buildClerkAppearance(isDark: boolean) {
-  const fg = isDark ? "#f8fafc" : "#0f172a";
-  const muted = isDark ? "#94a3b8" : "#64748b";
-  const bg = isDark ? "#0f1117" : "#ffffff";
-  const panel = isDark ? "#1a2130" : "#f8fafc";
-  const input = isDark ? "#1e2330" : "#ffffff";
-  const border = isDark ? "#2d3748" : "#e2e8f0";
-
-  return {
-    ...(isDark ? { baseTheme: dark } : {}),
-    cssLayerName: "clerk" as const,
-    options: {
-      logoPlacement: "inside" as const,
-      logoLinkUrl: basePath || "/",
-      logoImageUrl: `${window.location.origin}${basePath}/brand/logo-mark.png`,
-    },
-    variables: {
-      colorPrimary: "#d97706",
-      colorForeground: fg,
-      colorMutedForeground: muted,
-      colorDanger: "#ef4444",
-      colorBackground: bg,
-      colorInput: input,
-      colorInputForeground: fg,
-      colorNeutral: border,
-      fontFamily: "Inter, sans-serif",
-      borderRadius: "0.75rem",
-    },
-    elements: {
-      rootBox: "w-full flex justify-center",
-      cardBox: isDark
-        ? "bg-[#0f1117] border border-[#1e2330] rounded-2xl w-[440px] max-w-full overflow-hidden shadow-2xl"
-        : "bg-white border border-slate-200 rounded-2xl w-[440px] max-w-full overflow-hidden shadow-xl",
-      card: "!shadow-none !border-0 !bg-transparent !rounded-none",
-      footer: "!shadow-none !border-0 !bg-transparent !rounded-none",
-      headerTitle: isDark ? "text-white font-bold text-xl" : "text-slate-900 font-bold text-xl",
-      headerSubtitle: isDark ? "text-slate-400 text-sm" : "text-slate-500 text-sm",
-      socialButtonsBlockButtonText: isDark ? "text-slate-200 text-sm font-medium" : "text-slate-700 text-sm font-medium",
-      formFieldLabel: isDark ? "text-slate-300 text-sm font-medium" : "text-slate-700 text-sm font-medium",
-      footerActionLink: "text-amber-600 hover:text-amber-500 font-medium",
-      footerActionText: isDark ? "text-slate-400 text-sm" : "text-slate-500 text-sm",
-      dividerText: isDark ? "text-slate-500 text-xs" : "text-slate-400 text-xs",
-      identityPreviewEditButton: "text-amber-600",
-      formFieldSuccessText: "text-emerald-500 text-xs",
-      alertText: isDark ? "text-slate-200 text-sm" : "text-slate-700 text-sm",
-      logoBox: "flex justify-center mb-2",
-      logoImage: "h-11 w-auto rounded-xl",
-      socialButtonsBlockButton: isDark
-        ? "border border-[#2d3748] bg-[#1a2130] hover:bg-[#232d40] text-slate-200 rounded-xl transition-all"
-        : "border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 rounded-xl transition-all",
-      formButtonPrimary: "bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-xl transition-all",
-      formFieldInput: isDark
-        ? "bg-[#1e2330] border border-[#2d3748] text-white rounded-xl placeholder:text-slate-600 focus:border-amber-600 focus:ring-1 focus:ring-amber-600/30"
-        : "bg-white border border-slate-300 text-slate-900 rounded-xl placeholder:text-slate-400 focus:border-amber-600 focus:ring-1 focus:ring-amber-600/30",
-      footerAction: isDark ? "border-t border-[#1e2330]" : "border-t border-slate-200",
-      dividerLine: isDark ? "bg-[#1e2330]" : "bg-slate-200",
-      alert: isDark ? "border border-[#2d3748] bg-[#1a2130] rounded-xl" : "border border-slate-200 bg-slate-50 rounded-xl",
-      otpCodeFieldInput: isDark
-        ? "bg-[#1e2330] border border-[#2d3748] text-white rounded-xl"
-        : "bg-white border border-slate-300 text-slate-900 rounded-xl",
-      formFieldRow: "space-y-1.5",
-      main: "px-6 py-4",
-      // Clerk renders a "Secured by Clerk" badge (plus help/terms/privacy) in
-      // the card footer. The product is Al-Muhandis; keep the sign-up action
-      // but remove the provider branding entirely.
-      footerPages: "hidden",
-      footerPagesLink: "hidden",
-      // Clerk injects "Secured by Clerk" into the user popover too; keep that
-      // footer out of the UI.
-      userButtonPopoverFooter: "hidden",
-      userButtonPopoverActionButtonText: isDark ? "text-slate-200" : "text-slate-700",
-    },
-  };
-}
-
-function useClerkAppearance() {
-  const { theme } = useTheme();
-  const isDark =
-    theme === "dark" ||
-    (theme === "system" &&
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches);
-  return useMemo(() => buildClerkAppearance(isDark), [isDark]);
 }
 
 function ClerkQueryClientCacheInvalidator() {
