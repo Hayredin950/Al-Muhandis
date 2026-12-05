@@ -133,7 +133,7 @@ const TAFSEER_SOURCES = [
     scholar: "Al-Muhandis AI",
     scholarAr: "نظام الذكاء الاصطناعي",
     era: "Contemporary",
-    known: "Scholarly synthesis of Ibn Kathir, al-Tabari & al-Qurtubi",
+    known: "AI-assisted synthesis — not a fatwa",
     color: "text-primary",
     activeBg: "bg-primary/15",
     border: "border-primary/40",
@@ -141,13 +141,13 @@ const TAFSEER_SOURCES = [
     isArabic: false,
   },
   {
-    id: "ar.jalalayn",
-    label: "الجلالين",
-    labelAr: "تفسير الجلالين",
-    scholar: "Jalal al-Mahalli & al-Suyuti",
-    scholarAr: "جلال الدين المحلي والسيوطي",
-    era: "9th–10th Century AH",
-    known: "Word-by-word classical commentary",
+    id: "ar.saadi",
+    label: "السعدي",
+    labelAr: "تفسير السعدي",
+    scholar: "Imam Abd al-Rahman al-Sa'di",
+    scholarAr: "الإمام عبد الرحمن السعدي",
+    era: "1376 AH (1956 CE)",
+    known: "Official QuranEnc tafsir edition · v1.0.0",
     color: "text-amber-400",
     activeBg: "bg-amber-500/15",
     border: "border-amber-400/40",
@@ -155,55 +155,13 @@ const TAFSEER_SOURCES = [
     isArabic: true,
   },
   {
-    id: "ar.muyassar",
-    label: "الميسر",
-    labelAr: "تفسير الميسر",
-    scholar: "King Fahad Quran Complex",
-    scholarAr: "مجمع الملك فهد",
-    era: "Contemporary (1418 AH)",
-    known: "Simplified modern Arabic tafseer",
-    color: "text-emerald-400",
-    activeBg: "bg-emerald-500/15",
-    border: "border-emerald-400/40",
-    dot: "bg-emerald-400",
-    isArabic: true,
-  },
-  {
-    id: "ar.qurtubi",
-    label: "القرطبي",
-    labelAr: "تفسير القرطبي",
-    scholar: "Imam Muhammad al-Qurtubi",
-    scholarAr: "الإمام القرطبي",
-    era: "671 AH (1273 CE)",
-    known: "Comprehensive juristic & linguistic commentary",
-    color: "text-rose-400",
-    activeBg: "bg-rose-500/15",
-    border: "border-rose-400/40",
-    dot: "bg-rose-400",
-    isArabic: true,
-  },
-  {
-    id: "ar.miqbas",
-    label: "المقباس",
-    labelAr: "تنوير المقباس",
-    scholar: "Attributed to Ibn Abbas (RA)",
-    scholarAr: "ابن عباس رضي الله عنه",
-    era: "Companion of the Prophet ﷺ",
-    known: "Earliest tafseer tradition",
-    color: "text-violet-400",
-    activeBg: "bg-violet-500/15",
-    border: "border-violet-400/40",
-    dot: "bg-violet-400",
-    isArabic: true,
-  },
-  {
-    id: "en.ibn-kathir",
-    label: "Ibn Kathir",
-    labelAr: "ابن كثير",
-    scholar: "Imam Ibn Kathir",
-    scholarAr: "الإمام ابن كثير",
-    era: "774 AH (1373 CE)",
-    known: "Tafsir Ibn Kathir — classical Sunni commentary",
+    id: "en.saadi-ai",
+    label: "Sa'di (EN)",
+    labelAr: "السعدي بالإنجليزية",
+    scholar: "Imam al-Sa'di · AI-assisted English",
+    scholarAr: "الإمام السعدي",
+    era: "AI-assisted rendering",
+    known: "Official Arabic tafsir · AI-assisted English translation",
     color: "text-sky-400",
     activeBg: "bg-sky-500/15",
     border: "border-sky-400/40",
@@ -214,10 +172,10 @@ const TAFSEER_SOURCES = [
     id: "am.sadiq",
     label: "ቁርኣን አማርኛ",
     labelAr: "الأمهرية",
-    scholar: "Sadiq & Sani Habib",
-    scholarAr: "صادق وسني حبيب",
-    era: "Modern Amharic Translation",
-    known: "Amharic Quran translation",
+    scholar: "Muhammad Sadiq",
+    scholarAr: "محمد صادق",
+    era: "QuranEnc · v1.1.2",
+    known: "Official Amharic translation · QuranEnc",
     color: "text-teal-400",
     activeBg: "bg-teal-500/15",
     border: "border-teal-400/40",
@@ -661,6 +619,9 @@ function AyahRow({
         >
           {ayah.translation}
         </p>
+        <p className="text-[10px] text-muted-foreground/70 mt-1.5">
+          Translation: Noor International Center · QuranEnc v1.1.2
+        </p>
 
         {/* Note display */}
         {note && !showNote && (
@@ -746,14 +707,14 @@ function AyahRow({
                           جاري تحميل التفسير…
                         </p>
                       </>
-                    ) : activeSourceMeta?.id === "en.ibn-kathir" ? (
+                    ) : activeSourceMeta?.id === "am.sadiq" ? (
                       <>
-                        <div className="h-3 rounded-full bg-orange-400/20 animate-pulse w-full" />
-                        <div className="h-3 rounded-full bg-orange-400/20 animate-pulse w-5/6" />
-                        <div className="h-3 rounded-full bg-orange-400/20 animate-pulse w-4/6" />
-                        <div className="h-3 rounded-full bg-orange-400/20 animate-pulse w-full" />
-                        <div className="h-3 rounded-full bg-orange-400/20 animate-pulse w-3/4" />
-                        <p className="text-xs text-orange-400/60 pt-1">ከ ተፍሲር ኢብን ከሢር ወደ አማርኛ እየተተረጎመ…</p>
+                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-full" />
+                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-5/6" />
+                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-4/6" />
+                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-full" />
+                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-3/4" />
+                        <p className="text-xs text-teal-400/60 pt-1">ትርጉም ከQuranEnc እየተጫነ…</p>
                       </>
                     ) : (
                       <>
@@ -805,19 +766,24 @@ function AyahRow({
                 {/* English / Amharic content */}
                 {tafseer && !tafseerLoading && !activeSourceMeta?.isArabic && tafseer.englishText && (
                   <div className="px-5 py-5">
-                    {activeSourceMeta?.id === "en.ibn-kathir" ? (
+                    {activeSourceMeta?.id === "en.saadi-ai" ? (
                       <>
-                        <IbnKathirContent html={tafseer.englishText} />
+                        <div className="mb-3 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
+                          <p className="text-[11px] text-amber-400/90">
+                            AI-assisted answer. Not a fatwa. Verify with the cited sources.
+                          </p>
+                        </div>
+                        <p className="text-[14px] text-foreground/90 leading-[1.9] whitespace-pre-line">{tafseer.englishText}</p>
                         <div className="mt-5 pt-3 border-t border-sky-400/15 flex items-center justify-between gap-3">
-                          <p className="text-[11px] text-sky-400/60">Classical Commentary · Tafsir Ibn Kathir (774 AH)</p>
-                          <p className="text-[11px] text-muted-foreground">Abridged · quran.com</p>
+                          <p className="text-[11px] text-sky-400/60">As-Sa'di Tafsir · AI-assisted English rendering</p>
+                          <p className="text-[11px] text-muted-foreground">Arabic source: QuranEnc v1.0.0</p>
                         </div>
                       </>
                     ) : activeSourceMeta?.id === "am.sadiq" ? (
                       <>
                         <p className="text-[14px] text-foreground/90 leading-[1.9]">{tafseer.englishText}</p>
                         <p className="mt-4 text-[11px] text-muted-foreground border-t border-teal-400/15 pt-2">
-                          ትርጉም · ሳዲቅ & ሳኒ ሐቢብ
+                          ትርጉም · መሐመድ ሳዲቅ · QuranEnc v1.1.2
                         </p>
                       </>
                     ) : (
@@ -829,8 +795,8 @@ function AyahRow({
                           <span className="text-xs text-muted-foreground">{activeSourceMeta?.known}</span>
                         </div>
                         <p className="text-[14px] text-foreground/90 leading-[1.9] whitespace-pre-line">{tafseer.englishText}</p>
-                        <p className="mt-4 text-[11px] text-muted-foreground border-t border-border/30 pt-2">
-                          AI-generated · Based on Ibn Kathir, al-Tabari & al-Qurtubi
+                        <p className="mt-4 text-[11px] text-amber-400/80 border-t border-border/30 pt-2">
+                          AI-assisted answer. Not a fatwa. Verify with the cited sources.
                         </p>
                       </>
                     )}

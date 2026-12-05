@@ -287,6 +287,24 @@ export default function HadithPage() {
           </button>
         </div>
 
+        {/* Official curated source */}
+        <Link href="/hadeethenc">
+          <div className="mb-5 flex items-center gap-4 p-4 rounded-xl border border-amber-500/25 bg-amber-500/5 hover:border-amber-500/50 hover:bg-amber-500/10 transition-all cursor-pointer group">
+            <div className="w-10 h-10 rounded-xl bg-amber-500/15 flex items-center justify-center shrink-0">
+              <ScrollText className="w-5 h-5 text-amber-400" />
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-semibold text-amber-400 group-hover:text-amber-300 transition-colors">
+                Curated Authentic Hadith — HadeethEnc
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Editorially reviewed hadith with Arabic text, English translation, grade, and explanation.
+              </p>
+            </div>
+            <ChevronRight className="w-4 h-4 text-amber-400/70 group-hover:translate-x-0.5 transition-all shrink-0" />
+          </div>
+        </Link>
+
         {/* Collections */}
         {isLoading ? (
           <div className="space-y-3">

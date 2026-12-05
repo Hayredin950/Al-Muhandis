@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { lazy, Suspense, useRef } from "react";
 import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -15,32 +15,35 @@ import {
 } from "@clerk/react";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { dark } from "@clerk/themes";
-import Home from "@/pages/home";
-import Quran from "@/pages/quran";
-import SurahPage from "@/pages/surah";
-import HadithPage from "@/pages/hadith";
-import HadithCollection from "@/pages/hadith-collection";
-import HadithChapter from "@/pages/hadith-chapter";
-import HadithDetail from "@/pages/hadith-detail";
-import SearchPage from "@/pages/search";
-import BookmarksPage from "@/pages/bookmarks";
-import SettingsPage from "@/pages/settings";
-import TopicsPage from "@/pages/topics";
-import AskScholar from "@/pages/ask-scholar";
-import MushafPage from "@/pages/mushaf";
-import HifzPage from "@/pages/hifz";
-import KhatmahPage from "@/pages/khatmah";
-import AnalyticsPage from "@/pages/analytics";
-import HadithGradePage from "@/pages/hadith-grade";
-import TopicDetailPage from "@/pages/topic-detail";
-import HadithFlashcards from "@/pages/hadith-flashcards";
-import WeakHadithsPage from "@/pages/weak-hadiths";
-import HadithJournalPage from "@/pages/hadith-journal";
-import CollectionsPage from "@/pages/collections";
-import CollectionDetailPage from "@/pages/collection-detail";
-import AdminCollectionsPage from "@/pages/admin-collections";
-import ProfilePage from "@/pages/profile";
-import NotFound from "@/pages/not-found";
+const Home = lazy(() => import("@/pages/home"));
+const Quran = lazy(() => import("@/pages/quran"));
+const SurahPage = lazy(() => import("@/pages/surah"));
+const HadithPage = lazy(() => import("@/pages/hadith"));
+const HadithCollection = lazy(() => import("@/pages/hadith-collection"));
+const HadithChapter = lazy(() => import("@/pages/hadith-chapter"));
+const HadithDetail = lazy(() => import("@/pages/hadith-detail"));
+const SearchPage = lazy(() => import("@/pages/search"));
+const BookmarksPage = lazy(() => import("@/pages/bookmarks"));
+const SettingsPage = lazy(() => import("@/pages/settings"));
+const TopicsPage = lazy(() => import("@/pages/topics"));
+const AskScholar = lazy(() => import("@/pages/ask-scholar"));
+const MushafPage = lazy(() => import("@/pages/mushaf"));
+const HifzPage = lazy(() => import("@/pages/hifz"));
+const KhatmahPage = lazy(() => import("@/pages/khatmah"));
+const AnalyticsPage = lazy(() => import("@/pages/analytics"));
+const HadithGradePage = lazy(() => import("@/pages/hadith-grade"));
+const TopicDetailPage = lazy(() => import("@/pages/topic-detail"));
+const HadithFlashcards = lazy(() => import("@/pages/hadith-flashcards"));
+const WeakHadithsPage = lazy(() => import("@/pages/weak-hadiths"));
+const HadithJournalPage = lazy(() => import("@/pages/hadith-journal"));
+const CollectionsPage = lazy(() => import("@/pages/collections"));
+const CollectionDetailPage = lazy(() => import("@/pages/collection-detail"));
+const AdminCollectionsPage = lazy(() => import("@/pages/admin-collections"));
+const ProfilePage = lazy(() => import("@/pages/profile"));
+const SourcesPage = lazy(() => import("@/pages/sources"));
+const HadeethEncPage = lazy(() => import("@/pages/hadeethenc"));
+const HadeethEncCategoryPage = lazy(() => import("@/pages/hadeethenc-category"));
+const NotFound = lazy(() => import("@/pages/not-found"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -181,9 +184,21 @@ function SignUpPage() {
   );
 }
 
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[60vh] items-center justify-center">
+      <div className="flex flex-col items-center gap-3">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-amber-500/30 border-t-amber-500" />
+        <p className="text-xs text-muted-foreground">Loading…</p>
+      </div>
+    </div>
+  );
+}
+
 function Router() {
   return (
-    <Switch>
+    <Suspense fallback={<RouteFallback />}>
+      <Switch>
       <Route path="/sign-in/*?" component={SignInPage} />
       <Route path="/sign-up/*?" component={SignUpPage} />
       <Route path="/" component={() => (
@@ -197,6 +212,8 @@ function Router() {
       <Route path="/quran" component={() => <Layout><AudioPlayerProvider><Quran /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/quran/:surahId" component={() => <Layout><AudioPlayerProvider><SurahPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hadith" component={() => <Layout><AudioPlayerProvider><HadithPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
+      <Route path="/hadeethenc" component={() => <Layout><HadeethEncPage /></Layout>} />
+      <Route path="/hadeethenc/:categoryId" component={() => <Layout><HadeethEncCategoryPage /></Layout>} />
       <Route path="/hadith/grade/:grade" component={() => <Layout><AudioPlayerProvider><HadithGradePage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hadith/flashcards" component={() => <Layout><HadithFlashcards /></Layout>} />
       <Route path="/hadith/weak" component={() => <Layout><WeakHadithsPage /></Layout>} />
@@ -209,6 +226,7 @@ function Router() {
       <Route path="/topics/:topicId" component={() => <Layout><TopicDetailPage /></Layout>} />
       <Route path="/topics" component={() => <Layout><TopicsPage /></Layout>} />
       <Route path="/settings" component={() => <Layout><AudioPlayerProvider><SettingsPage /></AudioPlayerProvider></Layout>} />
+      <Route path="/sources" component={() => <Layout><SourcesPage /></Layout>} />
       <Route path="/ask-scholar" component={() => <Layout><AskScholar /></Layout>} />
       <Route path="/mushaf" component={() => <Layout><AudioPlayerProvider><MushafPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hifz" component={() => <Layout><HifzPage /></Layout>} />
@@ -220,7 +238,8 @@ function Router() {
       <Route path="/admin/collections" component={() => <Layout><AdminCollectionsPage /></Layout>} />
       <Route path="/profile" component={() => <Layout><ProfilePage /></Layout>} />
       <Route component={() => <Layout><NotFound /></Layout>} />
-    </Switch>
+      </Switch>
+    </Suspense>
   );
 }
 

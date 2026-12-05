@@ -12,10 +12,10 @@ export function MarkdownRenderer({ content, className, size = "sm" }: MarkdownRe
   const textSize = size === "sm" ? "text-sm" : "text-base";
 
   return (
-    <ReactMarkdown
-      remarkPlugins={[remarkGfm]}
-      className={cn("markdown-body leading-relaxed", textSize, className)}
-      components={{
+    <div className={cn("markdown-body leading-relaxed", textSize, className)}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
         h1: ({ children }) => (
           <h1 className="text-lg font-bold text-foreground mt-5 mb-2 first:mt-0 pb-1 border-b border-border">{children}</h1>
         ),
@@ -92,9 +92,10 @@ export function MarkdownRenderer({ content, className, size = "sm" }: MarkdownRe
         td: ({ children }) => (
           <td className="px-3 py-2 text-muted-foreground border-b border-border last:border-0 text-xs">{children}</td>
         ),
-      }}
-    >
-      {content}
-    </ReactMarkdown>
+        }}
+      >
+        {content}
+      </ReactMarkdown>
+    </div>
   );
 }

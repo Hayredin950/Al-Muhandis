@@ -54,13 +54,6 @@ interface VoiceSearchProps {
   onClose?: () => void;
 }
 
-declare global {
-  interface Window {
-    SpeechRecognition: new () => SpeechRecognition;
-    webkitSpeechRecognition: new () => SpeechRecognition;
-  }
-}
-
 type Status = "idle" | "listening" | "processing" | "results" | "error";
 type Lang = "ar-SA" | "en-US";
 

@@ -11,6 +11,8 @@ import {
   useCreateBookmark,
   useDeleteBookmark,
   useListBookmarks,
+  getGetHadithQueryKey,
+  getGetHadithRelatedAyahsQueryKey,
   getListBookmarksQueryKey,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -195,6 +197,7 @@ const NARRATOR_BIOS: Record<string, { bio: string; type: string; died: string; a
 
 const PROXY_COLLECTIONS = new Set([
   "bukhari", "muslim", "abu-dawud", "tirmidhi", "nasai", "ibn-majah", "malik", "nawawi-40", "qudsi",
+  "hadeethenc",
 ]);
 
 interface HadithData {
@@ -272,10 +275,10 @@ export default function HadithDetail() {
   const numericId = isProxy ? 0 : parseInt(hadithId ?? "0", 10);
 
   const { data: dbHadith, isLoading: dbLoading } = useGetHadith(numericId, {
-    query: { enabled: !isProxy && numericId > 0 },
+    query: { enabled: !isProxy && numericId > 0, queryKey: getGetHadithQueryKey(numericId) },
   });
   const { data: relatedAyahs } = useGetHadithRelatedAyahs(numericId, {
-    query: { enabled: !isProxy && numericId > 0 },
+    query: { enabled: !isProxy && numericId > 0, queryKey: getGetHadithRelatedAyahsQueryKey(numericId) },
   });
 
   const { mutate: createBookmark } = useCreateBookmark({
@@ -440,8 +443,8 @@ export default function HadithDetail() {
     ? {
         narrators: (hadith.isnadChain.narrators ?? []) as IsnadData["narrators"],
         overallGrade: hadith.isnadChain.overallGrade,
-        chainAnalysis: (hadith.isnadChain as Record<string, unknown>).chainAnalysis as string | undefined,
-        defects: (hadith.isnadChain as Record<string, unknown>).defects as string[] | undefined,
+        chainAnalysis: hadith.isnadChain.chainAnalysis,
+        defects: hadith.isnadChain.defects,
       }
     : null;
 
@@ -503,6 +506,13 @@ export default function HadithDetail() {
               Narrated by: <span className="font-medium text-foreground">{hadith.narrator}</span>
             </p>
           )}
+          <p className="text-[10px] text-muted-foreground/70 mt-3 leading-relaxed">
+            {collectionId === "hadeethenc"
+              ? `Source: HadeethEnc (hadeethenc.com)${hadith.gradeReason ? ` · Grade/attribution: ${hadith.gradeReason}` : ""}`
+              : isProxy
+                ? "Source: Fawaz Ahmed hadith API mirror · Grade data from published scholarly works."
+                : `Source: ${hadith.collectionName} · Translation and grading as published in the project dataset.`}
+          </p>
 
           {/* Personal note */}
           {!isProxy && note && !showNote && (
@@ -574,7 +584,7 @@ export default function HadithDetail() {
             <GradeBadge grade={hadith.grade} />
 
             {/* Grade reason — formatted scholar verdicts */}
-            {hadith.gradeReason && (
+            {hadith.gradeReason && collectionId !== "hadeethenc" && (
               <div className="rounded-xl border border-border bg-card p-4">
                 <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Scholar Verdicts on This Chain</p>
                 <div className="space-y-1.5">
@@ -751,51 +761,6 @@ export default function HadithDetail() {
               <IsnadMap isnad={isnadData} />
             ) : null}
 
-            {/* Proxy isnad chain from Arabic text */}
-            {isProxy && hadith.isnadChain && hadith.isnadChain.length > 0 && (
-              <div className="rounded-xl border border-border bg-card p-5">
-                <div className="flex items-center gap-2 mb-4">
-                  <div className="w-1 h-4 rounded-full bg-amber-500" />
-                  <p className="text-xs font-semibold text-amber-400 uppercase tracking-wide">Transmission Chain (Isnād)</p>
-                </div>
-                <div className="relative pl-4">
-                  {hadith.isnadChain.map((link, i) => {
-                    const isLast = i === hadith.isnadChain!.length - 1;
-                    const roleConfig: Record<string, { color: string; bg: string; label: string }> = {
-                      collector:   { color: "border-blue-500 text-blue-400", bg: "bg-blue-500", label: "Compiler" },
-                      transmitter: { color: "border-muted-foreground text-muted-foreground", bg: "bg-muted-foreground/60", label: "Transmitter" },
-                      companion:   { color: "border-emerald-500 text-emerald-400", bg: "bg-emerald-500", label: "Companion" },
-                      prophet:     { color: "border-amber-500 text-amber-400", bg: "bg-amber-500", label: "Source" },
-                    };
-                    const rc = roleConfig[link.role] ?? roleConfig["transmitter"]!;
-                    return (
-                      <div key={i} className="relative">
-                        {!isLast && (
-                          <div className="absolute left-[7px] top-5 bottom-0 w-px bg-border" />
-                        )}
-                        <div className="flex items-start gap-3 pb-4">
-                          <div className={cn("w-4 h-4 rounded-full border-2 shrink-0 mt-0.5", rc.color.split(" ")[0])} style={{ background: isLast ? undefined : "var(--card)" }}>
-                            {isLast && <div className={cn("w-full h-full rounded-full", rc.bg)} />}
-                          </div>
-                          <div>
-                            <p className={cn("text-sm font-semibold", isLast ? "text-amber-400" : "text-foreground")}>{link.name}</p>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded", isLast ? "bg-amber-500/10 text-amber-400" : "bg-muted/40 text-muted-foreground")}>
-                                {link.generation ?? rc.label}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="text-[10px] text-muted-foreground mt-1 leading-snug">
-                  Chain extracted from the Arabic text of the hadith. Names are parsed from transmission verbs (حَدَّثَنَا، عَنْ، أَخْبَرَنَا).
-                </p>
-              </div>
-            )}
-
             {/* Arabic isnad text */}
             {hadith.arabicText && (
               <div className="rounded-xl border border-border bg-card p-5">
@@ -896,7 +861,9 @@ export default function HadithDetail() {
                   })}
                 </div>
                 <p className="text-[10px] text-muted-foreground mt-3 leading-snug">
-                  Grade data sourced from Fawaz Ahmed's hadith database, based on published scholarly works.
+                  {collectionId === "hadeethenc"
+                    ? "Grade, attribution, and explanation from HadeethEnc (hadeethenc.com)."
+                    : "Grade data sourced from Fawaz Ahmed's hadith database, based on published scholarly works."}
                 </p>
               </div>
             )}

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   BookOpen, ScrollText, Search, Bookmark, Moon, Sun, Menu, X,
   Home, Tag, Settings2, Sparkles, BookText, Target, CalendarDays, BarChart2,
-  LogIn, Pencil, Library, Shield,
+  LogIn, Pencil, Library, Shield, Link2,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
@@ -27,6 +27,7 @@ const NAV_ITEMS = [
 ];
 
 const BOTTOM_NAV = [
+  { href: "/sources", label: "Sources & Credits", icon: Link2 },
   { href: "/admin/collections", label: "Admin", icon: Shield },
   { href: "/settings", label: "Settings", icon: Settings2 },
 ];

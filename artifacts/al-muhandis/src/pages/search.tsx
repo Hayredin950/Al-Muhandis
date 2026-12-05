@@ -6,13 +6,6 @@ import { useSearch, getSearchQueryKey } from "@workspace/api-client-react";
 import { VoiceSearch } from "@/components/voice-search";
 import { cn } from "@/lib/utils";
 
-declare global {
-  interface Window {
-    SpeechRecognition: new () => SpeechRecognition;
-    webkitSpeechRecognition: new () => SpeechRecognition;
-  }
-}
-
 const GRADE_STYLES: Record<string, string> = {
   "Sahih": "bg-emerald-500/15 text-emerald-500",
   "Hasan": "bg-blue-500/15 text-blue-400",

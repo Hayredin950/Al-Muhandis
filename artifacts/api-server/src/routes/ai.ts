@@ -80,7 +80,7 @@ router.post("/ai/chat", async (req: Request, res: Response): Promise<void> => {
 
 // AI Tafseer — generate and cache when not in DB
 router.get("/ai/tafseer/:ayahId", async (req: Request, res: Response): Promise<void> => {
-  const ayahId = parseInt(req.params.ayahId ?? "0", 10);
+  const ayahId = parseInt(String(req.params.ayahId ?? "0"), 10);
   if (!ayahId) {
     res.status(400).json({ error: "Invalid ayah ID" });
     return;
@@ -202,7 +202,7 @@ Format as a concise structured analysis.`;
 
 // AI Hadith Explanation — explain a hadith's meaning and context
 router.get("/ai/hadith-explanation/:hadithId", async (req: Request, res: Response): Promise<void> => {
-  const hadithId = parseInt(req.params.hadithId ?? "0", 10);
+  const hadithId = parseInt(String(req.params.hadithId ?? "0"), 10);
   if (!hadithId) {
     res.status(400).json({ error: "Invalid hadith ID" });
     return;
