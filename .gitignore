@@ -57,3 +57,8 @@ Thumbs.db
 # Vercel local project link
 .vercel/
 
+# Local environment (never commit secrets)
+.env
+.env.*
+!.env.example
+

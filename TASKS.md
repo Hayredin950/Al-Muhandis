@@ -5,11 +5,11 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
 ## Current focus
 
-1. **T-001** Fix the blank Vercel page and make the static SPA render without an
-   API.
-2. **T-002** Keep `AGENTS.md` and this ledger updated for every request.
-3. **T-003** Build the evidence-first study system (Quran + hadith + narrator
-   graph + fiqh) on top of the existing RAG layer.
+1. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
+2. **T-005** Quran preservation and revelation knowledge layer.
+3. **T-008** Empty states and performance polish.
+
+Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ---
 
@@ -17,7 +17,7 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
 ### T-001 — Blank page on Vercel
 
-**Status:** In progress
+**Status:** Done (2026-12-05, commits `acef05c` + `aa87ca2` + `2cc9217`)
 **Reported:** 2026-12-05
 **Acceptance criteria**
 - `https://al-muhandis.vercel.app/` renders the app shell (not a white page).
@@ -33,18 +33,11 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 - Root cause 2: static hosts rewrite `/api/*` to `index.html`; the generated
   client returned HTML as data, so `.filter`/`.map` crashed. `customFetch` now
   throws on HTML success bodies.
-- Remaining: add defensive array guards where needed, rebuild, redeploy, verify.
-
-### T-002 — Durable agent instructions and task tracking
-
-**Status:** Done (2026-12-05)
-**Acceptance criteria**
-- `AGENTS.md` requires `TASKS.md` updates for every request.
-- `AGENTS.md` requires the author identity `Hayredin950 <hayredin.950@gmail.com>`
-  for every commit and push.
-- `AGENTS.md` requires researching and reusing existing libraries/repos/APIs
-  before building.
-- This ledger exists and is linked from `AGENTS.md`.
+- Root cause 3: the real `ClerkProvider` with no key tried to load Clerk's CDN
+  bundle and blocked rendering. `src/lib/auth.tsx` now uses Clerk only when a key
+  exists and otherwise provides read-only stubs.
+- Verified on the live deployment: `/`, `/quran`, `/hadith`, `/search`,
+  `/ask-scholar`, `/sources`, `/sign-in` render with no page errors.
 
 ### T-003 — Evidence-first study system
 
@@ -146,6 +139,16 @@ the deployment environment. The static SPA is live; the API is not.
 
 ## Done
 
+- **T-016** Session continuity and reliable GitHub → Vercel auto-deploy:
+  `SESSION.md`, `.agent/state.json`, `docs/CONTINUITY.md`,
+  `scripts/session-brief.mjs` + `pnpm session:brief`. Verified that push
+  `2cc9217` produced a `source=git` Vercel deployment
+  (`dpl_6BLeBhKDE9wAStdhihE4Nz9vqpyq`, READY) aliased to
+  `al-muhandis.vercel.app`.
+- **T-002** Durable agent instructions and task tracking: `AGENTS.md` requires
+  `TASKS.md` for every request, the author identity for every commit/push, and
+  reuse research before building.
+- **T-001** Blank Vercel page fixed; static SPA renders with no API.
 - **T-010** Clean git history (4 meaningful commits, author
   `Hayredin950 <hayredin.950@gmail.com>`), force-pushed `main`.
 - **T-011** Migrate Quran/tafsir/hadith to official sources (QuranEnc,
@@ -165,9 +168,9 @@ If a new session starts, run:
 
 ```bash
 cd /tmp/opencode/Al-Muhandis
-git log --oneline -4
-pnpm run typecheck
+pnpm session:brief
 ```
 
-Then read the top of this file and continue **T-001** before starting new feature
-work. Do not forget to commit as **Hayredin950 <hayredin.950@gmail.com>**.
+Then read the newest entry in `SESSION.md` and continue its **Next step**. Verify
+with `git log -3` and `git status`; trust git over any summary. Do not forget to
+commit as **Hayredin950 <hayredin.950@gmail.com>**.

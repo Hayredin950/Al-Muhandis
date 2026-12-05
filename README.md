@@ -8,6 +8,11 @@
 
 **Live app:** <https://al-muhandis.vercel.app/>
 
+> **Resuming work (human or agent)?** Run `pnpm session:brief`. It prints the
+> current focus, the newest checkpoint, open blockers, git state, and which env
+> vars are present. See [`docs/CONTINUITY.md`](./docs/CONTINUITY.md) for the
+> cross-session and cross-machine protocol.
+
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](./LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![React](https://img.shields.io/badge/React-61DAFB?style=flat&logo=react&logoColor=black)](https://react.dev/)

@@ -52,6 +52,10 @@ The repository keeps a living task ledger at [`TASKS.md`](./TASKS.md).
 - If the conversation context may be lost, write a `## Checkpoint` note with the
   exact next command or file to inspect.
 
+The mechanical version of this is the **checkpoint ritual** in
+[`docs/CONTINUITY.md`](./docs/CONTINUITY.md): update `TASKS.md`, prepend a
+`SESSION.md` entry, update `.agent/state.json`, commit all three, push.
+
 ### 0.3 Reuse before building
 
 Before adding a dependency, service, or large module, **research what already
@@ -169,11 +173,21 @@ When adding Islamic content:
 
 ## 5. Deployment
 
+The Vercel project `al-muhandis` is Git-linked to `Hayredin950/Al-Muhandis`,
+production branch `main`. **Deploy by pushing to `main`.** The Vercel Git
+integration builds the static SPA and aliases `https://al-muhandis.vercel.app/`
+automatically. Do not run `vercel deploy` for normal releases; use the CLI only
+when the user explicitly asks for a manual or preview deployment.
+
+- Never commit a Vercel token, GitHub token, or any other secret. A token pasted
+  into chat should be treated as compromised and rotated.
 - `vercel.json` builds the static SPA. The deployed static site has **no API**
   unless `DATABASE_URL`, Clerk, and AI env vars are provided and the API is
   deployed separately (or as a serverless function).
 - Never assume the API is reachable. Test the static build with the API absent.
-- After deploying, verify:
+- After pushing, confirm the deployment came from git, not the CLI: the
+  deployment should carry the pushed `githubCommitSha` and `source=git`.
+- Verify:
   - `/` returns 200 and renders the shell,
   - a JS asset returns `application/javascript` (not `text/html`),
   - at least three routes render without page errors.
@@ -189,3 +203,53 @@ When adding Islamic content:
 - Before pushing: `git status` clean, typecheck/build pass, `TASKS.md` updated.
 - Push to `main` only when the working tree is intentional. Use
   `--force-with-lease` if history was intentionally rebuilt, and report it.
+
+---
+
+## 7. Session continuity
+
+The repository is the durable memory. The chat transcript is not. This must
+survive context compaction, a closed session, and a different machine.
+
+### Files
+
+| File | Purpose |
+| --- | --- |
+| `TASKS.md` | Full backlog and acceptance criteria. |
+| `SESSION.md` | Append-only journal, newest checkpoint first. |
+| `.agent/state.json` | Focus, next actions, blockers, env names, last verified commit. |
+| `docs/CONTINUITY.md` | The human-readable protocol. |
+| `scripts/session-brief.mjs` | Prints git + the above in one screen. |
+
+### On every new session, compacted session, or fresh machine
+
+```bash
+git pull --ff-only
+pnpm session:brief
+```
+
+Then read the newest `SESSION.md` checkpoint and follow its **Next step**.
+Confirm with `git log -3` and `git status`. **Git and `SESSION.md` outrank any
+conversation summary**; if they disagree, trust git, then correct the files in
+the new checkpoint.
+
+On a fresh machine without the repo:
+
+```bash
+git clone https://github.com/Hayredin950/Al-Muhandis.git
+cd Al-Muhandis && pnpm install && pnpm session:brief
+```
+
+Environment values and the local database are not in git. Recreate `.env` from
+`.env.example` and the provider dashboards; never commit it.
+
+### On every stop, handoff, or completed task
+
+1. Update `TASKS.md` status (and add any task that appeared).
+2. Prepend a `SESSION.md` checkpoint: what changed, what was verified, next step,
+   open questions. Never rewrite old entries.
+3. Update `.agent/state.json` (`updatedAt`, `currentFocus`, `nextActions`,
+   `blockers`, `verified`).
+4. Commit the three files together (`chore(session): checkpoint — …`) and push.
+
+If work is not pushed, it is not durable. Push before you stop.

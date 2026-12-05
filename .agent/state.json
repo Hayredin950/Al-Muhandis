@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "project": "Al-Muhandis",
+  "updatedAt": "2026-12-05T07:05:04Z",
+  "repo": {
+    "url": "https://github.com/Hayredin950/Al-Muhandis",
+    "remote": "origin",
+    "productionBranch": "main"
+  },
+  "live": {
+    "url": "https://al-muhandis.vercel.app/",
+    "provider": "vercel",
+    "projectId": "prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX",
+    "teamId": "team_8Ps1InuAsD9shiBpp4JpOD8n",
+    "deployMode": "github-push",
+    "note": "Pushing to main triggers the Vercel Git integration. Do not run `vercel deploy` for normal releases."
+  },
+  "author": {
+    "name": "Hayredin950",
+    "email": "hayredin.950@gmail.com"
+  },
+  "currentFocus": "T-004 hadith-science layer, then T-005 Quran preservation. T-016 continuity + auto-deploy is done.",
+  "nextActions": [
+    "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
+    "Start T-005: per-surah/ayah revelation and collection history with cited sources.",
+    "Add empty-state components so API-less pages read as intentional (T-008).",
+    "Unblock T-007 by choosing a Postgres/pgvector host and supplying API env vars."
+  ],
+  "blockers": [
+    "T-007: no DATABASE_URL, Clerk keys, or AI provider keys in the deployment, so the live site is a static SPA and /api/* is not served.",
+    "T-004/T-005 content work needs a seeded Postgres with pgvector and the RAG index built before live answers can cite it."
+  ],
+  "envRequired": {
+    "buildTime": ["VITE_CLERK_PUBLISHABLE_KEY"],
+    "apiAndRag": [
+      "DATABASE_URL",
+      "CLERK_PUBLISHABLE_KEY",
+      "CLERK_SECRET_KEY",
+      "OPENAI_API_KEY",
+      "OPENAI_BASE_URL",
+      "RAG_EMBEDDING_MODEL",
+      "RAG_EMBEDDING_DIM",
+      "RAG_CHAT_MODEL",
+      "RAG_ADMIN_TOKEN"
+    ]
+  },
+  "verified": {
+    "at": "2026-12-05T07:05:04Z",
+    "commit": "2cc9217",
+    "checks": [
+      "GitHub push 2cc9217 produced a Vercel deployment with source=git",
+      "Static routes render without page errors: / /quran /hadith /search /ask-scholar /sources /sign-in",
+      "Clerk is optional; sign-in shows a configuration notice instead of crashing"
+    ]
+  },
+  "rulesFile": "AGENTS.md",
+  "tasksFile": "TASKS.md",
+  "sessionFile": "SESSION.md",
+  "continuityDoc": "docs/CONTINUITY.md"
+}

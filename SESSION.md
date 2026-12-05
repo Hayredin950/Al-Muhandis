@@ -1,0 +1,163 @@
+# Session log — Al-Muhandis
+
+This is the durable, append-only working memory of the project. It survives
+context compaction, a closed session, and a different machine, because it lives
+in git with the code.
+
+**Newest checkpoint first.** Never rewrite or delete an old checkpoint; add a new
+one above it. Each checkpoint says what changed, what was verified, and the exact
+next step.
+
+## Resume in one command
+
+```bash
+git clone https://github.com/Hayredin950/Al-Muhandis.git
+cd Al-Muhandis
+pnpm install
+pnpm session:brief
+```
+
+Already cloned? Just:
+
+```bash
+git pull --ff-only && pnpm session:brief
+```
+
+`pnpm session:brief` prints the live git state, the current focus, the newest
+checkpoint, open blockers, and which environment variables are present — in one
+screen. Read that before touching code.
+
+---
+
+## 2026-12-05 — Continuity system + GitHub → Vercel auto-deploy
+
+**Commit:** `2cc9217` (live links) followed by the continuity commit.
+
+**Done**
+- Replaced the suspended Replit URL with `https://al-muhandis.vercel.app/` in the
+  hadith share action; added the live URL to `README.md`.
+- Confirmed the Vercel project is Git-linked to `Hayredin950/Al-Muhandis`,
+  production branch `main`. A plain `git push` created a deployment with
+  `source=git` and the pushed commit SHA — no CLI deploy involved.
+- Added the durable continuity system:
+  - `SESSION.md` (this file): append-only checkpoints.
+  - `.agent/state.json`: machine-readable pointers (focus, next actions,
+    blockers, env names, verified commit).
+  - `docs/CONTINUITY.md`: the protocol, including cross-machine recovery.
+  - `scripts/session-brief.mjs` + `pnpm session:brief`: one-command resume brief.
+  - `.env.example`: env var names/purpose only; `.env` is now gitignored.
+
+**Verified**
+- GitHub-triggered Vercel deployment built from the pushed SHA
+  (`dpl_6BLeBhKDE9wAStdhihE4Nz9vqpyq`, `source=git`, READY, aliased).
+- `/`, `/quran`, `/hadith`, `/search`, `/ask-scholar`, `/sources`, `/sign-in`
+  render with no page errors on the static deployment.
+- Clerk remains optional; no publishable key means read-only stubs, not a crash.
+- `pnpm session:brief` and `pnpm run typecheck` pass.
+
+**Next step**
+- T-001 and T-016 are done. Start T-004 (hadith science) and T-005 (Quran
+  preservation) content layers.
+
+**Open questions**
+- Which Postgres/pgvector host will back the API and RAG index (T-007)?
+- Should the demo ship a build-time static Quran/hadith fallback (T-009)?
+
+---
+
+## 2026-12-05 — Static SPA fixed; Clerk made optional
+
+**Commit:** `aa87ca2`
+
+**Done**
+- Removed `manualChunks` that split React internals and crashed the app with
+  `Cannot set properties of undefined (setting 'Children')`.
+- `customFetch` now treats an HTML success body (the SPA shell returned for
+  unknown `/api/*` paths) as an error, so list pages show an empty state instead
+  of crashing on `.map`/`.filter`.
+- Guarded the home hadith-summary card when the API is absent.
+- Added `artifacts/al-muhandis/src/lib/auth.tsx`: real Clerk when a publishable
+  key exists, honest read-only stubs otherwise.
+
+**Verified**
+- Local preview and live site render `/`, `/quran`, `/hadith`, `/search`,
+  `/ask-scholar`, `/sources`, `/sign-in` with root content and no page errors.
+
+**Next step (at the time)**
+- Push the pending README/share-link edits and let Vercel auto-deploy.
+
+---
+
+## 2026-12-05 — Agent contract and task ledger
+
+**Commit:** `05f5086`
+
+**Done**
+- Added `AGENTS.md` (identity, task tracking, reuse-before-building, evidence,
+  build, deployment rules).
+- Added `TASKS.md` as the durable backlog.
+- Added the HTML-response guard commit `acef05c` for static hosting.
+
+**Next step (at the time)**
+- Fix the blank Vercel page and verify the live site.
+
+---
+
+## 2026-12-05 — RAG foundation
+
+**Commit:** `e3a6093`
+
+**Done**
+- `lib/rag`: parent/child chunking, Arabic normalisation, hybrid vector +
+  lexical retrieval with RRF, light/long/graph modes, deterministic router,
+  citation payloads, telemetry.
+- Postgres + pgvector schema and SQL indexes.
+- RAG API routes, n8n automation routes/workflows, ingest CLI.
+- Ask Scholar UI with mode chips, SSE meta and citations, feedback.
+
+**Next step (at the time)**
+- Deploy and verify; seed a real corpus when a database is available.
+
+---
+
+## 2026-12-05 — Official sources and attribution
+
+**Commit:** `0e0fdc4`
+
+**Done**
+- Quran Arabic + English from QuranEnc `english_saheeh` v1.1.2; Amharic
+  `amharic_sadiq`; tafsir `arabic_saadi`.
+- HadeethEnc curated collection; Fawaz mirror disclosed for full canonical
+  numbering; IslamHouse for further reading.
+- Sources & Credits page, attribution metadata, AI disclaimer:
+  “AI-assisted answer. Not a fatwa. Verify with the cited sources.”
+
+**Next step (at the time)**
+- Build the evidence-first RAG layer.
+
+---
+
+## 2026-12-05 — Clean history and static deployment
+
+**Commit:** rebased 4-commit history on `main`
+
+**Done**
+- Rebuilt history with author `Hayredin950 <hayredin.950@gmail.com>` and
+  force-pushed with lease.
+- Deployed the static SPA to Vercel and pointed GitHub's homepage at it.
+
+**Next step (at the time)**
+- Add the agent contract and task ledger.
+
+---
+
+## Compaction recovery
+
+If a summary replaces the conversation mid-task:
+
+1. Run `pnpm session:brief`.
+2. Read the newest checkpoint above.
+3. `git status` and `git log -3` — trust git, not the summary, for what is
+   actually committed.
+4. Continue the recorded `Next step`. If the summary and this file disagree,
+   this file plus git win; correct the file in the next checkpoint.
