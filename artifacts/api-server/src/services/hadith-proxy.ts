@@ -1,4 +1,12 @@
+import {
+  fetchHadeethEncCategoryPage,
+  fetchHadeethEncHadith,
+  type HadeethEncRawHadith,
+} from "./islamic-content";
+
 const CDN_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions";
+
+export const HADEETHENC_COLLECTION_ID = "hadeethenc";
 
 export interface ProxyHadith {
   id: string;
@@ -423,7 +431,89 @@ function getFirstHadith(file: FawazHadithFile): FawazHadithEntry | null {
   return Object.values(file.hadiths)[0] ?? null;
 }
 
+function normalizeHadeethEncGrade(raw: string): string {
+  const g = raw.toLowerCase();
+  if (g.includes("authentic") || g.includes("sahih") || g.includes("saheeh")) return "Sahih";
+  if (g.includes("good") || g.includes("hasan")) return "Hasan";
+  if (g.includes("very weak") || g.includes("da'if jiddan")) return "Da'if Jiddan";
+  if (g.includes("weak") || g.includes("da'if")) return "Da'if";
+  if (g.includes("fabricated") || g.includes("mawdu")) return "Mawdu'";
+  if (g.includes("denounced") || g.includes("munkar")) return "Munkar";
+  return "Unknown";
+}
+
+export function isHadeethEncCollection(collectionId: string): boolean {
+  return collectionId === HADEETHENC_COLLECTION_ID;
+}
+
+export function mapHadeethEncHadith(raw: HadeethEncRawHadith): ProxyHadith {
+  const narrator = extractNarrator(raw.hadeeth);
+  const grade = normalizeHadeethEncGrade(raw.grade);
+  const gradeScholars: Array<{ name: string; grade: string }> = raw.attribution
+    ? [{ name: raw.attribution, grade }]
+    : [];
+
+  return {
+    id: `${HADEETHENC_COLLECTION_ID}:${raw.id}`,
+    hadithNumber: raw.id,
+    arabicText: raw.hadeeth_ar,
+    translation: raw.hadeeth,
+    narrator,
+    grade,
+    gradeReason: [raw.attribution, raw.grade].filter(Boolean).join(" · "),
+    gradeScholars,
+    topics: raw.categories,
+    sharh: raw.explanation,
+    collectionId: HADEETHENC_COLLECTION_ID,
+    collectionName: "HadeethEnc — Curated Authentic Hadith",
+  };
+}
+
+export async function fetchHadeethEncProxyHadith(
+  id: string,
+): Promise<ProxyHadith | null> {
+  const cacheKey = `${HADEETHENC_COLLECTION_ID}:${id}`;
+  const cached = HADITH_CACHE.get(cacheKey);
+  if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) return cached.data;
+
+  const raw = await fetchHadeethEncHadith(id);
+  if (!raw) return null;
+
+  const hadith = mapHadeethEncHadith(raw);
+  HADITH_CACHE.set(cacheKey, { data: hadith, fetchedAt: Date.now() });
+  return hadith;
+}
+
+export async function fetchHadeethEncProxyPage(
+  categoryId: string,
+  page: number,
+  limit: number,
+): Promise<{
+  hadiths: ProxyHadith[];
+  total: number;
+  page: number;
+  limit: number;
+  lastPage: number;
+}> {
+  const list = await fetchHadeethEncCategoryPage(categoryId, page, limit);
+  const hadiths = await Promise.all(
+    list.ids.map((id) => fetchHadeethEncProxyHadith(id)),
+  );
+
+  return {
+    hadiths: hadiths.filter((hadith): hadith is ProxyHadith => hadith !== null),
+    total: list.total,
+    page: list.page,
+    limit: list.perPage,
+    lastPage: list.lastPage,
+  };
+}
+
 export async function fetchProxyHadith(collectionId: string, number: number): Promise<ProxyHadith | null> {
+  if (isHadeethEncCollection(collectionId)) {
+    return fetchHadeethEncProxyHadith(String(number));
+  }
+
   const cacheKey = `${collectionId}:${number}`;
   const cached = HADITH_CACHE.get(cacheKey);
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL) return cached.data;

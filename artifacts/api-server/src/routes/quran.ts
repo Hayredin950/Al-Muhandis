@@ -3,6 +3,12 @@ import { eq } from "drizzle-orm";
 import { db, surahsTable, ayahsTable, ayahWordsTable, tafseerTable, hadithsTable, ayahHadithLinksTable } from "@workspace/db";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import {
+  QURAN_TAFSIRS,
+  QURAN_TRANSLATIONS,
+  fetchQuranAyah,
+  fetchQuranTafsirAyah,
+} from "../services/islamic-content";
+import {
   GetSurahParams,
   ListAyahsParams,
   ListAyahsQueryParams,
@@ -65,7 +71,7 @@ router.get("/quran/surahs/:surahId/ayahs", async (req, res): Promise<void> => {
   const surah = await db.select().from(surahsTable).where(eq(surahsTable.number, params.data.surahId)).then((r) => r[0]);
   if (!surah) { res.status(404).json({ error: "Surah not found" }); return; }
   const ayahs = await db.select().from(ayahsTable).where(eq(ayahsTable.surahId, surah.id)).orderBy(ayahsTable.ayahNumber);
-  res.json(ayahs.map((a) => ({ ...a, surahName: surah.nameTransliterated })));
+  res.json(ayahs.map((a) => withTranslationMeta({ ...a, surahName: surah.nameTransliterated })));
 });
 
 router.get("/quran/ayahs/:ayahId", async (req, res): Promise<void> => {
@@ -74,7 +80,7 @@ router.get("/quran/ayahs/:ayahId", async (req, res): Promise<void> => {
   const [ayah] = await db.select().from(ayahsTable).where(eq(ayahsTable.id, params.data.ayahId));
   if (!ayah) { res.status(404).json({ error: "Ayah not found" }); return; }
   const surah = await db.select().from(surahsTable).where(eq(surahsTable.id, ayah.surahId)).then((r) => r[0]);
-  res.json({ ...ayah, surahName: surah?.nameTransliterated ?? "" });
+  res.json(withTranslationMeta({ ...ayah, surahName: surah?.nameTransliterated ?? "" }));
 });
 
 router.get("/quran/ayahs/:ayahId/words", async (req, res): Promise<void> => {
@@ -84,36 +90,60 @@ router.get("/quran/ayahs/:ayahId/words", async (req, res): Promise<void> => {
   res.json(words);
 });
 
-const CLASSICAL_EDITIONS: Record<string, string> = {
-  "ar.jalalayn": "تفسير الجلالين",
-  "ar.muyassar": "تفسير الميسر",
-  "ar.qurtubi": "تفسير القرطبي",
-  "ar.miqbas": "تنوير المقباس",
-  "ar.waseet": "التفسير الوسيط",
-  "ar.baghawi": "تفسير البغوي",
-};
+const VALID_TAFSEER_SOURCES = new Set([
+  "ai-generated",
+  "ar.saadi",
+  "en.saadi-ai",
+  "am.sadiq",
+]);
 
-// Real classical tafseer sources fetched from quran.com (returns HTML)
-const QURAN_COM_TAFSIRS: Record<string, { tafsirId: number; scholarName: string; lang: "en" | "ar" }> = {
-  "en.ibn-kathir": { tafsirId: 169, scholarName: "Tafsir Ibn Kathir (Abridged)", lang: "en" },
-};
+const AI_DISCLAIMER =
+  "AI-assisted answer. Not a fatwa. Verify with the cited sources.";
 
-// Amharic tafseer sources — AI translation of real classical text
-const ENGLISH_AI_SOURCES: Record<string, { scholarName: string; systemPrompt: string; userPromptNote: string }> = {};
+function tafseerAttribution(source: string) {
+  if (source === "ar.saadi") return QURAN_TAFSIRS.arabic_saadi;
+  if (source === "am.sadiq") return QURAN_TRANSLATIONS.amharic_sadiq;
+  if (source === "en.saadi-ai") {
+    return {
+      ...QURAN_TAFSIRS.arabic_saadi!,
+      name: "As-Sa'di Tafsir — AI-assisted English rendering",
+      note:
+        "The Arabic tafsir is the official QuranEnc As-Sa'di text. The English rendering is AI-assisted and is not an official QuranEnc edition.",
+    };
+  }
+  return {
+    id: "al-muhandis-ai",
+    name: "AI-assisted tafsir synthesis",
+    publisher: "Al-Muhandis (OpenAI)",
+    url: "/sources",
+    note: AI_DISCLAIMER,
+  };
+}
+
+function withTafseerMeta<T extends { source: string }>(row: T) {
+  return { ...row, attribution: tafseerAttribution(row.source), aiDisclaimer: row.source === "ai-generated" || row.source === "en.saadi-ai" ? AI_DISCLAIMER : undefined };
+}
+
+function withTranslationMeta<T>(ayah: T) {
+  return { ...ayah, translationSource: QURAN_TRANSLATIONS.english_saheeh };
+}
 
 router.get("/quran/ayahs/:ayahId/tafseer", async (req, res): Promise<void> => {
   const params = GetAyahTafseerParams.safeParse({ ayahId: req.params.ayahId });
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
   const query = GetAyahTafseerQueryParams.safeParse(req.query);
-  const source = query.success ? query.data.source : undefined;
+  const requestedSource = query.success ? query.data.source : undefined;
+  const source = requestedSource && VALID_TAFSEER_SOURCES.has(requestedSource)
+    ? requestedSource
+    : "ai-generated";
 
   // Check DB cache first
   const results = await db.select().from(tafseerTable).where(eq(tafseerTable.ayahId, params.data.ayahId));
-  const effectiveSource = source ?? "ai-generated";
-  const cached = results.find((t) => t.source === effectiveSource) ?? (!source ? results.find((t) => t.source === "ai-generated") : undefined);
+  const cached = results.find((t) => t.source === source)
+    ?? (!requestedSource ? results.find((t) => t.source === "ai-generated") : undefined);
 
   if (cached && (cached.arabicText || cached.englishText)) {
-    res.json(cached);
+    res.json(withTafseerMeta(cached));
     return;
   }
 
@@ -123,100 +153,96 @@ router.get("/quran/ayahs/:ayahId/tafseer", async (req, res): Promise<void> => {
   const [surah] = await db.select().from(surahsTable).where(eq(surahsTable.id, ayah.surahId));
   if (!surah) { res.status(404).json({ error: "Surah not found" }); return; }
 
-  // Classical Arabic edition — fetch from alquran.cloud
-  if (source && source in CLASSICAL_EDITIONS) {
+  // Official QuranEnc tafsir — Arabic As-Sa'di
+  if (source === "ar.saadi") {
     try {
-      const url = `https://api.alquran.cloud/v1/ayah/${surah.number}:${ayah.ayahNumber}/${source}`;
-      const response = await fetch(url);
-      if (!response.ok) { res.status(502).json({ error: "Classical tafseer source unavailable" }); return; }
-      const data = await response.json() as { code: number; data: { text: string } };
-      if (data.code !== 200 || !data.data?.text) { res.status(502).json({ error: "No tafseer data for this verse" }); return; }
-
-      const arabicText = data.data.text.trim();
-      const scholarName = CLASSICAL_EDITIONS[source] ?? source;
+      const passages = await fetchQuranTafsirAyah("arabic_saadi", surah.number, ayah.ayahNumber);
+      const arabicText = passages.map((passage) => passage.text).join("\n\n").trim();
+      if (!arabicText) { res.status(502).json({ error: "No tafsir data for this verse" }); return; }
 
       const [inserted] = await db.insert(tafseerTable).values({
         ayahId: params.data.ayahId,
         source,
-        scholarName,
+        scholarName: "Imam Abd al-Rahman al-Sa'di",
         arabicText,
         englishText: "",
       }).returning();
 
-      res.json(inserted ?? { ayahId: params.data.ayahId, source, scholarName, arabicText, englishText: "" });
+      const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source, scholarName: "Imam Abd al-Rahman al-Sa'di", arabicText, englishText: "" };
+      res.json(withTafseerMeta(row));
       return;
     } catch (err) {
-      req.log.error({ err }, "Classical tafseer fetch failed");
-      res.status(503).json({ error: "Classical tafseer source unavailable" });
+      req.log.error({ err }, "QuranEnc Arabic tafsir fetch failed");
+      res.status(503).json({ error: "QuranEnc tafsir unavailable" });
       return;
     }
   }
 
-  // Amharic translation — fetch from alquran.cloud
-  if (source === "am.sadiq") {
+  // Official QuranEnc tafsir — AI-assisted English rendering of As-Sa'di
+  if (source === "en.saadi-ai") {
     try {
-      const url = `https://api.alquran.cloud/v1/ayah/${surah.number}:${ayah.ayahNumber}/am.sadiq`;
-      const response = await fetch(url);
-      if (!response.ok) { res.status(502).json({ error: "Amharic translation source unavailable" }); return; }
-      const data = await response.json() as { code: number; data: { text: string } };
-      if (data.code !== 200 || !data.data?.text) { res.status(502).json({ error: "No Amharic translation for this verse" }); return; }
+      const passages = await fetchQuranTafsirAyah("arabic_saadi", surah.number, ayah.ayahNumber);
+      const arabicText = passages.map((passage) => passage.text).join("\n\n").trim();
+      if (!arabicText) { res.status(502).json({ error: "No tafsir data for this verse" }); return; }
 
-      const amharicText = data.data.text.trim();
+      const completion = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content:
+              "You are a precise translator of classical Arabic Quranic commentary. Translate the supplied tafsir into clear English. Do not add, omit, or reinterpret. Preserve Quranic references and scholarly qualifications. Output only the English translation.",
+          },
+          { role: "user", content: arabicText },
+        ],
+      });
+      const englishText = (completion.choices[0]?.message?.content ?? "").trim();
+      if (!englishText) { res.status(502).json({ error: "AI translation returned empty content" }); return; }
 
       const [inserted] = await db.insert(tafseerTable).values({
         ayahId: params.data.ayahId,
-        source: "am.sadiq",
-        scholarName: "ሳዲቅ & ሳኒ ሐቢብ",
+        source,
+        scholarName: "As-Sa'di — AI-assisted English rendering",
+        arabicText,
+        englishText,
+      }).returning();
+
+      const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source, scholarName: "As-Sa'di — AI-assisted English rendering", arabicText, englishText };
+      res.json(withTafseerMeta(row));
+      return;
+    } catch (err) {
+      req.log.error({ err }, "AI-assisted Sa'di rendering failed");
+      res.status(503).json({ error: "AI-assisted tafsir unavailable" });
+      return;
+    }
+  }
+
+  // Official QuranEnc Amharic translation
+  if (source === "am.sadiq") {
+    try {
+      const amharic = await fetchQuranAyah("amharic_sadiq", surah.number, ayah.ayahNumber);
+      const amharicText = amharic?.translation?.trim() ?? "";
+      if (!amharicText) { res.status(502).json({ error: "No Amharic translation for this verse" }); return; }
+
+      const [inserted] = await db.insert(tafseerTable).values({
+        ayahId: params.data.ayahId,
+        source,
+        scholarName: "Muhammad Sadiq (QuranEnc)",
         arabicText: "",
         englishText: amharicText,
       }).returning();
 
-      res.json(inserted ?? { ayahId: params.data.ayahId, source: "am.sadiq", scholarName: "ሳዲቅ & ሳኒ ሐቢብ", arabicText: "", englishText: amharicText });
+      const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source, scholarName: "Muhammad Sadiq (QuranEnc)", arabicText: "", englishText: amharicText };
+      res.json(withTafseerMeta(row));
       return;
     } catch (err) {
-      req.log.error({ err }, "Amharic translation fetch failed");
+      req.log.error({ err }, "QuranEnc Amharic translation fetch failed");
       res.status(503).json({ error: "Amharic translation unavailable" });
       return;
     }
   }
 
-  // Real classical tafseer from quran.com (English HTML or Arabic HTML)
-  if (source && source in QURAN_COM_TAFSIRS) {
-    const { tafsirId, scholarName, lang } = QURAN_COM_TAFSIRS[source]!;
-    try {
-      const url = `https://api.quran.com/api/v4/tafsirs/${tafsirId}/by_ayah/${surah.number}:${ayah.ayahNumber}`;
-      const response = await fetch(url, { headers: { Accept: "application/json" } });
-      if (!response.ok) { res.status(502).json({ error: "Tafseer source unavailable" }); return; }
-      const data = await response.json() as { tafsir?: { text?: string } };
-      const htmlText = data.tafsir?.text?.trim() ?? "";
-      if (!htmlText) { res.status(502).json({ error: "No tafseer data for this verse" }); return; }
-
-      const isAr = lang === "ar";
-      const [inserted] = await db.insert(tafseerTable).values({
-        ayahId: params.data.ayahId,
-        source,
-        scholarName,
-        arabicText: isAr ? htmlText : "",
-        englishText: isAr ? "" : htmlText,
-      }).returning();
-
-      res.json(inserted ?? { ayahId: params.data.ayahId, source, scholarName, arabicText: isAr ? htmlText : "", englishText: isAr ? "" : htmlText });
-      return;
-    } catch (err) {
-      req.log.error({ err }, "Classical tafseer fetch failed");
-      res.status(503).json({ error: "Tafseer not available" });
-      return;
-    }
-  }
-
-  // Amharic tafseer — AI translation of real classical Ibn Kathir text
-  // English AI tafseer sources (fallback, currently none)
-  if (source && source in ENGLISH_AI_SOURCES) {
-    res.status(501).json({ error: "AI tafseer not configured" });
-    return;
-  }
-
-  // Default AI synthesis (multi-scholar)
+  // Default AI synthesis (multi-scholar), clearly labelled as AI-assisted.
   try {
     const prompt = `Provide a scholarly Tafseer for Surah ${surah.number}:${ayah.ayahNumber} (${surah.nameTransliterated}):
 
@@ -249,7 +275,8 @@ Include: historical context, linguistic insights, main scholarly interpretation,
       englishText: aiText,
     }).returning();
 
-    res.json(inserted ?? { ayahId: params.data.ayahId, source: "ai-generated", scholarName: "AI Scholar (Al-Muhandis)", arabicText: "", englishText: aiText });
+    const row = inserted ?? { id: 0, ayahId: params.data.ayahId, source: "ai-generated", scholarName: "AI Scholar (Al-Muhandis)", arabicText: "", englishText: aiText };
+    res.json(withTafseerMeta(row));
   } catch (err) {
     req.log.error({ err }, "Tafseer generation failed");
     res.status(503).json({ error: "Tafseer not available" });
@@ -268,19 +295,18 @@ router.get("/quran/ayahs/:ayahId/related-hadiths", async (req, res): Promise<voi
 });
 
 router.get("/quran/translations", async (_req, res): Promise<void> => {
-  res.json([
-    { id: "sahih-international", name: "Sahih International", language: "English", author: "Saheeh International" },
-    { id: "pickthall", name: "Pickthall", language: "English", author: "Mohammed Marmaduke Pickthall" },
-    { id: "yusuf-ali", name: "Yusuf Ali", language: "English", author: "Abdullah Yusuf Ali" },
-    { id: "dr-ghali", name: "Dr. Ghali", language: "English", author: "Dr. Mohammed Ghali" },
-    { id: "hilali-khan", name: "Hilali & Khan", language: "English", author: "Al-Hilali & Muhsin Khan" },
-    { id: "urdu-jalandhry", name: "Jalandhry", language: "Urdu", author: "Fateh Muhammad Jalandhry" },
-    { id: "urdu-junagarhi", name: "Junagarhi", language: "Urdu", author: "Muhammad Junagarhi" },
-    { id: "french-hamidullah", name: "Hamidullah", language: "French", author: "Muhammad Hamidullah" },
-    { id: "turkish-ates", name: "Ates", language: "Turkish", author: "Suleyman Ates" },
-    { id: "indonesian-depag", name: "Kemenag", language: "Indonesian", author: "Indonesian Ministry of Religious Affairs" },
-    { id: "am.sadiq", name: "Sadiq & Sani Habib", language: "Amharic", author: "Sadiq & Sani Habib" },
-  ]);
+  res.json(
+    Object.values(QURAN_TRANSLATIONS).map((translation) => ({
+      id: translation.key,
+      name: translation.editionTitle,
+      language: translation.language,
+      author: translation.publisher,
+      version: translation.version,
+      source: "QuranEnc",
+      sourceUrl: translation.url,
+      direction: translation.direction,
+    })),
+  );
 });
 
 router.get("/quran/reciters", async (_req, res): Promise<void> => {

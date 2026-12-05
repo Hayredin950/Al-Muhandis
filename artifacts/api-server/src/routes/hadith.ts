@@ -7,14 +7,38 @@ import {
   ListHadithsParams,
   ListHadithsQueryParams,
 } from "@workspace/api-zod";
-import { PROXY_COLLECTIONS, COLLECTION_GRADE_ESTIMATES, fetchProxyHadith, fetchProxyHadithPage, fetchHadithsByGrade } from "../services/hadith-proxy";
+import {
+  PROXY_COLLECTIONS,
+  COLLECTION_GRADE_ESTIMATES,
+  HADEETHENC_COLLECTION_ID,
+  fetchProxyHadith,
+  fetchProxyHadithPage,
+  fetchHadithsByGrade,
+  fetchHadeethEncProxyPage,
+  isHadeethEncCollection,
+  type ProxyHadith,
+} from "../services/hadith-proxy";
+import {
+  fetchHadeethEncCategories,
+  type HadeethEncCategory,
+} from "../services/islamic-content";
 import { parseIsnad } from "../utils/isnad-parser.js";
 
 const router: IRouter = Router();
 
 function isProxyCollection(collectionId: string): boolean {
-  return collectionId in PROXY_COLLECTIONS;
+  return collectionId in PROXY_COLLECTIONS || isHadeethEncCollection(collectionId);
 }
+
+const HADEETHENC_COLLECTION_BASE = {
+  id: HADEETHENC_COLLECTION_ID,
+  name: "HadeethEnc — Curated Authentic Hadith",
+  nameArabic: "حديث إنك — أحاديث مختارة",
+  author: "HadeethEnc (hadeethenc.com)",
+  description:
+    "A curated, editorially reviewed collection of authentic hadith with Arabic text, English translation, grading, attribution, and scholarly explanation. Published by HadeethEnc.",
+  era: "Contemporary curation",
+};
 
 const GRADE_TERM_MAP: Record<string, string> = {
   "daif": "Ḍaʿīf (Weak)",
@@ -169,13 +193,58 @@ const AUTHENTICITY_ORDER = [
 ];
 
 router.get("/hadith/collections", async (_req, res): Promise<void> => {
-  const collections = await db.select().from(hadithCollectionsTable);
+  const [collections, categories] = await Promise.all([
+    db.select().from(hadithCollectionsTable),
+    fetchHadeethEncCategories().catch((): HadeethEncCategory[] => []),
+  ]);
+
+  const curatedTotal = categories
+    .filter((category) => !category.parentId)
+    .reduce((sum, category) => sum + category.hadeethsCount, 0);
+
+  const curatedCollection = {
+    ...HADEETHENC_COLLECTION_BASE,
+    totalHadiths: curatedTotal,
+  };
+
   const sorted = [...collections].sort((a, b) => {
     const ai = AUTHENTICITY_ORDER.indexOf(a.id);
     const bi = AUTHENTICITY_ORDER.indexOf(b.id);
     return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi);
   });
-  res.json(sorted);
+
+  res.json([...sorted, curatedCollection]);
+});
+
+// Official HadeethEnc curated collection — category browser.
+router.get("/hadith/hadeethenc/categories", async (req, res): Promise<void> => {
+  try {
+    const categories = await fetchHadeethEncCategories();
+    res.json(categories);
+  } catch (err) {
+    req.log.error({ err }, "HadeethEnc categories fetch failed");
+    res.status(503).json({ error: "HadeethEnc categories unavailable" });
+  }
+});
+
+// Official HadeethEnc curated collection — hadiths in one category.
+router.get("/hadith/hadeethenc/categories/:categoryId/hadiths", async (req, res): Promise<void> => {
+  const categoryId = String(req.params.categoryId ?? "");
+  const page = Math.max(1, parseInt(String(req.query.page ?? "1"), 10) || 1);
+  const limit = Math.min(50, Math.max(1, parseInt(String(req.query.limit ?? "20"), 10) || 20));
+
+  if (!categoryId) {
+    res.status(400).json({ error: "Category is required" });
+    return;
+  }
+
+  try {
+    const result = await fetchHadeethEncProxyPage(categoryId, page, limit);
+    res.json(result);
+  } catch (err) {
+    req.log.error({ err, categoryId }, "HadeethEnc category fetch failed");
+    res.status(503).json({ error: "HadeethEnc category unavailable" });
+  }
 });
 
 router.get("/hadith/collections/:collectionId/chapter-hadiths", async (req, res): Promise<void> => {
@@ -304,6 +373,14 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
       return;
     }
 
+    // Official HadeethEnc curated collection — no invented isnad chain.
+    if (isHadeethEncCollection(collectionId)) {
+      const hadith = await fetchProxyHadith(collectionId, number);
+      if (!hadith) { res.status(404).json({ error: "Hadith not found" }); return; }
+      res.json(hadith);
+      return;
+    }
+
     // Proxy collections (Bukhari, Muslim)
     if (isProxyCollection(collectionId)) {
       const hadith = await fetchProxyHadith(collectionId, number);
@@ -351,6 +428,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
       const number = parseInt(numberStr, 10);
       const hadith = await fetchProxyHadith(collectionId, number);
       if (hadith) {
+        if (isHadeethEncCollection(collectionId)) { res.json(hadith); return; }
         const parsed = parseIsnad(hadith.arabicText, hadith.narrator, hadith.grade);
         res.json({
           ...hadith,

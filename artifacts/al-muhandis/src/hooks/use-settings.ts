@@ -24,7 +24,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   showWordByWord: true,
   reciterId: "mishary-rashid",
   playbackSpeed: 1,
-  translationId: "sahih-international",
+  translationId: "english-noor",
   autoAdvance: true,
   mushafFont: "amiri",
   tajweedColoring: false,
@@ -72,16 +72,6 @@ export function useSettings() {
 }
 
 export const TRANSLATIONS = [
-  { id: "sahih-international", name: "Sahih International", language: "English", author: "Saheeh International" },
-  { id: "pickthall", name: "Pickthall", language: "English", author: "Mohammed Marmaduke Pickthall" },
-  { id: "yusuf-ali", name: "Yusuf Ali", language: "English", author: "Abdullah Yusuf Ali" },
-  { id: "dr-ghali", name: "Dr. Ghali", language: "English", author: "Dr. Mohammed Ghali" },
-  { id: "hilali-khan", name: "Hilali & Khan", language: "English", author: "Muhammad Taqi-ud-Din al-Hilali & Muhammad Muhsin Khan" },
-  { id: "maududi", name: "Maududi", language: "English", author: "Abul Ala Maududi" },
-  { id: "urdu-jalandhry", name: "Jalandhry", language: "Urdu", author: "Fateh Muhammad Jalandhry" },
-  { id: "urdu-junagarhi", name: "Junagarhi", language: "Urdu", author: "Muhammad Junagarhi" },
-  { id: "french-hamidullah", name: "Hamidullah", language: "French", author: "Muhammad Hamidullah" },
-  { id: "turkish-ates", name: "Ates", language: "Turkish", author: "Suleyman Ates" },
-  { id: "amharic-sadiq", name: "Sadiq & Sani", language: "Amharic", author: "Muhammed Sadiq & Muhammed Sani" },
-  { id: "indonesian-depag", name: "Kemenag", language: "Indonesian", author: "Indonesian Ministry of Religious Affairs" },
+  { id: "english-noor", name: "English Translation — Noor International Center", language: "English", author: "Noor International Center (QuranEnc, v1.1.2)" },
+  { id: "amharic-sadiq", name: "Amharic Translation — Muhammad Sadiq", language: "Amharic", author: "Muhammad Sadiq (QuranEnc, v1.1.2)" },
 ];

@@ -1,120 +1,189 @@
 /**
- * Fetches all 6,236 Quran ayahs from the alquran.cloud API
- * and populates the database with complete Arabic text + Sahih International translation.
+ * Imports the complete Quran from the official QuranEnc API.
+ *
+ * Arabic text and the English translation are taken from the same official
+ * QuranEnc edition, so the text and translation remain aligned:
+ *   English Translation - Noor International Center (v1.1.2)
+ *
+ * Source: https://quranenc.com/en/home/api
  *
  * Run: pnpm --filter @workspace/scripts run seed-quran-api
  */
 import { db, surahsTable, ayahsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
 
-const ARABIC_EDITION = "quran-uthmani";
-const ENGLISH_EDITION = "en.sahih";
-const BASE_URL = "https://api.alquran.cloud/v1";
+const QURANENC_BASE = "https://quranenc.com/api/v1";
+const TRANSLATION_KEY = "english_saheeh";
+const TRANSLATION_TITLE = "English Translation - Noor International Center";
+const TRANSLATION_VERSION = "1.1.2";
+const REQUEST_CONCURRENCY = 6;
 
-interface AlquranAyah {
-  number: number;
-  text: string;
-  numberInSurah: number;
-  juz: number;
-  page: number;
+interface QuranEncAyah {
+  id: string;
+  sura: string;
+  aya: string;
+  arabic_text: string;
+  translation: string;
+  footnotes?: string;
 }
 
-interface AlquranSurah {
-  number: number;
-  name: string;
-  englishName: string;
-  englishNameTranslation: string;
-  revelationType: string;
-  ayahs: AlquranAyah[];
+interface QuranEncSurahResponse {
+  result: QuranEncAyah[];
 }
 
-interface AlquranResponse {
-  code: number;
-  data: { surahs: AlquranSurah[] };
-}
+// Standard 30-juz boundaries (surah: ayah). QuranEnc does not expose juz/page
+// metadata, so juz is derived from these widely used boundaries.
+const JUZ_STARTS: Array<{ juz: number; surah: number; ayah: number }> = [
+  { juz: 1, surah: 1, ayah: 1 },
+  { juz: 2, surah: 2, ayah: 142 },
+  { juz: 3, surah: 2, ayah: 253 },
+  { juz: 4, surah: 3, ayah: 93 },
+  { juz: 5, surah: 4, ayah: 24 },
+  { juz: 6, surah: 4, ayah: 148 },
+  { juz: 7, surah: 5, ayah: 82 },
+  { juz: 8, surah: 6, ayah: 111 },
+  { juz: 9, surah: 7, ayah: 88 },
+  { juz: 10, surah: 8, ayah: 41 },
+  { juz: 11, surah: 9, ayah: 93 },
+  { juz: 12, surah: 11, ayah: 6 },
+  { juz: 13, surah: 12, ayah: 53 },
+  { juz: 14, surah: 15, ayah: 1 },
+  { juz: 15, surah: 17, ayah: 1 },
+  { juz: 16, surah: 18, ayah: 75 },
+  { juz: 17, surah: 21, ayah: 1 },
+  { juz: 18, surah: 23, ayah: 1 },
+  { juz: 19, surah: 25, ayah: 21 },
+  { juz: 20, surah: 27, ayah: 56 },
+  { juz: 21, surah: 29, ayah: 46 },
+  { juz: 22, surah: 33, ayah: 31 },
+  { juz: 23, surah: 36, ayah: 28 },
+  { juz: 24, surah: 39, ayah: 32 },
+  { juz: 25, surah: 41, ayah: 47 },
+  { juz: 26, surah: 46, ayah: 1 },
+  { juz: 27, surah: 51, ayah: 31 },
+  { juz: 28, surah: 58, ayah: 1 },
+  { juz: 29, surah: 67, ayah: 1 },
+  { juz: 30, surah: 78, ayah: 1 },
+];
 
-async function fetchWithRetry(url: string, retries = 3): Promise<AlquranResponse> {
-  for (let i = 0; i < retries; i++) {
-    try {
-      const resp = await fetch(url);
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      return resp.json() as Promise<AlquranResponse>;
-    } catch (err) {
-      if (i === retries - 1) throw err;
-      console.log(`  Retry ${i + 1}/${retries}...`);
-      await new Promise(r => setTimeout(r, 2000 * (i + 1)));
+function juzFor(surah: number, ayah: number): number {
+  let current = 1;
+  for (const boundary of JUZ_STARTS) {
+    if (surah > boundary.surah || (surah === boundary.surah && ayah >= boundary.ayah)) {
+      current = boundary.juz;
+    } else {
+      break;
     }
   }
-  throw new Error("Unreachable");
+  return current;
+}
+
+async function fetchWithRetry(url: string, retries = 4): Promise<QuranEncSurahResponse> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < retries; attempt++) {
+    try {
+      const response = await fetch(url, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(45_000),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      return (await response.json()) as QuranEncSurahResponse;
+    } catch (error) {
+      lastError = error;
+      if (attempt < retries - 1) {
+        await new Promise((resolve) => setTimeout(resolve, 2_000 * (attempt + 1)));
+      }
+    }
+  }
+  throw lastError;
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  async function run(): Promise<void> {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await worker(items[index]!, index);
+    }
+  }
+
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => run()));
+  return results;
 }
 
 async function main() {
-  console.log("🌙 Fetching full Quran from alquran.cloud API...\n");
+  console.log("🌙 Fetching the complete Quran from QuranEnc...");
+  console.log(`   Edition: ${TRANSLATION_TITLE} (v${TRANSLATION_VERSION})\n`);
 
   const surahs = await db.select().from(surahsTable).orderBy(surahsTable.number);
   if (surahs.length < 114) {
     console.error("❌ Run the main seed first: pnpm --filter @workspace/scripts run seed");
     process.exit(1);
   }
-  const surahMap: Record<number, number> = {};
-  for (const s of surahs) surahMap[s.number] = s.id;
 
-  console.log("📥 Fetching Arabic text (Uthmani script)...");
-  const arabicData = await fetchWithRetry(`${BASE_URL}/quran/${ARABIC_EDITION}`);
-  console.log(`   ✓ ${arabicData.data.surahs.length} surahs of Arabic text fetched`);
+  const surahMap = new Map<number, number>();
+  for (const surah of surahs) surahMap.set(surah.number, surah.id);
 
-  console.log("📥 Fetching Sahih International translation...");
-  const englishData = await fetchWithRetry(`${BASE_URL}/quran/${ENGLISH_EDITION}`);
-  console.log(`   ✓ ${englishData.data.surahs.length} surahs of translation fetched\n`);
-
-  // Build a lookup map for English translations
-  const engMap: Record<number, string> = {};
-  for (const surah of englishData.data.surahs) {
-    for (const ayah of surah.ayahs) {
-      engMap[ayah.number] = ayah.text;
-    }
-  }
-
-  // Clear existing ayahs and re-import
   console.log("🗑️  Clearing existing ayahs...");
   await db.delete(ayahsTable);
 
   let totalInserted = 0;
-  for (const surah of arabicData.data.surahs) {
-    const surahId = surahMap[surah.number];
+  let completedSurahs = 0;
+
+  const payloads = await mapWithConcurrency(
+    Array.from({ length: 114 }, (_, index) => index + 1),
+    REQUEST_CONCURRENCY,
+    async (surahNumber) => {
+      const data = await fetchWithRetry(
+        `${QURANENC_BASE}/translation/sura/${TRANSLATION_KEY}/${surahNumber}`,
+      );
+
+      completedSurahs++;
+      process.stdout.write(`\r   Progress: Surah ${completedSurahs}/114 fetched`);
+
+      return { surahNumber, ayahs: data.result ?? [] };
+    },
+  );
+
+  console.log("\n");
+
+  for (const { surahNumber, ayahs } of payloads) {
+    const surahId = surahMap.get(surahNumber);
     if (!surahId) {
-      console.warn(`  ⚠️  Surah ${surah.number} not found in DB — run main seed first`);
+      console.warn(`  ⚠️  Surah ${surahNumber} not found in DB`);
       continue;
     }
 
-    const batch = surah.ayahs.map(ayah => ({
+    const values = ayahs.map((ayah) => ({
       surahId,
-      ayahNumber: ayah.numberInSurah,
-      arabicText: ayah.text,
+      ayahNumber: Number(ayah.aya),
+      arabicText: ayah.arabic_text,
       transliteration: "",
-      translation: engMap[ayah.number] ?? "",
-      juzNumber: ayah.juz,
-      pageNumber: ayah.page,
+      translation: ayah.translation,
+      juzNumber: juzFor(surahNumber, Number(ayah.aya)),
+      // QuranEnc does not expose Madani mushaf page numbers.
+      pageNumber: 0,
     }));
 
-    // Insert in batches of 50
-    for (let i = 0; i < batch.length; i += 50) {
-      const chunk = batch.slice(i, i + 50);
-      await db.insert(ayahsTable).values(chunk).onConflictDoNothing();
+    for (let index = 0; index < values.length; index += 50) {
+      await db.insert(ayahsTable).values(values.slice(index, index + 50)).onConflictDoNothing();
     }
-    totalInserted += batch.length;
 
-    if (surah.number % 10 === 0 || surah.number === 114) {
-      process.stdout.write(`\r   Progress: Surah ${surah.number}/114 — ${totalInserted} ayahs imported`);
-    }
+    totalInserted += values.length;
   }
 
-  console.log(`\n\n✅ Complete! ${totalInserted} ayahs imported into the database.`);
+  console.log(`\n✅ Complete! ${totalInserted} ayahs imported into the database.`);
+  console.log(`   Arabic + translation: QuranEnc · ${TRANSLATION_TITLE} (v${TRANSLATION_VERSION})`);
   console.log("   The Quran reader now has full text for all 114 surahs.");
   process.exit(0);
 }
 
-main().catch(err => {
-  console.error("\n❌ API seed failed:", err);
+main().catch((error) => {
+  console.error("\n❌ QuranEnc seed failed:", error);
   process.exit(1);
 });

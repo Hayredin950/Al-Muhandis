@@ -84,7 +84,7 @@ async function seedCollection(cdnId: string, dbId: string): Promise<number> {
 
   const engData = (await engResp.json()) as CdnResponse;
   const araData: CdnResponse | null = araResp
-    ? await araResp.json().catch(() => null)
+    ? ((await araResp.json().catch(() => null)) as CdnResponse | null)
     : null;
 
   const araMap = new Map<number, string>();

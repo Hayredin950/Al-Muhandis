@@ -37,18 +37,14 @@ const DOWNLOAD_ITEMS = [
   {
     category: "Translations",
     items: [
-      { id: "sahih-int", name: "Sahih International (English)", size: "1.2 MB", downloaded: true },
-      { id: "pickthall", name: "Pickthall (English)", size: "1.1 MB", downloaded: false },
-      { id: "amharic", name: "Sadiq & Sani (Amharic)", size: "1.4 MB", downloaded: false },
-      { id: "urdu", name: "Jalandhry (Urdu)", size: "1.3 MB", downloaded: false },
+      { id: "english-noor", name: "English — Noor International Center (QuranEnc v1.1.2)", size: "1.2 MB", downloaded: true },
+      { id: "amharic-sadiq", name: "Amharic — Muhammad Sadiq (QuranEnc v1.1.2)", size: "1.4 MB", downloaded: false },
     ],
   },
   {
     category: "Tafseer",
     items: [
-      { id: "ibn-kathir-en", name: "Ibn Kathir (English)", size: "15 MB", downloaded: false },
-      { id: "jalalayn", name: "Tafseer al-Jalalayn", size: "12 MB", downloaded: false },
-      { id: "tabari", name: "Tafseer at-Tabari (Arabic)", size: "48 MB", downloaded: false },
+      { id: "ar-saadi", name: "As-Sa'di Tafsir — Arabic (QuranEnc v1.0.0)", size: "18 MB", downloaded: false },
     ],
   },
 ];
