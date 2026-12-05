@@ -5,9 +5,9 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
 ## Current focus
 
-1. **T-020** Deploy the Express API as Vercel functions.
-2. **T-018** Demo data mode (unblocks the static demo honestly).
-3. **T-017** Brand assets and social preview.
+1. **T-017** Brand assets and social preview (artwork supplied; wiring in progress).
+2. **T-021** Multi-provider AI: NVIDIA NIM + Gemini keys with retries/fallback.
+3. **T-007** Full-stack deployment (choose Neon vs Supabase, add keys).
 4. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
 
 Resume with `pnpm session:brief`, then read `SESSION.md`.
@@ -108,10 +108,14 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ### T-007 — Full-stack deployment
 
-**Status:** Blocked
+**Status:** Blocked (API deployed; database and keys missing)
 **Touches:** vercel.json, artifacts/api-server, lib/api-client-react, docs
-**Blocker:** No `DATABASE_URL`, Clerk keys, or AI provider keys are available in
-the deployment environment. The static SPA is live; the API is not.
+**Blocker:** The Vercel API is live with a demo snapshot, but no `DATABASE_URL`,
+Clerk keys, or AI provider keys are available. The reader/API code paths are
+ready for the full corpus once a host is chosen.
+**Decision pending:** Neon vs Supabase for Postgres + pgvector (see
+`docs/NVIDIA.md` and the chat recommendation; the short answer is Neon for the
+database, keep auth separate).
 **Acceptance criteria**
 - Postgres with pgvector, migrations applied, official content seeded, RAG index
   built.
@@ -141,7 +145,7 @@ the deployment environment. The static SPA is live; the API is not.
 
 ### T-017 — Brand assets and social preview
 
-**Status:** In progress (prompts and metadata shipped; artwork pending)
+**Status:** In progress (artwork supplied by the maintainer; wiring in progress)
 **Touches:** artifacts/al-muhandis/public, artifacts/al-muhandis/index.html, docs/BRANDING.md
 **Scope**
 - Replace the placeholder favicon (a plain `#FF3C00` square) and the م-only logo
@@ -153,6 +157,9 @@ the deployment environment. The static SPA is live; the API is not.
 **Done so far**
 - `docs/BRANDING.md` with copy-paste prompts and the export set.
 - Open Graph and Twitter meta tags in `artifacts/al-muhandis/index.html`.
+- Three maintainer-supplied brand images: a navy/gold arch banner, a meem-mihrab
+  book icon, and a mihrab book emblem. Copied into `public/brand/` and wired
+  into the favicon/app icons, sidebar mark, home hero, and OG card.
 
 **Acceptance criteria**
 - Icon set: 1024/512/192/32 PNG + ICO + maskable, readable at 16 px.
@@ -163,7 +170,7 @@ the deployment environment. The static SPA is live; the API is not.
 
 ### T-018 — Demo data mode so the static site shows real content
 
-**Status:** Not started
+**Status:** Done (2026-12-05, merged in `292c050`)
 **Touches:** scripts, docs, artifacts/al-muhandis/src, lib/api-client-react
 **Why:** The live deployment has no database or API, so `/quran`, `/hadith`,
 `/mushaf`, and search render empty states. A small, attributed, build-time
@@ -183,6 +190,17 @@ later without a rewrite.
   errors, and the AI disclaimer is present wherever AI text appears.
 - Update `docs/STATUS.md` from Blocked to Demo with the evidence.
 
+**Verified (live, `292c050`)**
+- `scripts/src/build-demo-snapshot.ts` writes an attributed snapshot from
+  QuranEnc `english_saheeh` (Noor International Center v1.1.2) and HadeethEnc.
+- `/api/status` reports `mode: "demo"`, 114 surah metadata entries, 9 surahs with
+  text, 178 ayahs, and 11 hadiths, plus both sources with edition/URL.
+- `/api/quran/surahs` → 200 (114), `/api/quran/surahs/1/ayahs` → 200 (7),
+  `/api/quran/surahs/3/ayahs` → 404 `demo_subset_limited` (honest limit, not a
+  fake empty page), `/api/hadith/collections` and
+  `/api/hadith/collections/hadeethenc/hadiths` → 200, `/api/search?q=mercy` → 200.
+- The `DataModeBanner` labels the demo subset; source links are visible.
+
 **Acceptance criteria**
 - A visitor with no API sees real Quran text, translation, and graded hadith,
   clearly labelled as a subset with source links.
@@ -194,21 +212,39 @@ later without a rewrite.
 
 ### T-020 — Deploy the Express API as Vercel functions
 
-**Status:** Not started
+**Status:** Done (2026-12-05, merged in `292c050`)
 **Touches:** api, vercel.json, artifacts/api-server, lib/db, lib/api-client-react, docs
-**Why:** The static SPA currently rewrites `/api/*` to `index.html`. A Vercel
-function must serve the real Express app, including a clean 503 and demo mode
-when no database is configured.
+**Why:** The static SPA used to rewrite `/api/*` to `index.html`. A Vercel
+function now serves the real Express app, including demo mode when no database
+is configured.
 
 **Scope**
-- `api/[...path].ts` Vercel Node function that delegates to the Express app.
+- Vercel Node handler that delegates to the Express app.
 - `vercel.json` routes functions before the SPA fallback.
-- Make `@workspace/db` import-safe without `DATABASE_URL`; return 503 JSON for
+- Make `@workspace/db` import-safe without `DATABASE_URL`; return JSON errors for
   DB routes instead of crashing the cold start.
 - `/api/status` (mode, database, commit) and `/api/healthz`.
 - Verify on a real deployment: function responds, SPA still renders, a missing
-  DB produces 503 (not an HTML shell).
+  DB produces 503 or an explicit demo response (not an HTML shell).
 - Document env vars and the API host decision.
+
+**What shipped**
+- `artifacts/api-server/src/vercel.ts` exports the Node handler; `build.mjs`
+  esbuild-bundles it to `dist/vercel.mjs`.
+- `api/index.mjs` is a thin plain-JS wrapper. `vercel.json` rewrites
+  `/api/:path*` → `/api?path=:path*`; the wrapper restores `req.url`.
+- This avoids two real Vercel/pnpm failures: `@vercel/node` type-checking pnpm's
+  transitive types, and a catch-all `api/[...path].mjs` route compiling to only
+  one path segment.
+
+**Verified (live, `292c050`)**
+- `/api/status` → 200 JSON (`mode: "demo"`, `runtime: "vercel"`,
+  `environment: "production"`, `commit: "292c050"`).
+- `/api/healthz`, `/api/quran/surahs`, `/api/quran/surahs/1/ayahs`,
+  `/api/hadith/collections`, `/api/search?q=mercy` → 200 JSON.
+- `/api/ai/chat` → 503 JSON `ai_unavailable`; `/api/does-not-exist` → 404 JSON.
+- `/`, `/quran`, `/hadith`, `/sources` → 200 HTML.
+- `pnpm run typecheck`, both builds, CI, and the Vercel preview pass.
 
 **Acceptance criteria**
 - `https://al-muhandis.vercel.app/api/status` returns JSON.
@@ -218,8 +254,47 @@ when no database is configured.
 
 ---
 
+### T-021 — Multi-provider AI: NVIDIA NIM + Gemini with retries and fallback
+
+**Status:** In progress (design + docs; live calls blocked by missing keys)
+**Touches:** lib/integrations-openai-ai-server, artifacts/api-server, docs/NVIDIA.md, docs/STATUS.md
+**Why:** The user wants free NVIDIA NIM endpoints plus Gemini with multiple
+keys, retries, and fallback across models/keys for RAG. A single hard-coded
+`OPENAI_API_KEY` is brittle and cannot demonstrate resilience.
+
+**Scope**
+- Provider registry: ordered list of `{provider, baseUrl, model, keyEnv, kind}`.
+- Server-side key pool per provider (`NVIDIA_API_KEY`, `NVIDIA_API_KEY_2`, …,
+  `GEMINI_API_KEY`, `GEMINI_API_KEY_2`, …); never expose keys to the browser.
+- Retry with exponential backoff + jitter on 429/5xx/timeouts; rotate keys
+  before retrying the same model; then fall through to the next model/provider.
+- Separate model roles: chat/reasoning, embedding, rerank, safety.
+- `/api/status` reports which providers are configured and which model role is
+  active, without printing key values.
+- `/api/ai/chat` returns `503 ai_unavailable` when no provider is configured,
+  and a labelled, cited answer when one is.
+- Verify every claim with a live call when a key exists; otherwise record it as
+  Blocked with the exact test command.
+
+**Acceptance criteria**
+- A request succeeds through the fallback chain when the first key/model fails
+  in a simulated test.
+- No key appears in client bundles, logs, or API responses.
+- The AI disclaimer is present on every AI answer.
+- `docs/NVIDIA.md` separates official-doc facts from unverified claims.
+
+---
+
 ## Done
 
+- **T-020** Deploy the Express API as Vercel functions. `api/index.mjs` +
+  `dist/vercel.mjs`, `/api/:path*` rewrite, `/api/status`, demo mode. Verified
+  live on `292c050` (`mode: "demo"`, `runtime: "vercel"`, JSON on every route,
+  SPA still renders).
+- **T-018** Demo data mode. Attributed QuranEnc/HadeethEnc snapshot (114 surah
+  metadata, 9 surahs with text, 178 ayahs, 11 hadiths), demo router, visible
+  "Demo subset" banner, honest 404 for uncovered surahs. Verified live on
+  `292c050`.
 - **T-019** Parallel collaboration and task claims: `.agent/claims.json`,
   `pnpm task status|suggest|claim|release|who`, a claims section in
   `pnpm session:brief`, `CONTRIBUTING.md`, `docs/COLLABORATION.md`, a PR

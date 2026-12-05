@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-05T07:05:04Z",
+  "updatedAt": "2026-12-05T09:20:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,13 +19,13 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-018 demo data mode (honest static demo), then T-017 brand assets and T-004/T-005.",
+  "currentFocus": "T-017 brand assets, then T-021 multi-provider AI (NVIDIA NIM + Gemini keys with retries/fallback), then T-007 database choice.",
   "nextActions": [
-    "T-018: verify QuranEnc and HadeethEnc bundling terms, then add a bounded build-time snapshot with API → snapshot → empty-state fallback and a 'Demo subset' banner.",
-    "T-017: generate the icon set and a 1200x630 social card from docs/BRANDING.md, wire them into index.html and the sidebar.",
+    "T-017: finish wiring the supplied arch banner, meem icon, and mihrab emblem into the favicon set, sidebar, home hero, and OG card; verify the production build and live tags.",
+    "T-021: implement the provider registry, key pools, retry/backoff, and fallback across NVIDIA NIM and Gemini; document in docs/NVIDIA.md; test live once keys exist.",
+    "T-007: choose Neon (recommended) or Supabase for Postgres + pgvector, then add DATABASE_URL and run migrations/seed.",
     "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
-    "Start T-005: per-surah/ayah revelation and collection history with cited sources.",
-    "T-007: choose a Postgres/pgvector host and an API host before adding keys."
+    "Start T-005: per-surah/ayah revelation and collection history with cited sources."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",
@@ -41,7 +41,8 @@
     "ci": ".github/workflows/ci.yml"
   },
   "blockers": [
-    "T-007: no DATABASE_URL, Clerk keys, or AI provider keys in the deployment, so the live site is a static SPA and /api/* is not served.",
+    "T-007: no DATABASE_URL, Clerk keys, or AI provider keys are present, so the full corpus, auth, and AI answers stay Demo/Blocked even though the API is live.",
+    "T-021: no NVIDIA_API_KEY or GEMINI_API_KEY in the environment; live provider calls and fallback drills are blocked until a key is added in Vercel.",
     "T-004/T-005 content work needs a seeded Postgres with pgvector and the RAG index built before live answers can cite it."
   ],
   "envRequired": {
@@ -56,17 +57,24 @@
       "RAG_EMBEDDING_DIM",
       "RAG_CHAT_MODEL",
       "RAG_ADMIN_TOKEN"
+    ],
+    "aiProviders": [
+      "NVIDIA_API_KEY",
+      "NVIDIA_API_KEY_2",
+      "GEMINI_API_KEY",
+      "GEMINI_API_KEY_2"
     ]
   },
   "verified": {
-    "at": "2026-12-05T07:35:00Z",
-    "commit": "212524d",
+    "at": "2026-12-05T09:20:00Z",
+    "commit": "292c050",
     "checks": [
-      "GitHub push 2cc9217 produced a Vercel deployment with source=git",
-      "Static routes render without page errors: / /quran /hadith /search /ask-scholar /sources /sign-in",
-      "Clerk is optional; sign-in shows a configuration notice instead of crashing",
-      "GitHub Actions CI run 47494456820 passed typecheck + frontend build on 212524d",
-      "Vercel auto-deployed 212524d from git"
+      "GitHub push to main auto-deployed via the Vercel Git integration; /api/status reports commit 292c050, runtime vercel, environment production",
+      "API routes return JSON, never the SPA shell: /api/status, /api/healthz, /api/quran/surahs, /api/quran/surahs/1/ayahs, /api/hadith/collections, /api/search?q=mercy",
+      "/api/quran/surahs/3/ayahs returns an explicit 404 demo_subset_limited; /api/ai/chat returns 503 ai_unavailable; unknown routes return 404 JSON",
+      "Static routes /, /quran, /hadith, /sources return 200 HTML",
+      "Demo snapshot coverage: 114 surah metadata, 9 surahs with text, 178 ayahs, 11 hadiths; sources QuranEnc english_saheeh v1.1.2 and HadeethEnc",
+      "pnpm run typecheck, frontend build, api-server build, smoke-api, GitHub Actions CI, and the Vercel preview pass"
     ]
   },
   "rulesFile": "AGENTS.md",

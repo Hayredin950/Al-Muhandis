@@ -29,6 +29,22 @@ their publisher and version metadata.
   edition.
 - AI tafsir synthesis, when shown, is labelled as AI-assisted.
 
+### Bundled demo subset (live, no database)
+
+The live demo serves a bounded, committed snapshot generated from the same
+official APIs, not hand-copied text:
+
+| Content | Source | Coverage in the demo |
+| --- | --- | --- |
+| Surah metadata | QuranEnc `english_saheeh` | all 114 surahs |
+| Arabic text + English translation | QuranEnc `english_saheeh` (Noor International Center v1.1.2) | 9 surahs / 178 ayahs (1, 2, 18, 36, 55, 67, 112, 113, 114) |
+| Curated hadith | HadeethEnc | 11 records |
+
+`/api/status` publishes this coverage and the source metadata at runtime. A surah
+outside the snapshot returns an explicit `demo_subset_limited` 404 rather than
+pretending to be empty. Regenerate with
+`pnpm --filter @workspace/scripts run build-demo-snapshot`.
+
 ## Hadith
 
 ### HadeethEnc — curated authenticated collection
@@ -64,6 +80,17 @@ their publisher and version metadata.
 AI features use an OpenAI-compatible integration. Answers are grounded in the
 retrieval corpus and cite their sources. AI output is labelled and is never
 presented as a fatwa, an official ruling, or the words of a publisher.
+
+Planned/optional providers, all called server-side only:
+
+- **NVIDIA NIM** — Nemotron chat, embedding, rerank, and safety models through
+  OpenAI-compatible endpoints. See `docs/NVIDIA.md` for verified model IDs,
+  endpoints, and licences.
+- **Google Gemini** — used as a fallback chat provider when configured.
+
+Keys live only in the server environment (Vercel), never in the browser bundle
+or the repository. When no provider is configured, `/api/ai/chat` returns a
+plain `503 ai_unavailable` instead of inventing an answer.
 
 Retrieval uses PostgreSQL full-text search and the open-source
 [pgvector](https://github.com/pgvector/pgvector) extension. Automation workflows

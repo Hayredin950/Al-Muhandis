@@ -29,6 +29,73 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Live API on Vercel, demo corpus verified
+
+**Commit:** `292c050` (merge of PR #1) and the docs/brand commits after it.
+
+**Done**
+- Root-caused the Vercel failure: `@vercel/node` type-checks TypeScript
+  entrypoints with a language service that does not resolve pnpm's symlinked
+  transitive `@types`, so it failed on Express, pino-http, and duplicate
+  drizzle-orm declarations.
+- Fixed the deployment architecture instead of fighting the typechecker:
+  - `artifacts/api-server/src/vercel.ts` exports the Node handler.
+  - `artifacts/api-server/build.mjs` esbuild-bundles `index.ts` and `vercel.ts`
+    to `dist/index.mjs` and `dist/vercel.mjs`.
+  - `api/index.mjs` is a plain-JS wrapper that imports `dist/vercel.mjs`,
+    restores the original `/api/...` URL from the `path` query parameter, and
+    calls Express.
+  - `vercel.json` builds both the frontend and the API, declares
+    `api/**/*.mjs` as the function, rewrites `/api/:path*` → `/api`, and keeps
+    the SPA rewrite for non-API routes.
+  - A catch-all `api/[...path].mjs` was tried first and rejected: Vercel's local
+    output config emitted a route that only matched one path segment.
+- `app.ts` annotates `clerkMiddleware((req: Request) => …)` so the API build
+  stays type-safe.
+- PR #1 merged to `main` as `292c050`; the feature branch was deleted.
+- GitHub → Vercel auto-deploy is confirmed: the production deployment reports
+  `commit: "292c050"`, `runtime: "vercel"`, `environment: "production"`.
+- T-018 and T-020 claims released; the board is empty.
+
+**Verified live (production, `https://al-muhandis.vercel.app`)**
+- `/api/status` → 200 JSON, `mode: "demo"`, `database: false`, `ai: false`;
+  coverage 114 surahs, 9 with text, 178 ayahs, 11 hadiths; sources QuranEnc
+  `english_saheeh` (Noor International Center v1.1.2) and HadeethEnc.
+- `/api/healthz` → 200.
+- `/api/quran/surahs` → 200 (114).
+- `/api/quran/surahs/1/ayahs` → 200 (7).
+- `/api/quran/surahs/3/ayahs` → 404 `demo_subset_limited` (honest, labelled).
+- `/api/hadith/collections` and
+  `/api/hadith/collections/hadeethenc/hadiths` → 200.
+- `/api/search?q=mercy` → 200.
+- `/api/ai/chat` → 503 JSON `ai_unavailable` (no key).
+- `/api/does-not-exist` → 404 JSON.
+- `/`, `/quran`, `/hadith`, `/sources` → 200 HTML.
+- `pnpm run typecheck`, frontend build, API build, `pnpm --filter
+  @workspace/scripts run smoke-api`, CI, and the Vercel preview all pass.
+
+**Added**
+- `docs/NVIDIA.md`: verified NVIDIA NIM model IDs, endpoints, licences, and a
+  proposed multi-provider fallback design. Live NVIDIA calls are still blocked
+  on a missing `NVIDIA_API_KEY`.
+- Brand artwork from the maintainer wired into the app (arch banner hero,
+  meem/mihrab book icon as favicon/app icon, mihrab book emblem in the sidebar)
+  plus a composed 1200×630 OG card.
+- `docs/STATUS.md`, `SOURCES.md`, `.agent/state.json`, `TASKS.md` updated to the
+  live evidence; new T-021 for NVIDIA + Gemini key pools and fallback.
+
+**Next step**
+- Add `DATABASE_URL` (Neon or Supabase) and provider keys as Vercel environment
+  variables, then flip the STATUS rows from Demo/Blocked to Verified with a real
+  live check after each key is added.
+
+**Open questions**
+- Neon vs Supabase: use Neon for Postgres + pgvector and keep auth in Clerk
+  unless the user wants Supabase Auth/Storage too.
+- Which NVIDIA/Gemini model order should the fallback chain prefer?
+
+---
+
 ## 2026-12-05 — Parallel collaboration, task claims, CI
 
 **Commit:** this commit (collaboration system).

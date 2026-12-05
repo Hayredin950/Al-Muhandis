@@ -1,37 +1,5 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-05T07:45:49.747Z",
-  "claims": [
-    {
-      "task": "T-020",
-      "owner": "Hayredin950",
-      "branch": "feat/t020-vercel-api",
-      "startedAt": "2026-12-05T07:45:32.402Z",
-      "expiresAt": "2026-12-05T15:45:32.402Z",
-      "baseCommit": "8f62ac1",
-      "touches": [
-        "api",
-        "vercel.json",
-        "artifacts/api-server",
-        "lib/db",
-        "docs"
-      ],
-      "note": "serverless API + 503/demo mode"
-    },
-    {
-      "task": "T-018",
-      "owner": "Hayredin950",
-      "branch": "feat/t018-demo-mode",
-      "startedAt": "2026-12-05T07:45:49.705Z",
-      "expiresAt": "2026-12-05T15:45:49.705Z",
-      "baseCommit": "8f62ac1",
-      "touches": [
-        "scripts",
-        "artifacts/api-server/src/demo",
-        "artifacts/al-muhandis/src",
-        "docs"
-      ],
-      "note": "same owner as T-020; demo router mounts after the Vercel function"
-    }
-  ]
+  "updatedAt": "2026-12-05T09:11:47.789Z",
+  "claims": []
 }
