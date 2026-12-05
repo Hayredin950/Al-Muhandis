@@ -106,15 +106,24 @@ function buildIsnadChain(
   collectionName: string
 ) {
   const parsed = parseIsnad(hadith.arabicText ?? "", hadith.narrator ?? "", hadith.grade);
+  const sourceDefects = hadith.gradeReason
+    ? extractDefectsFromReason(hadith.gradeReason)
+    : [];
+  // Keep the scholarly grade reason, but never hide a structural problem the
+  // parser found in the text: an unnamed narrator or a chain that stops before
+  // the Prophet is not a continuous isnad.
+  const parsedAnalysis = parsed.chainAnalysis ?? "";
   const chainAnalysis = hadith.gradeReason
-    ? formatGradeReason(hadith.gradeReason, hadith.grade)
-    : parsed.chainAnalysis;
+    ? `${formatGradeReason(hadith.gradeReason, hadith.grade)}${
+        parsedAnalysis.includes("stops before the Prophet") ? ` ${parsedAnalysis}` : ""
+      }`
+    : parsedAnalysis;
   return {
     hadithId: String(hadith.id),
     narrators: parsed.narrators,
     overallGrade: parsed.overallGrade,
     chainAnalysis,
-    defects: hadith.gradeReason ? extractDefectsFromReason(hadith.gradeReason) : parsed.defects,
+    defects: [...new Set([...sourceDefects, ...(parsed.defects ?? [])])],
   };
 }
 
