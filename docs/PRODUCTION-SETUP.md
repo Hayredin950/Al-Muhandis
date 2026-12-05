@@ -49,6 +49,20 @@ subset and the UI shows “Content database not initialized.” If
 | `CLERK_SECRET_KEY` | Auth (server) | Already set |
 | `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` **or** `VITE_CLERK_PUBLISHABLE_KEY` | Auth (client) | The app accepts both names |
 | `CLERK_PUBLISHABLE_KEY` | Auth (server, optional) | Falls back to `NEXT_PUBLIC_…` |
+| `ADMIN_USER_IDS` | Admin/editorial pages | Comma-separated Clerk user ids. Without it, only a user whose session claims contain `role: admin` (or `owner`/`org:admin`/`superadmin`) can edit collections. |
+
+### Admin access
+
+The full collections list and every mutation are rejected with `403` unless the
+signed-in user is an administrator. To make yourself one:
+
+1. Sign in once, open the Clerk dashboard → **Users**, and copy your user id
+   (`user_…`).
+2. Add `ADMIN_USER_IDS=user_…` to Vercel **Production** and redeploy.
+3. Alternatively, set `publicMetadata.role = "admin"` on the user in Clerk.
+
+Until one of those is set, `/admin/collections` correctly shows the blocked
+page. This is deliberate: the old page was public to guests.
 
 Rules:
 
