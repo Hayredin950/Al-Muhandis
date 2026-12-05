@@ -19,13 +19,11 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-025 UI/data-quality hardening is code-complete (sidebar, private admin, grade counts, flashcards, isnad, mushaf, Clerk theming); commit and live verification remain.",
+  "currentFocus": "T-025 UI/data-quality hardening is done and live-verified on 1b29a05; only a visual browser pass of the sidebar and Clerk popover remains. Next: T-007 Clerk flow, Gemini drill, and the RAG vector index.",
   "nextActions": [
     "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
-    "Commit and push the full-corpus/UI hardening tree; confirm the Vercel deploy matches the new commit.",
-    "Verify live: /api/status, /api/hadith/summary, /api/hadith/by-grade/Da%27if%20Jiddan, /api/hadith/by-grade/Mawdu%27, flashcards, /api/search, isnad Bukhari #1/Abu Dawud #3, /api/quran/ayahs/1, /words, /tafseer, /api/quran/pages/1.",
-    "Confirm /api/collections returns 403/503 unauthenticated and /admin/collections shows the blocked page.",
-    "Check Clerk light/dark popover, own logo, and absence of 'Secured by Clerk'.",
+    "Do a visual browser pass of the sidebar and the Clerk light/dark popover; mark A-039/A-045 fully verified if it holds.",
+    "Verify the Clerk sign-in/sign-out flow live and mark auth Verified only after a real check.",
     "Run a live Gemini fallback drill (AI_PROVIDER_ORDER=gemini or forced target), then record it in docs/NVIDIA.md.",
     "Build the RAG vector index once an embedding key is available (NVIDIA 2048-d or OpenAI 1536-d)."
   ],
@@ -43,7 +41,7 @@
     "ci": ".github/workflows/ci.yml"
   },
   "blockers": [
-    "T-025: the hardening tree is not pushed yet; live verification of the admin 403/503, grade counts, flashcards, put-together mushaf, and Clerk theming follows the deploy.",
+    "T-025: live API verification is complete, but the sidebar and Clerk popover were not viewed in a browser (no browser tooling in the session); a visual pass remains.",
     "T-021: live Gemini fallback has not been forced; NVIDIA chat is Verified (1 key, 3.3 s).",
     "T-007: Clerk keys exist (CLERK_SECRET_KEY + NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) and the code accepts both names, but the sign-in/sign-out flow has not been exercised live.",
     "T-007: RAG vector index needs an embedding key; the first pass runs `rag-index --no-embeddings` (lexical only).",
@@ -84,7 +82,7 @@
   },
   "verified": {
     "at": "2026-12-05T18:30:00Z",
-    "commit": "4ab8491 (production) + full-corpus/UI hardening working tree",
+    "commit": "1b29a05 (production)",
     "checks": [
       "Database migrated and seeded on Neon: 114 surahs, 6,236 ayahs, 36,472 hadiths across 9 imported collections",
       "Hadith breakdown: bukhari 7,589; muslim 7,563; nasai 5,765; abu-dawud 5,274; ibn-majah 4,343; tirmidhi 3,998; malik 1,858; nawawi-40 42; qudsi 40",
@@ -105,5 +103,5 @@
   "tasksFile": "TASKS.md",
   "sessionFile": "SESSION.md",
   "continuityDoc": "docs/CONTINUITY.md",
-  "focus": "T-025 is code-complete; commit/push, confirm the deploy, and verify the live endpoints, admin privacy, and Clerk theming."
+  "focus": "T-025 is done and live-verified; the only remaining polish is a visual browser pass, then T-007 Clerk, the Gemini drill, and the RAG vector index."
 }

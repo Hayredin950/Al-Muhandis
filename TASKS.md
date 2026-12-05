@@ -9,9 +9,8 @@ scoped, committed work. Before starting anything, check the open asks in
 
 ## Current focus
 
-1. **T-025** UI and data-quality hardening (sidebar, private admin, grade
-   counts, flashcards, isnad, mushaf, Clerk theming). Code complete; commit and
-   live verification outstanding.
+1. **T-025** UI and data-quality hardening — done and live-verified; only a
+   visual browser pass remains.
 2. **T-007** Full-stack deployment (Neon/schema/seed done; Clerk live check).
 3. **T-003** Evidence-first study system (RAG modes, corpus, citations).
 4. **T-004 / T-005 / T-006** Hadith-isnad, Quran-preservation, and fiqh layers.
@@ -30,7 +29,7 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ### T-025 — UI and data-quality hardening
 
-**Status:** In progress (typecheck/build pass; commit + live verification pending)
+**Status:** Done (2026-12-05, commits `88a2c31`, `f016cfc`, `a1613fd`, `1b29a05`)
 **Touches:** `artifacts/al-muhandis/src`, `artifacts/api-server/src`,
 `docs/STATUS.md`, `USER-ASKS.md`
 **Done (working tree)**
@@ -55,9 +54,9 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 - Clerk: theme follows light/dark, own logo, hidden popover footer, localized
   sign-in/sign-up titles.
 **Remaining**
-- Commit/push and confirm the Vercel deployment.
-- Verify the live endpoints and the admin 403/503 behaviour.
-- Check Clerk light/dark popover and the absence of “Secured by Clerk”.
+- A live visual pass of the sidebar and the Clerk light/dark popover (the code
+  and build are verified; no browser session was available to screenshot it).
+- Page-level verification of more isnad chains across collections.
 
 ---
 

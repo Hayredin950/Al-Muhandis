@@ -7,8 +7,8 @@ changes state. Three states only:
 - **Demo** — works against bundled sample data; not a production corpus.
 - **Blocked** — code exists but cannot run without a missing dependency.
 
-Last updated: 2026-12-05 · commit `4ab8491` + full-corpus/UI hardening
-working tree · live <https://al-muhandis.vercel.app/>
+Last updated: 2026-12-05 · deployed commit `1b29a05` · live
+<https://al-muhandis.vercel.app/>
 
 | Area | State | Evidence | What is missing |
 | --- | --- | --- | --- |

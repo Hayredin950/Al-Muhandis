@@ -53,13 +53,13 @@ Last audit: 2026-12-05 · HEAD `4ab8491` + full-corpus/UI hardening working tree
 | A-034 | Finish wiring the brand artwork (sidebar, hero, OG card, Sources emblem). | Done | T-017, commit `59dbc3d` |
 | A-035 | Document the NVIDIA/Gemini integration and answer the database and multi-key-provider questions. | Done | `docs/NVIDIA.md`, chat |
 | A-036 | Make the app fast, efficient, and high-performance. | In progress | T-008 |
-| A-039 | Fix the sidebar UX: clear separation, expandable groups/tree, nothing hidden under the static bottom block, visible boundary. | In progress | T-008, `components/layout.tsx` |
-| A-040 | Make admin/editorial pages private; they were public even for guests. | In progress | T-007, `middlewares/requireAdmin.ts`, `App.tsx` |
-| A-041 | Fix hadith flashcards that opened empty. | In progress | T-004, `pages/hadith-flashcards.tsx` |
-| A-042 | Fix empty hadith grade pages (`Da'if Jiddan`, `Mawdu'`, …) whose headline counts were inflated; counts must match the imported rows. | In progress | T-004, `routes/hadith.ts`, `pages/hadith-grade.tsx` |
-| A-043 | Fix isnad chains: include every narrator and the sahaba; never label the Prophet ﷺ as a Companion. | In progress | T-004, `utils/isnad-parser.ts`, `data/narrators.ts`, `components/isnad-map.tsx` |
-| A-044 | Add a real mushaf page-by-page book mode, a vertical word-by-word mode with translation, and ayah-by-ayah tafsir access. | In progress | T-005, `routes/quran.ts`, `pages/mushaf.tsx` |
-| A-045 | Fix the Clerk theme/dark-mode mismatch; replace visible “Clerk” with “Al Muhandis”, show the logo, remove old/duplicate logos. | In progress | T-007, `App.tsx`, `components/layout.tsx` |
+| A-039 | Fix the sidebar UX: clear separation, expandable groups/tree, nothing hidden under the static bottom block, visible boundary. | Done (code; visual pass pending) | T-008, `components/layout.tsx` |
+| A-040 | Make admin/editorial pages private; they were public even for guests. | Done (live 403 + SPA gate) | T-007, `middlewares/requireAdmin.ts`, `App.tsx` |
+| A-041 | Fix hadith flashcards that opened empty. | Done (collection endpoint verified) | T-004, `pages/hadith-flashcards.tsx` |
+| A-042 | Fix empty hadith grade pages (`Da'if Jiddan`, `Mawdu'`, …) whose headline counts were inflated; counts must match the imported rows. | Done (live counts verified) | T-004, `routes/hadith.ts`, `pages/hadith-grade.tsx` |
+| A-043 | Fix isnad chains: include every narrator and the sahaba; never label the Prophet ﷺ as a Companion. | Done (live Bukhari/Abu Dawud verified) | T-004, `utils/isnad-parser.ts`, `data/narrators.ts`, `components/isnad-map.tsx` |
+| A-044 | Add a real mushaf page-by-page book mode, a vertical word-by-word mode with translation, and ayah-by-ayah tafsir access. | Done (live page/words/tafsir verified) | T-005, `routes/quran.ts`, `pages/mushaf.tsx` |
+| A-045 | Fix the Clerk theme/dark-mode mismatch; replace visible “Clerk” with “Al Muhandis”, show the logo, remove old/duplicate logos. | Done (code; visual pass pending) | T-007, `App.tsx`, `components/layout.tsx` |
 | A-046 | Deeply read the newer Sunnah.com/Dorar/Hadith Project links and the Quran/mushaf/rijal/tafsir/audio/TTS/OCR/UI source list; record usefulness and integration path. | Done | T-024, `docs/SOURCES-CATALOG.md` §16.1 |
 
 ---

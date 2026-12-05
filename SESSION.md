@@ -530,6 +530,15 @@ production still on `4ab8491` until this batch is pushed.
 - Commit/push, wait for the Vercel deploy, then verify the live endpoints,
   admin privacy, and Clerk theming.
 
+**Result**
+- Deployed `88a2c31` → `f016cfc` → `a1613fd` → `1b29a05` and live-verified:
+  summary 36,472/9 collections; Da'if Jiddan 231; Mawdu' 67; Hasan Sahih 797;
+  admin `/api/collections` 403; ayah 1 resolves 1:1; page 1 has 7 verses with
+  word data; Bukhari #1 chain ends with Umar → Prophet; Abu Dawud #3 keeps the
+  unnamed shaykh and reports the gap; an empty search triggers the AI insight
+  with the exact disclaimer. A visual browser pass of the sidebar and Clerk
+  popover remains.
+
 ---
 
 ## Compaction recovery
