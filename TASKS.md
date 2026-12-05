@@ -5,9 +5,10 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
 ## Current focus
 
-1. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
-2. **T-005** Quran preservation and revelation knowledge layer.
-3. **T-008** Empty states and performance polish.
+1. **T-018** Demo data mode (unblocks the static demo honestly).
+2. **T-017** Brand assets and social preview.
+3. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
+4. **T-005** Quran preservation and revelation knowledge layer.
 
 Resume with `pnpm session:brief`, then read `SESSION.md`.
 
@@ -134,6 +135,57 @@ the deployment environment. The static SPA is live; the API is not.
   for demo/offline reading when no API is configured.
 - Keep it clearly labelled and generated from official sources with attribution.
 - Respect size and licensing; prefer build-time generation over hand-copied text.
+
+### T-017 — Brand assets and social preview
+
+**Status:** In progress (prompts and metadata shipped; artwork pending)
+**Scope**
+- Replace the placeholder favicon (a plain `#FF3C00` square) and the م-only logo
+  with a real geometric mark.
+- Replace the 1280×720 screenshot `opengraph.jpg` with a designed 1200×630 card.
+- Keep the navy + amber palette already used by the UI.
+- Do not let an image model draw Arabic; generate geometry and typeset language.
+
+**Done so far**
+- `docs/BRANDING.md` with copy-paste prompts and the export set.
+- Open Graph and Twitter meta tags in `artifacts/al-muhandis/index.html`.
+
+**Acceptance criteria**
+- Icon set: 1024/512/192/32 PNG + ICO + maskable, readable at 16 px.
+- Favicon, sidebar logo, and PWA icons all use the new mark.
+- `opengraph.jpg` is 1200×630 and under 300 KB.
+- `curl` shows the tags; a real crawler debugger renders the card.
+- The social card contains no garbled Arabic or misspelled Latin text.
+
+### T-018 — Demo data mode so the static site shows real content
+
+**Status:** Not started
+**Why:** The live deployment has no database or API, so `/quran`, `/hadith`,
+`/mushaf`, and search render empty states. A small, attributed, build-time
+snapshot lets the demo be honest and useful, and the real API can take over
+later without a rewrite.
+
+**Scope**
+- **Research first:** confirm the QuranEnc and HadeethEnc terms permit bundling a
+  subset; record the licence and attribution in `SOURCES.md`.
+- Build-time fetch script with a bounded subset and a committed JSON snapshot
+  carrying edition/version/source metadata.
+- Frontend fallback chain: API → bundled snapshot → empty state. Never silently
+  mix; show a “Demo subset · source · not the full corpus” banner.
+- Keep Arabic text byte-for-byte from the source; no hand transcription.
+- Tests: snapshot shape, ayah/hadith counts match the source, Playwright shows
+  content on `/quran`, `/quran/2`, `/hadith`, `/mushaf`, `/search`, no page
+  errors, and the AI disclaimer is present wherever AI text appears.
+- Update `docs/STATUS.md` from Blocked to Demo with the evidence.
+
+**Acceptance criteria**
+- A visitor with no API sees real Quran text, translation, and graded hadith,
+  clearly labelled as a subset with source links.
+- When `DATABASE_URL`/API arrive, the same UI serves the full corpus with no code
+  change on the reader path.
+- No unlicensed text is committed; attribution is visible in the UI.
+
+---
 
 ---
 

@@ -85,6 +85,10 @@ or UI primitives.
 - Keep Quran/hadith Arabic text unmodified. Store edition, publisher, version,
   grade, and narrator metadata next to it.
 - Do not claim ISBN, exclusivity, partnership, or endorsement.
+- Every user-visible claim — a feature, a count, a “live” badge — must map to
+  evidence in [`docs/STATUS.md`](./docs/STATUS.md): a test, a live check, or a
+  cited source. If it is not verified, label it `Demo` or `Blocked`. Never claim
+  something is finished because the code exists.
 - Secrets (API keys, tokens, passwords, OTPs) never go into commits, logs,
   screenshots, or third-party services.
 
@@ -102,7 +106,8 @@ or UI primitives.
 | Scripts | `scripts` | Seeding, RAG indexing |
 | Docs | `docs` | Architecture, research, n8n workflows |
 
-Run `AGENTS.md`, `TASKS.md`, `docs/RAG.md`, and `SOURCES.md` before large work.
+Run `AGENTS.md`, `TASKS.md`, `SESSION.md`, `docs/CONTINUITY.md`,
+`docs/STATUS.md`, `docs/RAG.md`, and `SOURCES.md` before large work.
 
 ---
 

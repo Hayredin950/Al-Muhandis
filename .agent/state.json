@@ -19,12 +19,13 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-004 hadith-science layer, then T-005 Quran preservation. T-016 continuity + auto-deploy is done.",
+  "currentFocus": "T-018 demo data mode (honest static demo), T-017 brand assets, then T-004/T-005.",
   "nextActions": [
+    "T-018: verify QuranEnc and HadeethEnc bundling terms, then add a bounded build-time snapshot with API → snapshot → empty-state fallback and a 'Demo subset' banner.",
+    "T-017: generate the icon set and a 1200x630 social card from docs/BRANDING.md, wire them into index.html and the sidebar.",
     "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
     "Start T-005: per-surah/ayah revelation and collection history with cited sources.",
-    "Add empty-state components so API-less pages read as intentional (T-008).",
-    "Unblock T-007 by choosing a Postgres/pgvector host and supplying API env vars."
+    "T-007: choose a Postgres/pgvector host and an API host before adding keys."
   ],
   "blockers": [
     "T-007: no DATABASE_URL, Clerk keys, or AI provider keys in the deployment, so the live site is a static SPA and /api/* is not served.",

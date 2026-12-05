@@ -29,6 +29,40 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Brand prompts, evidence matrix, demo decision
+
+**Commit:** this commit (branding docs + OG metadata).
+
+**Done**
+- `docs/BRANDING.md`: copy-paste prompts for an app icon and a 1200×630 social
+  card, export sizes, safe margins, and the rule “generate geometry, typeset
+  language” (image models deform Arabic).
+- `docs/STATUS.md`: feature-by-feature Verified / Demo / Blocked matrix so no
+  claim outruns the evidence.
+- Open Graph and Twitter meta tags in `index.html`, pointing at
+  `https://al-muhandis.vercel.app/opengraph.jpg`.
+- `AGENTS.md`: every user-visible claim must map to evidence in
+  `docs/STATUS.md`.
+- New tasks: T-017 (brand assets), T-018 (demo data mode).
+
+**Verified**
+- `pnpm --filter @workspace/al-muhandis run build` passes and the built
+  `index.html` contains the new meta tags.
+- The two attached screenshots are not empty files: they show `/hadith` and
+  `/mushaf` rendering their **empty states** because the API/database is absent.
+  The orange square in the browser tab is the placeholder `favicon.svg`.
+
+**Next step**
+- T-018: research QuranEnc/HadeethEnc bundling terms, then build the bounded,
+  attributed snapshot with API → snapshot → empty-state fallback.
+
+**Open questions**
+- Which Postgres/pgvector host and API host will be used (T-007)?
+- Do the official APIs permit committing a subset, or should the snapshot be
+  generated at build time and not committed?
+
+---
+
 ## 2026-12-05 — Continuity system + GitHub → Vercel auto-deploy
 
 **Commit:** `2cc9217` (live links) followed by the continuity commit.
