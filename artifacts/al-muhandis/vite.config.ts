@@ -16,6 +16,9 @@ const basePath = process.env.BASE_PATH ?? "/";
 
 export default defineConfig({
   base: basePath,
+  // Accept both naming conventions so a Vercel/Clerk "NEXT_PUBLIC_*" key
+  // works in this Vite app without duplicating the value.
+  envPrefix: ["VITE_", "NEXT_PUBLIC_"],
   plugins: [
     react(),
     tailwindcss({ optimize: false }),

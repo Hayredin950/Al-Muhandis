@@ -10,9 +10,8 @@ import * as Clerk from "@clerk/react";
  * configured we swap in small, honest stubs: browsing and reading work, and the
  * sign-in pages explain that authentication is not configured.
  */
-const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as
-  | string
-  | undefined;
+const publishableKey = (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY ||
+  import.meta.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY) as string | undefined;
 
 export const clerkEnabled = Boolean(publishableKey);
 
@@ -32,7 +31,8 @@ function AuthNotConfigured({ mode }: { mode: "sign-in" | "sign-up" }) {
         </p>
         <p className="mt-3 text-xs text-muted-foreground">
           Set <code className="rounded bg-muted px-1">VITE_CLERK_PUBLISHABLE_KEY</code>{" "}
-          and the API Clerk keys to enable accounts.
+          (or <code className="rounded bg-muted px-1">NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY</code>)
+          and the API Clerk secret to enable accounts.
         </p>
         <a
           href="/"

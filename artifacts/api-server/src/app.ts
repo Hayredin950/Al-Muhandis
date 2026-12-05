@@ -20,9 +20,10 @@ import {
 
 const app: Express = express();
 
-const hasClerkKeys = Boolean(
-  process.env.CLERK_SECRET_KEY || process.env.CLERK_PUBLISHABLE_KEY,
-);
+const clerkPublishableKey =
+  process.env.CLERK_PUBLISHABLE_KEY ||
+  process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
+const hasClerkKeys = Boolean(process.env.CLERK_SECRET_KEY && clerkPublishableKey);
 
 app.use(
   pinoHttp({
@@ -57,7 +58,7 @@ if (hasClerkKeys) {
     clerkMiddleware((req: Request) => ({
       publishableKey: publishableKeyFromHost(
         getClerkProxyHost(req) ?? "",
-        process.env.CLERK_PUBLISHABLE_KEY,
+        clerkPublishableKey,
       ),
     })),
   );

@@ -29,6 +29,60 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Production was 500ing; demo fallback restored
+
+**Commit:** `27d2cdd` (deployed) plus the Clerk-alias fix.
+
+**What happened**
+- The maintainer added `DATABASE_URL` (and Clerk keys) in Vercel. The next
+  deployment reported `mode: "database"` but every content route returned
+  `500`, because the database was reachable and **unmigrated**
+  (`42P01 undefined_table`). A configured database must never break reading.
+
+**Fixed**
+- `artifacts/api-server/src/lib/database-health.ts`: cached probe
+  (`configured`, `reachable`, `schemaReady`, `errorCode`) with a 30 s TTL.
+- `routes/index.ts`: serve the attributed demo snapshot unless the DB is
+  reachable **and** its core tables exist; fall through to live proxies.
+- `/api/status` and `/api/healthz` now report `mode`, `database`,
+  `databaseConfigured`, and `databaseHealth` honestly.
+- `app.ts`: maps `42P01`, `42703`, `3F000`, `42501`, `28000` to a `503` with a
+  migration hint; `lib/db` bounds the pool (5 s connect/query, max 3).
+- `DataModeBanner`: shows “Content database not initialized.” when that is the
+  reason, instead of implying the demo is the intended mode.
+
+**Live evidence (`27d2cdd`)**
+- `/api/status`: `mode: "demo"`, `databaseConfigured: true`,
+  `databaseHealth: { reachable: true, schemaReady: false }`,
+  `aiProviders.providers.nvidia.keys: 0`, `gemini.keys: 0`.
+- `/api/quran/surahs` 200, `/api/quran/surahs/1/ayahs` 200,
+  `/api/quran/surahs/3/ayahs` 404 `demo_subset_limited`,
+  `/api/hadith/collections` 200, `/api/search?q=mercy` 200 (4 results), all with
+  `x-al-muhandis-data-mode: demo`.
+
+**Keys — security note**
+- The NVIDIA and Gemini keys were pasted in chat. They were **not** written to
+  the repo, a file, or a command. They should be treated as exposed and rotated.
+- `/api/status` shows **0** NVIDIA and **0** Gemini keys, so the deployment does
+  not see them under `NVIDIA_API_KEY` / `GEMINI_API_KEY`. They must be added in
+  Vercel → Settings → Environment Variables (Production) and the project
+  redeployed. Do not paste them into chat again.
+
+**Clerk naming**
+- Vercel has `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`; this Vite app reads
+  `VITE_CLERK_PUBLISHABLE_KEY`. The client now accepts both names
+  (`envPrefix: ["VITE_", "NEXT_PUBLIC_"]`) and the API accepts both
+  `CLERK_PUBLISHABLE_KEY` and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`.
+
+**Next step**
+1. Add `NVIDIA_API_KEY` (and optional `_2`) and `GEMINI_API_KEY` in Vercel
+   Production, redeploy, confirm the counts in `/api/status`.
+2. Migrate + seed the database (`pnpm --filter @workspace/db push`, then the
+   seed script) so `schemaReady` flips true and `mode` becomes `database`.
+3. Rotate the exposed keys.
+
+---
+
 ## 2026-12-05 — Provider registry + every-source catalog
 
 **Commit:** the T-021/T-024 commit on `main` (after `7bb4303`).

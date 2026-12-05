@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-05T14:40:00Z",
+  "updatedAt": "2026-12-05T12:20:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -22,12 +22,12 @@
   "currentFocus": "T-024 source catalog and T-021 provider registry are done; next is T-007 (database + keys) and T-003 (evidence-first RAG).",
   "nextActions": [
     "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
-    "T-024: keep docs/SOURCES-CATALOG.md current when a source is adopted, rejected, or re-licensed.",
-    "T-021: run the live NVIDIA/Gemini drill once a key exists, record status/latency in docs/NVIDIA.md, then move the AI rows to Verified.",
-    "T-007: choose Neon (recommended) or Supabase for Postgres + pgvector, then add DATABASE_URL and run migrations/seed.",
-    "T-003: build hybrid retrieval (Postgres FTS + pgvector) over the full corpus; keep citations mandatory.",
+    "T-007: migrate and seed the configured Postgres (`pnpm --filter @workspace/db push`, then the seed), verify /api/status flips to mode=database, and only then claim full corpus.",
+    "T-021 live drill: add NVIDIA_API_KEY and GEMINI_API_KEY in Vercel (Production), redeploy, confirm key counts > 0, then run the live checks and record status/latency in docs/NVIDIA.md.",
+    "Security: rotate the keys that were pasted into chat; never write them to the repo or logs.",
+    "T-003: build hybrid retrieval (Postgres FTS + pgvector) over the seeded corpus; keep citations mandatory.",
     "T-004: import emadjumaah/hadith-kg + isnady + Sanadset into narrator/chain tables and build the graph view.",
-    "T-022: the maintainer sends the drafted reply in docs/PARTNERSHIP.md and decides what to ask IslamHouse.",
+    "T-024: keep docs/SOURCES-CATALOG.md current when a source is adopted, rejected, or re-licensed.",
     "T-023: close the Part 10 page-level verification backlog before marking content Verified."
   ],
   "collaboration": {
@@ -44,9 +44,10 @@
     "ci": ".github/workflows/ci.yml"
   },
   "blockers": [
-    "T-007: no DATABASE_URL, Clerk keys, or AI provider keys are present, so the full corpus, auth, and AI answers stay Demo/Blocked even though the API is live.",
-    "T-021: no NVIDIA_API_KEY or GEMINI_API_KEY in the environment; the live provider drill is blocked until a key is added in Vercel. Code and 8 mocked checks are done.",
-    "T-004/T-005 content work needs a seeded Postgres with pgvector and the full-corpus import before live answers can cite it.",
+    "T-007: DATABASE_URL is set and reachable in Vercel, but the schema is not migrated (schemaReady=false) and no corpus is seeded; the API serves the demo subset until `pnpm --filter @workspace/db push` and the seed run.",
+    "T-021/A-038: /api/status reports 0 NVIDIA and 0 Gemini keys. The keys pasted in chat are not visible to the deployment under NVIDIA_API_KEY/GEMINI_API_KEY; they were exposed in chat and should be rotated. Never commit them.",
+    "T-007: Clerk keys exist (CLERK_SECRET_KEY + NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY); the client/server now accept both VITE_ and NEXT_PUBLIC_ names, but the sign-in flow has not been exercised live.",
+    "T-004/T-005 content work needs the migrated, seeded Postgres before live answers can cite the full corpus.",
     "T-022: the maintainer must send the reply in docs/PARTNERSHIP.md and decide what to ask IslamHouse; the agent must not email on their behalf.",
     "T-023 Part 10: page-level verification of classical citations, edition checks for narrator data, and the 20-question evaluation set remain before content can be marked Verified."
   ],
@@ -82,16 +83,14 @@
     ]
   },
   "verified": {
-    "at": "2026-12-05T14:40:00Z",
-    "commit": "7bb4303 (production) + T-021/T-024 working tree",
+    "at": "2026-12-05T12:20:00Z",
+    "commit": "27d2cdd (production)",
     "checks": [
+      "Database configured: /api/status on 27d2cdd reports databaseConfigured=true, reachable=true, schemaReady=false; content routes serve demo with x-al-muhandis-data-mode=demo instead of 500",
+      "Demo fallback verified live: /api/quran/surahs 200, /api/quran/surahs/1/ayahs 200, /api/quran/surahs/3/ayahs 404 demo_subset_limited, /api/hadith/collections 200, /api/search?q=mercy 200 (4 results)",
+      "T-021: 8 mocked provider-fallback checks pass; /api/status exposes aiProviders with zero key counts; /api/ai/chat returns 503 ai_unavailable",
       "T-024: docs/SOURCES-CATALOG.md evaluates all 173 supplied URLs (160 unique) with HTTP/registry checks, licences, integration paths, and verdicts",
-      "T-021: 8 mocked provider-fallback checks pass (401 key rotation, 429 same-key retry, 500 model fallback, NVIDIA\u2192Gemini fallback, streaming fallback, circuit breaker, no-key 503, non-secret status)",
-      "T-021: /api/status exposes aiProviders with key counts only; /api/ai/chat returns 503 ai_unavailable with zero keys",
-      "GitHub push to main auto-deployed via the Vercel Git integration; /api/status reports the pushed commit, runtime vercel, environment production",
-      "API routes return JSON, never the SPA shell: /api/status, /api/healthz, /api/quran/surahs, /api/quran/surahs/1/ayahs, /api/hadith/collections, /api/search?q=mercy",
-      "/api/quran/surahs/3/ayahs returns an explicit 404 demo_subset_limited; unknown routes return 404 JSON",
-      "Demo snapshot coverage: 114 surah metadata, 9 surahs with text, 178 ayahs, 11 hadiths; sources QuranEnc english_saheeh v1.1.2 and HadeethEnc",
+      "GitHub push to main auto-deployed via the Vercel Git integration; /api/status reports commit 27d2cdd, runtime vercel, environment production",
       "Hadith references in docs/ISLAMIC-SCIENCE.md verified on sunnah.com: Bukhari 660, 4986, 4987 and Muslim 1031a"
     ]
   },

@@ -117,11 +117,14 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ### T-007 — Full-stack deployment
 
-**Status:** Blocked (API deployed; database and keys missing)
+**Status:** In progress (API deployed; `DATABASE_URL` + Clerk keys present; schema/seed pending)
 **Touches:** vercel.json, artifacts/api-server, lib/api-client-react, docs
-**Blocker:** The Vercel API is live with a demo snapshot, but no `DATABASE_URL`,
-Clerk keys, or AI provider keys are available. The reader/API code paths are
-ready for the full corpus once a host is chosen.
+**Blocker:** `DATABASE_URL` is now set in Vercel and the database is reachable,
+but its schema is **not migrated** (`schemaReady: false`), so the API serves the
+attributed demo subset. Clerk keys are present (`CLERK_SECRET_KEY` +
+`NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`; the code now accepts both naming
+conventions). NVIDIA/Gemini keys are **not visible** to the deployment
+(`aiProviders.*.keys = 0`).
 **Decision pending:** Neon vs Supabase for Postgres + pgvector (see
 `docs/NVIDIA.md` and the chat recommendation; the short answer is Neon for the
 database, keep auth separate).
