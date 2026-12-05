@@ -25,7 +25,7 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 - `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - `pnpm --filter @workspace/api-server run dev` — run API server locally
 - `pnpm --filter @workspace/scripts run seed` — seed all core data (surahs, hadiths, tafseer)
-- `pnpm --filter @workspace/scripts run seed-quran-api` — import all 6,236 ayahs from alquran.cloud
+- `pnpm --filter @workspace/scripts run seed-quran-api` — import all 6,236 ayahs from QuranEnc (`english_saheeh`, v1.1.2)
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
 
@@ -46,16 +46,21 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 - `@clerk/react` v6 API: use `<Show when="signed-in">` / `<Show when="signed-out">` (NOT `SignedIn`/`SignedOut`)
 
 #### Quran
-- **Complete Quran Database**: All 114 surahs + 6,236 ayahs with full Arabic (Uthmani) + Sahih International translation (imported from alquran.cloud)
-- **Quran Reader** (`/quran`, `/quran/:surahId`): Verse-by-verse with tafseer panel, word-by-word analysis, audio recitation
+- **Complete Quran Database**: All 114 surahs + 6,236 ayahs with Arabic and English translation from the same official QuranEnc edition — English Translation - Noor International Center (`english_saheeh`, v1.1.2)
+- **Quran Reader** (`/quran`, `/quran/:surahId`): Verse-by-verse with tafsir panel, word-by-word analysis, audio recitation
 - **Mushaf Reader** (`/mushaf`): Production-ready Mushaf layout with collapsible surah index (all 114 surahs), continuous flowing Arabic text, Arabic verse markers (۝), Juz indicators, translation toggle, Listen button
 - **Audio Player**: everyayah.com integration, 8 reciters, repeat/speed controls, persistent bottom bar
 - **Word-by-Word Analysis**: Arabic morphology for Al-Fatihah and Al-Ikhlas
-- **Tafseer**: DB entries + AI-generated fallback (cached to DB)
+- **Tafsir**: Official Arabic As-Sa'di tafsir from QuranEnc (`arabic_saadi`, v1.0.0), plus a clearly labelled AI-assisted English rendering and an AI-generated fallback
 
-#### Hadith — **36,347 real hadiths across 9 proxy collections**
+#### Hadith
 
-**Proxy Collections** (all served from Fawaz CDN: `eng-{edition}` + `ara-{edition}`):
+**Official curated collection** — HadeethEnc (`hadeethenc.com`): categories,
+original Arabic, English translation, grade, attribution, and explanation. This
+is the primary curated hadith source and is browsable at `/hadeethenc`.
+
+**Full canonical collections** (served from the Fawaz Ahmed Hadith API mirror):
+
 - Sahih al-Bukhari: 7,563 (Sahih) — `eng-bukhari`
 - Sahih Muslim: 7,470 (Sahih) — `eng-muslim`
 - Sunan Abi Dawud: 5,274 (Mixed) — `eng-abudawud`
@@ -72,6 +77,7 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 
 - **Live Proxy Architecture**: `artifacts/api-server/src/services/hadith-proxy.ts`
 - CDN: `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/{edition}/{n}.min.json`
+- **Disclosure**: no official API currently provides complete canonical Bukhari/Muslim numbering; the mirror is used for full-collection navigation while HadeethEnc remains the curated official source.
 - In-memory cache per hadith, TTL 24 hours
 - **Hadith Collection page** (`/hadith/:collectionId`): Chapter/book browser with Arabic names + All Hadiths view
 - **Hadith Detail page** (`/hadith/:collectionId/:hadithId`): 4-tab interface — Hadith text, Isnad chain, Hadith Science, AI Scholar streaming
@@ -120,9 +126,9 @@ See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and pa
 
 ### Database Schema
 - `surahs` — 114 surahs
-- `ayahs` — 6,236 ayahs (Uthmani Arabic + Sahih International)
+- `ayahs` — 6,236 ayahs (QuranEnc Arabic + English Translation - Noor International Center v1.1.2)
 - `ayah_words` — word-by-word analysis (partial)
-- `tafseer` — AI-generated tafseer (cached)
+- `tafseer` — tafsir cache (official As-Sa'di Arabic and AI-assisted renderings)
 - `hadith_collections` — 9 collection metadata records
 - `hadiths` — DB hadiths (seed data); bulk via live CDN proxy
 - `narrators`, `hadith_isnad` — narrator chain data

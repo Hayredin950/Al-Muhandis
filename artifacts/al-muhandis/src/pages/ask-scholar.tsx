@@ -1,6 +1,23 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Sparkles, Send, RotateCcw, Copy, CheckCheck, BookOpen, ChevronRight, Download } from "lucide-react";
+import {
+  Sparkles,
+  Send,
+  RotateCcw,
+  Copy,
+  CheckCheck,
+  BookOpen,
+  ChevronRight,
+  Download,
+  Zap,
+  Layers,
+  Network,
+  Wand2,
+  ThumbsUp,
+  ThumbsDown,
+  ExternalLink,
+  Timer,
+} from "lucide-react";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -8,10 +25,29 @@ import { useToast } from "@/hooks/use-toast";
 import { cn } from "@/lib/utils";
 import { Link, useSearch } from "wouter";
 
+type RagMode = "auto" | "light" | "long" | "graph";
+
+interface Citation {
+  ref: string;
+  sourceType: string;
+  sourceId: string;
+  title: string;
+  snippet: string;
+  url?: string;
+  grade?: string;
+}
+
 interface Message {
   role: "user" | "assistant";
   content: string;
   timestamp: Date;
+  citations?: Citation[];
+  mode?: string;
+  latencyMs?: number;
+  queryLogId?: number | null;
+  degraded?: boolean;
+  feedback?: "up" | "down";
+  legacy?: boolean;
 }
 
 const SUGGESTED_QUESTIONS = [
@@ -25,9 +61,44 @@ const SUGGESTED_QUESTIONS = [
   "What does Islam teach about caring for parents?",
 ];
 
-const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
+const MODES: Array<{
+  id: RagMode;
+  label: string;
+  icon: typeof Zap;
+  hint: string;
+}> = [
+  { id: "auto", label: "Auto", icon: Wand2, hint: "Picks the cheapest mode that fits your question." },
+  { id: "light", label: "Light", icon: Zap, hint: "Fast passage retrieval for direct lookups." },
+  { id: "long", label: "Long", icon: Layers, hint: "Small-to-big retrieval with parent passages and neighbours." },
+  { id: "graph", label: "Graph", icon: Network, hint: "Walks ayah ↔ hadith ↔ tafsir ↔ topic ↔ narrator links." },
+];
 
+const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 const HISTORY_KEY = "ask-scholar-history";
+const MODE_KEY = "ask-scholar-mode";
+
+function loadMode(): RagMode {
+  try {
+    const saved = localStorage.getItem(MODE_KEY);
+    if (saved === "auto" || saved === "light" || saved === "long" || saved === "graph") return saved;
+  } catch { /* ignore */ }
+  return "auto";
+}
+
+function parseSseBlock(block: string): { event: string; data: unknown } | null {
+  let event = "message";
+  const dataLines: string[] = [];
+  for (const line of block.split("\n")) {
+    if (line.startsWith("event:")) event = line.slice(6).trim();
+    else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+  }
+  if (dataLines.length === 0) return null;
+  try {
+    return { event, data: JSON.parse(dataLines.join("\n")) };
+  } catch {
+    return null;
+  }
+}
 
 export default function AskScholar() {
   const [messages, setMessages] = useState<Message[]>(() => {
@@ -35,7 +106,11 @@ export default function AskScholar() {
       const saved = localStorage.getItem(HISTORY_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Array<{ role: string; content: string; timestamp: string }>;
-        return parsed.map((m) => ({ role: m.role as "user" | "assistant", content: m.content, timestamp: new Date(m.timestamp) }));
+        return parsed.map((m) => ({
+          role: m.role as "user" | "assistant",
+          content: m.content,
+          timestamp: new Date(m.timestamp),
+        }));
       }
     } catch { /* ignore */ }
     return [];
@@ -44,12 +119,15 @@ export default function AskScholar() {
   const prefillQ = new URLSearchParams(searchStr).get("q") ?? "";
 
   const [input, setInput] = useState(prefillQ);
+  const [ragMode, setRagMode] = useState<RagMode>(loadMode);
   const [isLoading, setIsLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [prefillSent, setPrefillSent] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { toast } = useToast();
+
+  const activeMode = MODES.find((mode) => mode.id === ragMode) ?? MODES[0]!;
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -59,10 +137,52 @@ export default function AskScholar() {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
+  useEffect(() => {
+    try { localStorage.setItem(MODE_KEY, ragMode); } catch { /* ignore */ }
+  }, [ragMode]);
+
   const copyMessage = async (text: string, index: number) => {
     await navigator.clipboard.writeText(text);
     setCopiedId(index);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const updateLastAssistant = useCallback((updater: (message: Message) => Message) => {
+    setMessages((prev) => {
+      const updated = [...prev];
+      const last = updated[updated.length - 1];
+      if (last?.role === "assistant") updated[updated.length - 1] = updater(last);
+      return updated;
+    });
+  }, []);
+
+  const sendFeedback = async (index: number, rating: "up" | "down") => {
+    const message = messages[index];
+    if (!message || message.feedback === rating) return;
+    setMessages((prev) => {
+      const updated = [...prev];
+      const target = updated[index];
+      if (target) updated[index] = { ...target, feedback: rating };
+      return updated;
+    });
+    if (!message.queryLogId) {
+      toast({ title: "Feedback noted", description: "This answer was not logged for evaluation." });
+      return;
+    }
+    try {
+      await fetch(`${BASE_URL}/api/rag/feedback`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          queryLogId: message.queryLogId,
+          rating: rating === "up" ? 1 : -1,
+          comment: `Ask Scholar UI (${message.mode ?? "unknown"} mode)`,
+        }),
+      });
+      toast({ title: "Thanks", description: "Your feedback helps tune retrieval." });
+    } catch {
+      // Feedback is best-effort.
+    }
   };
 
   const sendMessage = async (messageText?: string) => {
@@ -78,51 +198,151 @@ export default function AskScholar() {
     setMessages(prev => [...prev, assistantMessage]);
 
     try {
-      const history = messages.slice(-8).map(m => ({ role: m.role, content: m.content }));
+      const history = messages
+        .filter((m) => m.content)
+        .slice(-8)
+        .map(m => ({ role: m.role, content: m.content }));
 
-      const response = await fetch(`${BASE_URL}/api/ai/chat`, {
+      let response = await fetch(`${BASE_URL}/api/rag/query`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message: text, history }),
+        body: JSON.stringify({ query: text, mode: ragMode, history, stream: true }),
       });
+
+      let legacy = false;
+      if (!response.ok) {
+        // Fallback for deployments where the RAG schema has not been migrated.
+        let detail = "";
+        try {
+          const payload = (await response.json()) as { error?: string; detail?: string };
+          detail = payload.detail ?? payload.error ?? "";
+        } catch { /* ignore */ }
+        console.warn("RAG query unavailable, falling back to legacy chat:", detail);
+        response = await fetch(`${BASE_URL}/api/ai/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, history }),
+        });
+        legacy = true;
+      }
 
       if (!response.ok || !response.body) {
         throw new Error(`Server error: ${response.status}`);
       }
 
+      if (legacy) {
+        updateLastAssistant((message) => ({ ...message, legacy: true }));
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let fullContent = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value, { stream: true });
+          for (const line of chunk.split("\n")) {
+            if (!line.startsWith("data: ")) continue;
+            try {
+              const data = JSON.parse(line.slice(6)) as { content?: string; done?: boolean; error?: string };
+              if (data.error) throw new Error(data.error);
+              if (data.done) break;
+              if (data.content) {
+                fullContent += data.content;
+                updateLastAssistant((message) => ({ ...message, content: fullContent }));
+              }
+            } catch {
+              // ignore parse errors on incomplete chunks
+            }
+          }
+        }
+        return;
+      }
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
+      let buffer = "";
       let fullContent = "";
+
+      const handleBlock = (block: string) => {
+        const parsed = parseSseBlock(block);
+        if (!parsed) return;
+        const { event, data } = parsed;
+
+        if (event === "meta") {
+          const meta = data as {
+            mode?: string;
+            latencyMs?: number;
+            citations?: Citation[];
+            degraded?: boolean;
+            queryLogId?: number | null;
+          };
+          updateLastAssistant((message) => ({
+            ...message,
+            mode: meta.mode,
+            latencyMs: meta.latencyMs,
+            citations: meta.citations ?? [],
+            degraded: meta.degraded,
+            queryLogId: meta.queryLogId ?? null,
+          }));
+          return;
+        }
+
+        if (event === "delta") {
+          const delta = (data as { content?: string }).content;
+          if (delta) {
+            fullContent += delta;
+            updateLastAssistant((message) => ({ ...message, content: fullContent }));
+          }
+          return;
+        }
+
+        if (event === "citations") {
+          const citations = (data as { citations?: Citation[] }).citations;
+          if (Array.isArray(citations)) {
+            updateLastAssistant((message) => ({ ...message, citations }));
+          }
+          return;
+        }
+
+        if (event === "done") {
+          const done = data as {
+            mode?: string;
+            latencyMs?: number;
+            queryLogId?: number | null;
+            degraded?: boolean;
+          };
+          updateLastAssistant((message) => ({
+            ...message,
+            mode: done.mode ?? message.mode,
+            latencyMs: done.latencyMs ?? message.latencyMs,
+            queryLogId: done.queryLogId ?? message.queryLogId,
+            degraded: done.degraded ?? message.degraded,
+          }));
+          return;
+        }
+
+        if (event === "error") {
+          const detail = (data as { error?: string }).error ?? "RAG answer failed.";
+          fullContent += `\n\n_${detail}_`;
+          updateLastAssistant((message) => ({ ...message, content: fullContent }));
+        }
+      };
 
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        buffer += decoder.decode(value, { stream: true });
 
-        const chunk = decoder.decode(value, { stream: true });
-        const lines = chunk.split("\n");
-
-        for (const line of lines) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const data = JSON.parse(line.slice(6)) as { content?: string; done?: boolean; error?: string };
-            if (data.error) throw new Error(data.error);
-            if (data.done) break;
-            if (data.content) {
-              fullContent += data.content;
-              setMessages(prev => {
-                const updated = [...prev];
-                const last = updated[updated.length - 1];
-                if (last?.role === "assistant") {
-                  updated[updated.length - 1] = { ...last, content: fullContent };
-                }
-                return updated;
-              });
-            }
-          } catch {
-            // ignore parse errors on incomplete chunks
-          }
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          handleBlock(block);
+          boundary = buffer.indexOf("\n\n");
         }
       }
+      if (buffer.trim()) handleBlock(buffer);
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : "Unable to connect to the AI scholar.";
       setMessages(prev => {
@@ -176,7 +396,14 @@ export default function AskScholar() {
       const time = m.timestamp.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
       return `[${time}] ${role}:\n${m.content}\n`;
     });
-    const text = `Al-Muhandis — Ask the Scholar\nExported on ${new Date().toLocaleDateString()}\n${"─".repeat(40)}\n\n${lines.join("\n")}`;
+    const sources = messages
+      .filter((m) => m.role === "assistant" && m.citations?.length)
+      .flatMap((m) => (m.citations ?? []).map((citation) => citation.ref));
+    const uniqueSources = [...new Set(sources)];
+    const sourceBlock = uniqueSources.length
+      ? `\nSources:\n${uniqueSources.map((ref) => `- ${ref}`).join("\n")}\n`
+      : "";
+    const text = `Al-Muhandis — Ask the Scholar\nExported on ${new Date().toLocaleDateString()}\n${"─".repeat(40)}\n\n${lines.join("\n")}${sourceBlock}`;
     const blob = new Blob([text], { type: "text/plain" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -184,31 +411,6 @@ export default function AskScholar() {
     a.download = `scholar-chat-${new Date().toISOString().slice(0, 10)}.txt`;
     a.click();
     URL.revokeObjectURL(url);
-  };
-
-  const formatMessage = (content: string) => {
-    const lines = content.split("\n");
-    return lines.map((line, i) => {
-      if (line.startsWith("**") && line.endsWith("**")) {
-        return <p key={i} className="font-semibold mt-2 mb-1">{line.slice(2, -2)}</p>;
-      }
-      if (line.startsWith("# ")) {
-        return <h3 key={i} className="text-base font-bold mt-3 mb-1">{line.slice(2)}</h3>;
-      }
-      if (line.startsWith("## ")) {
-        return <h4 key={i} className="text-sm font-bold mt-2 mb-1">{line.slice(3)}</h4>;
-      }
-      if (line.startsWith("- ") || line.startsWith("• ")) {
-        return <li key={i} className="ml-4 list-disc text-sm">{line.slice(2)}</li>;
-      }
-      if (line.match(/^\d+\. /)) {
-        return <li key={i} className="ml-4 list-decimal text-sm">{line.replace(/^\d+\. /, "")}</li>;
-      }
-      if (line.trim() === "") {
-        return <br key={i} />;
-      }
-      return <p key={i} className="text-sm leading-relaxed">{line}</p>;
-    });
   };
 
   return (
@@ -221,7 +423,9 @@ export default function AskScholar() {
           </div>
           <div>
             <h1 className="text-lg font-semibold text-foreground">Ask the Scholar</h1>
-            <p className="text-xs text-muted-foreground">AI-powered Islamic knowledge assistant</p>
+            <p className="text-xs text-muted-foreground">
+              Grounded Islamic knowledge · {activeMode.label} retrieval
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -237,6 +441,11 @@ export default function AskScholar() {
               </Button>
             </>
           )}
+          <Link href="/sources">
+            <Button variant="ghost" size="sm" className="gap-1.5 text-muted-foreground">
+              Sources
+            </Button>
+          </Link>
           <Link href="/quran">
             <Button variant="outline" size="sm" className="gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
@@ -244,6 +453,13 @@ export default function AskScholar() {
             </Button>
           </Link>
         </div>
+      </div>
+
+      {/* AI disclaimer */}
+      <div className="border-b border-amber-500/20 bg-amber-500/5 px-4 md:px-6 py-2 text-center shrink-0">
+        <p className="text-[11px] text-amber-400/90">
+          AI-assisted answer. Not a fatwa. Verify with the cited sources.
+        </p>
       </div>
 
       {/* Messages */}
@@ -260,7 +476,7 @@ export default function AskScholar() {
             <h2 className="text-xl font-semibold text-foreground mb-2">Islamic Scholar AI</h2>
             <p className="text-muted-foreground text-sm max-w-md mb-8 leading-relaxed">
               Ask anything about the Quran, Hadith, Islamic jurisprudence, history, and spiritual practices.
-              Powered by advanced AI trained on classical Islamic scholarship.
+              Answers are retrieved from official sources, then cited so you can verify every claim.
             </p>
 
             <div className="w-full max-w-2xl">
@@ -321,6 +537,85 @@ export default function AskScholar() {
                             <span className="w-2 h-2 rounded-full bg-amber-500 animate-bounce" style={{ animationDelay: "300ms" }} />
                           </div>
                         )}
+
+                        {msg.citations && msg.citations.length > 0 && (
+                          <div className="mt-3 pt-3 border-t border-border/60">
+                            <div className="flex items-center gap-2 mb-2">
+                              <BookOpen className="w-3.5 h-3.5 text-amber-500" />
+                              <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                Retrieved sources
+                              </span>
+                              {msg.mode && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                                  {msg.mode}
+                                </span>
+                              )}
+                              {typeof msg.latencyMs === "number" && (
+                                <span className="text-[10px] text-muted-foreground inline-flex items-center gap-1">
+                                  <Timer className="w-3 h-3" />
+                                  {msg.latencyMs} ms
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              {msg.citations.map((citation, citationIndex) => {
+                                const chipClass =
+                                  "inline-flex items-center gap-1 text-[11px] px-2 py-1 rounded-md border border-border bg-background/60 hover:border-amber-500/60 hover:text-amber-500 transition-colors";
+                                const label = (
+                                  <>
+                                    <span className="font-medium">{citation.ref}</span>
+                                    {citation.grade && (
+                                      <span className="text-[9px] text-muted-foreground">({citation.grade})</span>
+                                    )}
+                                    {citation.url && <ExternalLink className="w-2.5 h-2.5 opacity-60" />}
+                                  </>
+                                );
+                                return citation.url ? (
+                                  <Link key={`${citation.ref}-${citationIndex}`} href={citation.url} className={chipClass} title={citation.title}>
+                                    {label}
+                                  </Link>
+                                ) : (
+                                  <span key={`${citation.ref}-${citationIndex}`} className={chipClass} title={citation.title}>
+                                    {label}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                            {msg.feedback === undefined && (
+                              <div className="flex items-center gap-1 mt-2">
+                                <span className="text-[10px] text-muted-foreground mr-1">Was this useful?</span>
+                                <button
+                                  onClick={() => void sendFeedback(index, "up")}
+                                  className="p-1 rounded hover:bg-accent transition-colors"
+                                  aria-label="Helpful"
+                                >
+                                  <ThumbsUp className="w-3 h-3 text-muted-foreground" />
+                                </button>
+                                <button
+                                  onClick={() => void sendFeedback(index, "down")}
+                                  className="p-1 rounded hover:bg-accent transition-colors"
+                                  aria-label="Not helpful"
+                                >
+                                  <ThumbsDown className="w-3 h-3 text-muted-foreground" />
+                                </button>
+                              </div>
+                            )}
+                            {msg.feedback && (
+                              <p className="text-[10px] text-muted-foreground mt-2">Thanks for the feedback.</p>
+                            )}
+                          </div>
+                        )}
+
+                        {msg.legacy && (
+                          <p className="text-[10px] text-amber-500/80 mt-2">
+                            Retrieval index unavailable — answered by the general assistant. Sources are not verified.
+                          </p>
+                        )}
+                        {msg.degraded && !msg.legacy && (
+                          <p className="text-[10px] text-muted-foreground mt-2">
+                            Some retrieval stages were unavailable; results may be incomplete.
+                          </p>
+                        )}
                       </div>
                     ) : (
                       <p className="text-sm leading-relaxed">{msg.content}</p>
@@ -355,6 +650,32 @@ export default function AskScholar() {
       {/* Input Area */}
       <div className="border-t border-border bg-background px-4 md:px-6 py-4 shrink-0">
         <div className="max-w-3xl mx-auto">
+          <div className="flex items-center gap-1.5 mb-2 overflow-x-auto">
+            {MODES.map((mode) => {
+              const Icon = mode.icon;
+              const selected = mode.id === ragMode;
+              return (
+                <button
+                  key={mode.id}
+                  type="button"
+                  onClick={() => setRagMode(mode.id)}
+                  title={mode.hint}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium transition-colors shrink-0",
+                    selected
+                      ? "border-amber-500/60 bg-amber-500/10 text-amber-500"
+                      : "border-border text-muted-foreground hover:text-foreground hover:border-border/80",
+                  )}
+                >
+                  <Icon className="w-3 h-3" />
+                  {mode.label}
+                </button>
+              );
+            })}
+            <span className="text-[10px] text-muted-foreground ml-1 truncate hidden sm:inline">
+              {activeMode.hint}
+            </span>
+          </div>
           <div className="flex gap-2 items-end">
             <div className="flex-1 relative">
               <Textarea
@@ -378,7 +699,7 @@ export default function AskScholar() {
             </Button>
           </div>
           <p className="text-[10px] text-muted-foreground text-center mt-2">
-            AI responses are for educational purposes. Consult a qualified scholar for personal religious guidance.
+            AI-assisted answer. Not a fatwa. Verify with the cited sources.
           </p>
         </div>
       </div>

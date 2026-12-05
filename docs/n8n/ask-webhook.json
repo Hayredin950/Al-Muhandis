@@ -1,0 +1,79 @@
+{
+  "name": "Al-Muhandis — Ask webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "al-muhandis/ask",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-ask",
+      "name": "Ask Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "al-muhandis-ask"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst query = typeof body.query === 'string' ? body.query.trim().slice(0, 2000) : '';\nif (!query) throw new Error('query is required');\nconst allowed = ['auto','light','long','graph'];\nconst mode = allowed.includes(body.mode) ? body.mode : 'auto';\nreturn [{ json: { query, mode, includeContext: false } }];"
+      },
+      "id": "validate-ask",
+      "name": "Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.AL_MUHANDIS_API_URL }}/api/automation/n8n/ask",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": { "timeout": 120000 }
+      },
+      "id": "ask-request",
+      "name": "POST /automation/n8n/ask",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ answer: $json.answer, mode: $json.mode, citations: $json.citations ?? [], disclaimer: $json.disclaimer }) }}",
+        "options": {}
+      },
+      "id": "respond-ask",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 0]
+    }
+  ],
+  "connections": {
+    "Ask Webhook": {
+      "main": [[{ "node": "Validate", "type": "main", "index": 0 }]]
+    },
+    "Validate": {
+      "main": [[{ "node": "POST /automation/n8n/ask", "type": "main", "index": 0 }]]
+    },
+    "POST /automation/n8n/ask": {
+      "main": [[{ "node": "Respond", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false,
+  "pinData": {},
+  "versionId": "1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}

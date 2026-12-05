@@ -386,6 +386,9 @@ importers:
       '@workspace/integrations-openai-ai-server':
         specifier: workspace:*
         version: link:../../lib/integrations-openai-ai-server
+      '@workspace/rag':
+        specifier: workspace:*
+        version: link:../../lib/rag
       cookie-parser:
         specifier: ^1.4.7
         version: 1.4.7
@@ -676,11 +679,33 @@ importers:
         specifier: ^7.1.1
         version: 7.1.1
 
+  lib/rag:
+    dependencies:
+      '@workspace/db':
+        specifier: workspace:*
+        version: link:../db
+      openai:
+        specifier: ^6.27.0
+        version: 6.35.0(zod@4.3.6)
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.3.5
+      '@types/pg':
+        specifier: ^8.18.0
+        version: 8.18.0
+
   scripts:
     dependencies:
       '@workspace/db':
         specifier: workspace:*
         version: link:../lib/db
+      '@workspace/rag':
+        specifier: workspace:*
+        version: link:../lib/rag
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 0.45.2(@types/pg@8.18.0)(pg@8.20.0)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

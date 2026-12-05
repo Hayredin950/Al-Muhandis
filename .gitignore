@@ -54,3 +54,6 @@ Thumbs.db
 *.tar.gz
 *.gz
 
+# Vercel local project link
+.vercel/
+

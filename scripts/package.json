@@ -8,6 +8,7 @@
     "seed": "tsx ./src/seed.ts",
     "seed-quran-api": "tsx ./src/seed-quran-api.ts",
     "seed-hadiths-cdn": "tsx ./src/seed-hadiths-cdn.ts",
+    "rag-index": "tsx ./src/rag-index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "devDependencies": {
@@ -15,6 +16,8 @@
     "tsx": "catalog:"
   },
   "dependencies": {
-    "@workspace/db": "workspace:*"
+    "@workspace/db": "workspace:*",
+    "@workspace/rag": "workspace:*",
+    "drizzle-orm": "catalog:"
   }
 }

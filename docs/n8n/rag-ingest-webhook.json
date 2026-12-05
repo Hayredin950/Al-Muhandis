@@ -1,0 +1,88 @@
+{
+  "name": "Al-Muhandis — RAG ingest webhook",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "al-muhandis/ingest",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook-ingest",
+      "name": "Ingest Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "webhookId": "al-muhandis-ingest"
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body ?? $input.first().json;\nconst allowed = new Set(['quran','tafsir','hadith','hadeethenc','islamhouse','entity-topic','entity-narrator','note']);\nconst docs = Array.isArray(body.documents) ? body.documents : [];\nconst clean = docs.slice(0, 500).filter((d) =>\n  d && allowed.has(d.sourceType) &&\n  typeof d.sourceId === 'string' && d.sourceId.trim() &&\n  typeof d.title === 'string' && d.title.trim() &&\n  typeof d.text === 'string' && d.text.trim()\n).map((d) => ({\n  sourceType: d.sourceType,\n  sourceId: d.sourceId.slice(0, 300),\n  title: d.title.slice(0, 500),\n  text: d.text.slice(0, 50000),\n  arabic: typeof d.arabic === 'string' ? d.arabic.slice(0, 50000) : undefined,\n  language: typeof d.language === 'string' ? d.language : 'en',\n  metadata: d.metadata && typeof d.metadata === 'object' ? d.metadata : {}\n}));\nreturn [{ json: { documents: clean, rejected: docs.length - clean.length } }];"
+      },
+      "id": "normalize",
+      "name": "Validate + Normalise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.AL_MUHANDIS_API_URL }}/api/automation/n8n/ingest",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-rag-admin-token",
+              "value": "={{ $env.RAG_ADMIN_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ documents: $json.documents, force: false, buildEdges: true }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "ingest-request",
+      "name": "POST /automation/n8n/ingest",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ accepted: $json.accepted ?? 0, failures: $json.failures ?? [], stats: $json.stats ?? null }) }}",
+        "options": {}
+      },
+      "id": "respond",
+      "name": "Respond",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [720, 0]
+    }
+  ],
+  "connections": {
+    "Ingest Webhook": {
+      "main": [[{ "node": "Validate + Normalise", "type": "main", "index": 0 }]]
+    },
+    "Validate + Normalise": {
+      "main": [[{ "node": "POST /automation/n8n/ingest", "type": "main", "index": 0 }]]
+    },
+    "POST /automation/n8n/ingest": {
+      "main": [[{ "node": "Respond", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "active": false,
+  "pinData": {},
+  "versionId": "1",
+  "meta": { "templateCredsSetupCompleted": false },
+  "tags": []
+}
