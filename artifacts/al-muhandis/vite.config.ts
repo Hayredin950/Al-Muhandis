@@ -49,29 +49,6 @@ export default defineConfig({
     cssCodeSplit: true,
     sourcemap: false,
     chunkSizeWarningLimit: 1200,
-    rollupOptions: {
-      output: {
-        manualChunks(id) {
-          if (!id.includes("node_modules")) return undefined;
-          if (id.includes("@clerk")) return "clerk";
-          if (id.includes("framer-motion")) return "motion";
-          if (id.includes("recharts") || id.includes("/d3-")) return "charts";
-          if (
-            id.includes("react-markdown") ||
-            id.includes("/remark-") ||
-            id.includes("/rehype-") ||
-            id.includes("/micromark") ||
-            id.includes("/mdast-") ||
-            id.includes("/hast-")
-          ) {
-            return "markdown";
-          }
-          if (id.includes("lucide-react")) return "icons";
-          if (id.includes("react-dom") || id.includes("/react/")) return "react";
-          return "vendor";
-        },
-      },
-    },
   },
   server: {
     port,

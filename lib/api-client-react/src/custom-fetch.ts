@@ -299,6 +299,24 @@ async function parseSuccessBody(
     return null;
   }
 
+  const mediaType = getMediaType(response.headers);
+
+  // A static SPA host rewrites unknown `/api/*` paths to index.html. Returning
+  // that HTML as if it were data makes list pages crash on `.map`/`.filter`.
+  // Treat an HTML success body as an API error so react-query exposes a normal
+  // error state and the UI can render an empty state instead of a blank page.
+  if (responseType === "auto" && mediaType && mediaType.includes("text/html")) {
+    const raw = await response.text();
+    throw new ResponseParseError(
+      response,
+      raw,
+      new Error(
+        "Expected JSON but received HTML. The API server is not reachable from this deployment.",
+      ),
+      requestInfo,
+    );
+  }
+
   const effectiveType =
     responseType === "auto" ? inferResponseType(response) : responseType;
 
