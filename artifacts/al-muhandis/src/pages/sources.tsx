@@ -124,9 +124,19 @@ export default function SourcesPage() {
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 pb-24">
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="flex items-center gap-2 mb-2">
-          <Link2 className="w-5 h-5 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">Sources & Credits</h1>
+        <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-primary/20 bg-[#0B1220] p-5">
+          <div className="flex items-center gap-2">
+            <Link2 className="w-5 h-5 text-[#F6C453]" />
+            <div>
+              <h1 className="text-2xl font-bold text-[#F5F1E8]">Sources &amp; Credits</h1>
+              <p className="text-xs text-[#C9BFA8]">Attribution before argument.</p>
+            </div>
+          </div>
+          <img
+            src="/brand/emblem-book-1024.png"
+            alt="Al-Muhandis mihrab emblem"
+            className="hidden h-16 w-16 rounded-xl object-cover ring-1 ring-[#F6C453]/30 sm:block"
+          />
         </div>
         <p className="text-sm text-muted-foreground leading-relaxed mb-6 max-w-2xl">
           Al-Muhandis is an independent project. Quran and hadith content is attributed to the

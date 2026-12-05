@@ -83,9 +83,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex flex-col w-60 shrink-0 border-r border-border bg-sidebar fixed top-0 bottom-0 left-0 z-30">
         <div className="flex items-center gap-3 px-6 py-5 border-b border-border">
-          <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground text-sm font-bold">م</span>
-          </div>
+          <img
+            src="/brand/logo-mark.png"
+            alt="Al-Muhandis mark"
+            className="w-9 h-9 rounded-lg object-cover ring-1 ring-primary/30"
+          />
           <div>
             <p className="text-sm font-semibold text-sidebar-foreground leading-none">Al-Muhandis</p>
             <p className="text-xs text-muted-foreground mt-0.5">Islamic Intelligence</p>
@@ -146,9 +148,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Mobile Header */}
       <div className="md:hidden fixed top-0 left-0 right-0 z-50 border-b border-border bg-sidebar/90 backdrop-blur-md flex items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-md bg-primary flex items-center justify-center">
-            <span className="text-primary-foreground text-xs font-bold">م</span>
-          </div>
+          <img
+            src="/brand/logo-mark.png"
+            alt="Al-Muhandis mark"
+            className="w-8 h-8 rounded-md object-cover ring-1 ring-primary/30"
+          />
           <span className="text-sm font-semibold text-sidebar-foreground">Al-Muhandis</span>
         </div>
         <div className="flex items-center gap-2">

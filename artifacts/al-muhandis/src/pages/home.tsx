@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import {
   BookOpen, ScrollText, Search, Bookmark, TrendingUp, Moon, Tag, Settings2,
   Flame, CalendarDays, Target, Zap, BookMarked, ShieldX, Pencil, Library, User,
+  Sparkles,
 } from "lucide-react";
 import { useGetQuranSummary, useGetDailyAyah, useGetHadithSummary } from "@workspace/api-client-react";
 import { useSettings } from "@/hooks/use-settings";
@@ -72,22 +73,48 @@ export default function Home() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8 pb-32">
-      {/* Header */}
+      {/* Hero */}
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-        <div className="flex items-center justify-between gap-2 mb-2">
-          <div className="flex items-center gap-2 text-muted-foreground text-sm">
-            <Moon className="w-3.5 h-3.5" />
-            <span>In the Name of Allah, the Most Gracious, the Most Merciful</span>
+        <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-[#0B1220]">
+          <img
+            src="/brand/arch-banner.jpg"
+            alt=""
+            aria-hidden="true"
+            className="absolute inset-0 h-full w-full object-cover object-right"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0B1220] via-[#0B1220]/90 to-[#0B1220]/15" />
+          <div className="relative max-w-xl p-6 sm:p-8">
+            <div className="flex items-center gap-2 text-xs text-[#C9BFA8] sm:text-sm">
+              <Moon className="h-3.5 w-3.5 text-[#F6C453]" />
+              <span>In the Name of Allah, the Most Gracious, the Most Merciful</span>
+            </div>
+            <h1 className="mt-4 text-3xl font-bold tracking-tight text-[#F5F1E8] sm:text-4xl">
+              Al-Muhandis
+            </h1>
+            <p className="mt-2 text-sm leading-relaxed text-[#C9BFA8] sm:text-base">
+              Quran and hadith study, with sources you can open. Read the Arabic,
+              compare translations, and follow every citation.
+            </p>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <Link href="/quran">
+                <span className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#F6C453] px-4 py-2 text-sm font-semibold text-[#0B1220] transition-colors hover:bg-[#ffd777]">
+                  <BookOpen className="h-4 w-4" /> Read the Quran
+                </span>
+              </Link>
+              <Link href="/ask-scholar">
+                <span className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#F6C453]/40 px-4 py-2 text-sm font-semibold text-[#F5F1E8] transition-colors hover:bg-white/10">
+                  <Sparkles className="h-4 w-4 text-[#F6C453]" /> Ask Scholar
+                </span>
+              </Link>
+            </div>
+            {(() => {
+              try {
+                const hijri = new Intl.DateTimeFormat("en-u-ca-islamic", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
+                return <span className="mt-4 block text-xs text-[#C9BFA8]/70">{hijri}</span>;
+              } catch { return null; }
+            })()}
           </div>
-          {(() => {
-            try {
-              const hijri = new Intl.DateTimeFormat("en-u-ca-islamic", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
-              return <span className="text-xs text-muted-foreground/70 shrink-0">{hijri}</span>;
-            } catch { return null; }
-          })()}
         </div>
-        <h1 className="text-3xl font-bold text-foreground">Al-Muhandis</h1>
-        <p className="text-muted-foreground mt-1">Your unified Islamic intelligence companion</p>
       </motion.div>
 
       {/* Reading Streak + Khatmah progress */}
