@@ -219,6 +219,48 @@ for (const task of groups["not started"].slice(0, 4)) say(`  ○ ${task.id}  ${t
 if (groups["not started"].length > 4) say(`  … ${groups["not started"].length - 4} more in TASKS.md`);
 say();
 
+/* --------------------------------------------------------------- claims */
+
+let claims = [];
+try {
+  claims = JSON.parse(read(".agent/claims.json") || "{}").claims ?? [];
+} catch {
+  say("⚠  .agent/claims.json is not valid JSON.");
+}
+if (claims.length > 0) {
+  say("CLAIMS (active unless marked STALE)");
+  say(line());
+  const now = Date.now();
+  for (const claim of [...claims].sort((a, b) => a.task.localeCompare(b.task))) {
+    const stale = !claim.expiresAt || Date.parse(claim.expiresAt) < now;
+    const expires = claim.expiresAt
+      ? new Date(claim.expiresAt).toISOString().slice(0, 16).replace("T", " ")
+      : "never";
+    say(
+      `  ${claim.task}  ${claim.owner}  ${claim.branch ?? ""}  until ${expires}${stale ? "  STALE" : ""}`,
+    );
+  }
+  const orphaned = claims.filter((claim) => {
+    const task = parsed.find((entry) => entry.id === claim.task);
+    return task && statusOf(task) === "done";
+  });
+  if (orphaned.length > 0) {
+    say(`  ⚠  claims on completed tasks: ${orphaned.map((c) => c.task).join(", ")} — release them.`);
+  }
+  const uncovered = parsed.filter(
+    (task) => statusOf(task) === "in progress" && !claims.some((claim) => claim.task === task.id),
+  );
+  if (uncovered.length > 0) {
+    say(`  ⚠  in progress with no claim: ${uncovered.map((t) => t.id).join(", ")} — claim or release.`);
+  }
+  say();
+} else {
+  say("CLAIMS");
+  say(line());
+  say("  none — everything is free; claim before you edit.");
+  say();
+}
+
 if (latest) {
   say("LATEST CHECKPOINT");
   say(line());

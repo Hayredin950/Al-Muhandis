@@ -7,7 +7,12 @@
     "build": "pnpm run typecheck && pnpm -r --if-present run build",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
-    "session:brief": "node scripts/session-brief.mjs"
+    "session:brief": "node scripts/session-brief.mjs",
+    "task": "node scripts/task.mjs"
+  },
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=22"
   },
   "private": true,
   "devDependencies": {

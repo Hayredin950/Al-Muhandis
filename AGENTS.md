@@ -258,3 +258,30 @@ Environment values and the local database are not in git. Recreate `.env` from
 4. Commit the three files together (`chore(session): checkpoint — …`) and push.
 
 If work is not pushed, it is not durable. Push before you stop.
+
+---
+
+## 8. Collaboration
+
+Multiple people and agents share this repo. The protocol is in
+[`docs/COLLABORATION.md`](./docs/COLLABORATION.md) and
+[`CONTRIBUTING.md`](./CONTRIBUTING.md). The rules that matter:
+
+- **Claim before you edit.** `pnpm task claim T-0xx --branch <branch> --touches <paths>`
+  and commit `.agent/claims.json`. Do not edit paths held by another active
+  claim without agreeing on a split.
+- **One task, one branch, one claim.** Keep PRs small.
+- **Checkpoint before you stop** (`TASKS.md`, `SESSION.md`,
+  `.agent/state.json`) and push. This is what lets a collaborator continue on
+  another laptop without asking questions.
+- **Release after merge.** `pnpm task release T-0xx` and commit it. A claim on a
+  Done task is a bug.
+- **CI is the gate.** `.github/workflows/ci.yml` runs typecheck and the frontend
+  build. A red CI is never merged.
+- **Fork-only contributors:** claim in a draft PR, work on a fork branch, rebase
+  on `upstream/main`, and open a PR. See `CONTRIBUTING.md` §9.
+- **Definition of done** is in `docs/COLLABORATION.md` §8; it includes a
+  `docs/STATUS.md` evidence row. Do not mark a task Done on code existence alone.
+
+The backlog is the queue, the claim board is the lock, and the checkpoint is the
+memory. No private context should be required to continue the project.

@@ -5,10 +5,10 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
 ## Current focus
 
-1. **T-018** Demo data mode (unblocks the static demo honestly).
-2. **T-017** Brand assets and social preview.
-3. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
-4. **T-005** Quran preservation and revelation knowledge layer.
+1. **T-019** Finish and verify the collaboration/task-claim system.
+2. **T-018** Demo data mode (unblocks the static demo honestly).
+3. **T-017** Brand assets and social preview.
+4. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
 
 Resume with `pnpm session:brief`, then read `SESSION.md`.
 
@@ -63,6 +63,7 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 ### T-004 — Hadith science knowledge layer
 
 **Status:** Not started
+**Touches:** lib/db, lib/rag, artifacts/api-server, artifacts/al-muhandis/src/pages
 **Scope**
 - Isnad (chain) model: hadith → narrator links with position, transmission
   wording (`haddathana`, `akhbarana`, `an`, …), and direction.
@@ -80,6 +81,7 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 ### T-005 — Quran preservation and revelation knowledge layer
 
 **Status:** Not started
+**Touches:** lib/db, lib/rag, artifacts/api-server, artifacts/al-muhandis/src/pages
 **Scope**
 - Per-surah and per-ayah knowledge: revelation place/time, order, occasion
   (`asbab al-nuzul`), who narrated the occasion, and source.
@@ -107,6 +109,7 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 ### T-007 — Full-stack deployment
 
 **Status:** Blocked
+**Touches:** vercel.json, artifacts/api-server, lib/api-client-react, docs
 **Blocker:** No `DATABASE_URL`, Clerk keys, or AI provider keys are available in
 the deployment environment. The static SPA is live; the API is not.
 **Acceptance criteria**
@@ -139,6 +142,7 @@ the deployment environment. The static SPA is live; the API is not.
 ### T-017 — Brand assets and social preview
 
 **Status:** In progress (prompts and metadata shipped; artwork pending)
+**Touches:** artifacts/al-muhandis/public, artifacts/al-muhandis/index.html, docs/BRANDING.md
 **Scope**
 - Replace the placeholder favicon (a plain `#FF3C00` square) and the م-only logo
   with a real geometric mark.
@@ -160,6 +164,7 @@ the deployment environment. The static SPA is live; the API is not.
 ### T-018 — Demo data mode so the static site shows real content
 
 **Status:** Not started
+**Touches:** scripts, docs, artifacts/al-muhandis/src, lib/api-client-react
 **Why:** The live deployment has no database or API, so `/quran`, `/hadith`,
 `/mushaf`, and search render empty states. A small, attributed, build-time
 snapshot lets the demo be honest and useful, and the real API can take over
@@ -186,6 +191,33 @@ later without a rewrite.
 - No unlicensed text is committed; attribution is visible in the UI.
 
 ---
+
+### T-019 — Parallel collaboration and task claims
+
+**Status:** In progress
+**Touches:** .agent, scripts, docs, .github, CONTRIBUTING.md
+**Why:** A collaborator must continue on another laptop, claim work, and run in
+parallel without asking the maintainer what happened or colliding on files.
+
+**Scope**
+- Committed claim board (`.agent/claims.json`) with owner, branch, expiry,
+  base commit, and touched paths.
+- `pnpm task status|suggest|claim|release|who` CLI with stale-lease and
+  path-overlap warnings.
+- `pnpm session:brief` shows claims, orphaned in-progress tasks, and stale
+  leases.
+- `CONTRIBUTING.md` and `docs/COLLABORATION.md`: onboarding, distribution,
+  conflict rules, handoff, fork flow, definition of done.
+- PR template and GitHub Actions CI (typecheck + frontend build).
+- Pinned toolchain: `.nvmrc`, `packageManager`, `engines`.
+
+**Acceptance criteria**
+- A new contributor can clone, install, and see the exact next step in one
+  command, with no private context.
+- Two people cannot claim the same active task through the CLI; overlapping
+  paths produce a warning that requires `--force` after agreement.
+- A stale claim is visible and can be taken over.
+- CI runs on pushes and PRs; README and AGENTS point to the protocol.
 
 ---
 

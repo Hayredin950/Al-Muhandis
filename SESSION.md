@@ -29,6 +29,47 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Parallel collaboration, task claims, CI
+
+**Commit:** this commit (collaboration system).
+
+**Done**
+- `.agent/claims.json` + `scripts/task.mjs`: `pnpm task status|suggest|claim|
+  release|who`. Claims carry owner, branch, expiry, base commit, touched paths;
+  active claims block a second owner; path overlap requires `--force`; stale
+  leases are visible.
+- `pnpm session:brief` now prints active/stale claims, claims on Done tasks, and
+  in-progress tasks without a claim.
+- `CONTRIBUTING.md`: clone → install → brief → claim → branch → checkpoint → PR
+  → merge → release, including the fork-only flow.
+- `docs/COLLABORATION.md`: sources of truth, work distribution, concurrency
+  rules, handoff scenarios, definition of done, scaling, anti-patterns.
+- `.github/pull_request_template.md` and `.github/workflows/ci.yml` (typecheck +
+  frontend build on push/PR).
+- Pinned toolchain: `.nvmrc`, `packageManager`, `engines`.
+- README now documents push-to-deploy instead of `vercel --prod`.
+
+**Verified**
+- `pnpm task status/suggest/claim/release` exercised, including:
+  - a second owner cannot claim an active task (exit 1),
+  - overlapping paths (`scripts` vs `scripts/lib`) produce a warning and
+    require `--force`,
+  - release empties the board.
+- `pnpm session:brief` renders the claims section.
+- `pnpm run typecheck` and the frontend build pass.
+- CI run result is recorded after the push.
+
+**Next step**
+- Confirm the GitHub Actions CI run is green, then mark T-019 Done in
+  `TASKS.md` and `docs/STATUS.md`.
+- Continue T-018 (demo data mode).
+
+**Open questions**
+- Which contributor will own the first parallel task, so the claim flow gets a
+  real multi-person test?
+
+---
+
 ## 2026-12-05 — Brand prompts, evidence matrix, demo decision
 
 **Commit:** this commit (branding docs + OG metadata).

@@ -19,14 +19,27 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "T-018 demo data mode (honest static demo), T-017 brand assets, then T-004/T-005.",
+  "currentFocus": "T-019 collaboration/claims verification, then T-018 demo data mode and T-017 brand assets.",
   "nextActions": [
+    "T-019: verify CI on the next push, then mark it Done and record the evidence.",
     "T-018: verify QuranEnc and HadeethEnc bundling terms, then add a bounded build-time snapshot with API → snapshot → empty-state fallback and a 'Demo subset' banner.",
     "T-017: generate the icon set and a 1200x630 social card from docs/BRANDING.md, wire them into index.html and the sidebar.",
     "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
-    "Start T-005: per-surah/ayah revelation and collection history with cited sources.",
     "T-007: choose a Postgres/pgvector host and an API host before adding keys."
   ],
+  "collaboration": {
+    "guide": "CONTRIBUTING.md",
+    "protocol": "docs/COLLABORATION.md",
+    "claimsFile": ".agent/claims.json",
+    "commands": [
+      "pnpm session:brief",
+      "pnpm task status",
+      "pnpm task suggest",
+      "pnpm task claim T-0xx --branch <branch> --touches <paths>",
+      "pnpm task release T-0xx"
+    ],
+    "ci": ".github/workflows/ci.yml"
+  },
   "blockers": [
     "T-007: no DATABASE_URL, Clerk keys, or AI provider keys in the deployment, so the live site is a static SPA and /api/* is not served.",
     "T-004/T-005 content work needs a seeded Postgres with pgvector and the RAG index built before live answers can cite it."

@@ -129,17 +129,32 @@ Al-Muhandis/
 ## Getting started
 
 ### Prerequisites
-- Node.js 20+ (Node.js 24 recommended)
-- pnpm 9+
-- PostgreSQL 15+
+- Node.js 22+ (pinned in `.nvmrc`; `nvm use`)
+- pnpm 11 (pinned in `package.json`; `corepack enable`)
+- PostgreSQL 15+ with pgvector (only for the API/RAG features)
 
 ### Install
 
 ```bash
 git clone https://github.com/Hayredin950/Al-Muhandis.git
 cd Al-Muhandis
+corepack enable
 pnpm install --frozen-lockfile
+pnpm session:brief
 ```
+
+`pnpm session:brief` is the resume screen: current focus, latest checkpoint,
+active task claims, blockers, git state, and missing env vars. Read it before
+changing code. To pick up work:
+
+```bash
+pnpm task status     # tasks + who holds them
+pnpm task suggest    # unclaimed tasks that do not collide with active claims
+pnpm task claim T-0xx --branch feat/t0xx --touches <paths>
+```
+
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for the full loop and
+[docs/COLLABORATION.md](./docs/COLLABORATION.md) for parallel work and handoff.
 
 ### Environment
 
@@ -224,15 +239,15 @@ Postgres must have the `vector` extension for RAG features.
 
 ### Vercel
 
-A `vercel.json` is included for a static frontend deployment. On Vercel, set
-the project root to the repository root and provide the environment variables
-above. If you deploy the API separately, point the frontend at it with the
-generated client's base URL.
+The project is Git-linked to `Hayredin950/Al-Muhandis` with `main` as the
+production branch. **Push to `main`; Vercel builds and aliases
+<https://al-muhandis.vercel.app/> automatically.** Do not run
+`vercel deploy` for normal releases.
 
-```bash
-# With the Vercel CLI
-vercel --prod
-```
+`vercel.json` builds the static SPA only. The API server is an Express app that
+requires `DATABASE_URL`, Clerk keys, and the OpenAI integration variables; deploy
+it separately (or as serverless functions) and point the frontend at it. The
+static site runs without them and shows labelled empty states.
 
 The API server can also be deployed on any Node.js host that provides
 PostgreSQL and the required environment variables.
