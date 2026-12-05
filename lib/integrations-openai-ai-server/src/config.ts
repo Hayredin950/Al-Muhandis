@@ -23,10 +23,10 @@ export const PLACEHOLDER_API_KEY = "al-muhandis-ai-not-configured";
 export class AIUnavailableError extends Error {
   readonly code = "ai_unavailable";
 
-  constructor() {
-    super(
-      "No AI provider is configured. Set OPENAI_API_KEY (or AI_INTEGRATIONS_OPENAI_API_KEY) to enable AI answers.",
-    );
+  constructor(
+    message = "No AI provider is configured. Set NVIDIA_API_KEY, GEMINI_API_KEY, or OPENAI_API_KEY (server-side) to enable AI answers.",
+  ) {
+    super(message);
     this.name = "AIUnavailableError";
   }
 }

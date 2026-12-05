@@ -97,6 +97,10 @@ Retrieval uses PostgreSQL full-text search and the open-source
 are built with [n8n](https://github.com/n8n-io/n8n). No publisher listed here
 endorses or sponsors this project.
 
+For the full evaluation of every API, dataset, library, and design resource
+that was considered — with licences, live-check results, and integration
+paths — see [`docs/SOURCES-CATALOG.md`](./docs/SOURCES-CATALOG.md).
+
 ## Corrections and takedown
 
 If you are a publisher, translator, or rights holder and want a credit changed

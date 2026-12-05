@@ -157,12 +157,17 @@ npx skills add nvidia/skills --skill <skill-name> --yes
 ```
 
 This is a developer-tooling aid, not a runtime dependency of Al-Muhandis.
-`https://build.nvidia.com/agentic-tools/skills` returns 404; the GitHub repo is
-the real catalog.
+`https://build.nvidia.com/agentic-tools/skills` is a JavaScript-rendered page
+that blocks automated fetches (000/timeout in the audit); the GitHub repo is the
+verifiable catalogue.
 
 ---
 
-## 3. Proposed provider registry
+## 3. Implemented provider registry
+
+Status: **implemented and unit-tested** in
+`lib/integrations-openai-ai-server/src/providers.ts` (T-021). Live calls remain
+Blocked on a missing key; see §6.
 
 All provider calls stay **server-side** in `artifacts/api-server`. The browser
 never receives a key.
@@ -263,6 +268,54 @@ Add a non-secret summary:
 
 `keys` is a count, never a value.
 
+### 3.5 What was implemented (T-021)
+
+File: `lib/integrations-openai-ai-server/src/providers.ts`
+
+- `chatTargets()` builds the ordered list from `AI_PROVIDER_ORDER`
+  (`nvidia,gemini,openai`) and the per-provider model lists. Missing-key
+  providers are skipped; the order is data-driven, not hard-coded.
+- `keyEnvNames()` expands a base name into `BASE`, `BASE_2` … `BASE_9`, plus an
+  optional `BASE_KEYS` comma-separated pool. Order is stable.
+- `chatWithFallback()` / `streamChatWithFallback()` walk **key → model →
+  provider**. Each result reports the winning `provider`, `model`, `attempts`,
+  `keyIndex`, and a non-secret `fallbackPath`.
+- Retry: same key once on `408/409/429/500/502/503/504`, timeout, or connection
+  error, with `500ms × 2^attempt + jitter`. `401/403` rotate the key
+  immediately. `400/404/422` are not retried.
+- Circuit breaker: `AI_CIRCUIT_THRESHOLD` (default 5) consecutive provider
+  failures opens the provider for `AI_CIRCUIT_COOLDOWN_MS` (default 60 s);
+  `/api/status` then reports `degraded`.
+- `embedTextsWithFallback()` keeps one model role. Cross-model embedding
+  fallback is intentionally disabled (dimension mismatch).
+- `rerankPassages()` uses the NVIDIA rerank endpoint; absence of a key skips
+  rerank instead of failing the answer.
+- `getAIStatus()` returns counts and model IDs only. It never serialises a key.
+
+Wiring:
+
+- `artifacts/api-server/src/routes/ai.ts` uses `chatConfigured()` /
+  `chatWithFallback()` / `streamChatWithFallback()` and returns the provider,
+  model, and disclaimer with each answer.
+- `artifacts/api-server/src/routes/health.ts` adds `aiProviders` to
+  `/api/status`.
+- `lib/rag/src/answer.ts` and `lib/rag/src/embeddings.ts` use the same registry.
+- `scripts/src/test-provider-fallback.ts` simulates the network with a fake
+  `fetch`; **8 checks pass**:
+  key rotation on `401`, same-key retry on `429`, model fallback on `500`,
+  NVIDIA → Gemini provider fallback, streaming fallback before the first token,
+  circuit-breaker open, no-key `AIUnavailableError`, and status key counts
+  without values.
+
+Run it with:
+
+```bash
+pnpm --filter @workspace/scripts test:providers
+```
+
+`NVIDIA_BASE_URL` and `NVIDIA_RERANK_BASE_URL` exist only so the test can point
+at a local stub; production leaves them unset.
+
 ---
 
 ## 4. Test commands (run once a key exists)
@@ -326,6 +379,18 @@ run. Until then the rows in `docs/STATUS.md` stay **Blocked**.
 
 ## 6. Blocked / not yet verified
 
+**Implementation is done and proven by simulation; live calls are still
+Blocked.** Verified without any network account:
+
+- The registry, key pools, retry/backoff, key rotation, model fallback,
+  provider fallback, streaming fallback, circuit breaker, and non-secret status
+  all pass 8 mocked checks (§3.5).
+- `/api/status` exposes `aiProviders` with **key counts** (0 in the deployed
+  environment) and `/api/ai/chat` returns `503 ai_unavailable` — confirmed on
+  the live deployment.
+
+Not verified, and therefore not claimed:
+
 - No live call has been made to any NVIDIA or Gemini endpoint (no key).
 - The exact free quota, rate limits, and current trial credit balance are **not**
   verified here. Read the NVIDIA API Trial Terms and your account dashboard;
@@ -336,5 +401,5 @@ run. Until then the rows in `docs/STATUS.md` stay **Blocked**.
 - Gemini model IDs are intentionally not pinned in this document; set
   `GEMINI_MODEL` from the models available to your key.
 
-When a key is added, run §4, record results, and only then move the AI rows in
-`docs/STATUS.md` from Blocked to Verified.
+When a key is added, run §4, record the status/latency here, and only then move
+the AI rows in `docs/STATUS.md` from Blocked to Verified.

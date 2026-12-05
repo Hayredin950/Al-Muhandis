@@ -7,7 +7,7 @@ changes state. Three states only:
 - **Demo** — works against bundled sample data; not a production corpus.
 - **Blocked** — code exists but cannot run without a missing dependency.
 
-Last updated: 2026-12-05 · commit `292c050` · live
+Last updated: 2026-12-05 · commit `7bb4303` + T-021/T-024 working tree · live
 <https://al-muhandis.vercel.app/>
 
 | Area | State | Evidence | What is missing |
@@ -24,10 +24,12 @@ Last updated: 2026-12-05 · commit `292c050` · live
 | Search | Demo | `/api/search?q=mercy` returns matched ayahs/hadiths from the snapshot | Real corpus index for full recall |
 | Demo subset labelling | Verified | `DataModeBanner` shows the subset/source label; `/api/quran/surahs/3/ayahs` returns explicit 404 `demo_subset_limited` | — |
 | AI answer generation | Blocked | `/api/ai/chat` returns 503 JSON `ai_unavailable`; code, UI, and disclaimer exist | `NVIDIA_API_KEY`/`GEMINI_API_KEY`/`OPENAI_API_KEY` + RAG corpus |
-| Multi-provider fallback | Blocked | Design in `docs/NVIDIA.md`; no key to exercise a live call | Provider keys in Vercel |
+| Multi-provider fallback logic | Verified | `pnpm --filter @workspace/scripts test:providers` — 8 mocked checks: 401 key rotation, 429 same-key retry, 500 model fallback, NVIDIA→Gemini fallback, streaming fallback, circuit breaker, no-key 503, non-secret status | — |
+| Live NVIDIA/Gemini calls | Blocked | Registry wired; no key in the environment, so no live call has been made | `NVIDIA_API_KEY`, `GEMINI_API_KEY` in Vercel |
 | Clerk auth | Blocked | Adapter renders honest stubs when no key; `/sign-in` explains | `VITE_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY` |
 | Bookmarks / journal persistence | Blocked | UI renders | Clerk + DB + API |
 | Admin | Blocked | Route renders | Clerk + DB + API |
+| Source/tool evaluation | Verified | `docs/SOURCES-CATALOG.md` evaluates all 173 supplied URLs (160 unique) with live HTTP/registry checks, licences, integration paths, and verdicts; rejected sources have concrete reasons | — |
 | Brand icon / OG image | Verified | Supplied arch/meem/mihrab artwork wired into favicon, sidebar, home hero, and a 1200×630 OG card; production build passes | Crawler-debugger re-scrape after cache expiry |
 
 ## Rules

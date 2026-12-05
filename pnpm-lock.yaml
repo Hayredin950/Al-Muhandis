@@ -684,6 +684,9 @@ importers:
       '@workspace/db':
         specifier: workspace:*
         version: link:../db
+      '@workspace/integrations-openai-ai-server':
+        specifier: workspace:*
+        version: link:../integrations-openai-ai-server
       openai:
         specifier: ^6.27.0
         version: 6.35.0(zod@4.3.6)

@@ -9,11 +9,15 @@ scoped, committed work. Before starting anything, check the open asks in
 
 ## Current focus
 
-1. **T-022** IslamHouse invitation: verify, brief the maintainer, draft a safe reply.
-2. **T-023** Islamic-science research foundation (hadith, Quran preservation, fiqh).
-3. **T-021** Multi-provider AI: NVIDIA NIM + Gemini keys with retries/fallback.
-4. **T-017** Brand assets and social preview (wiring verified in `59dbc3d`).
-5. **T-007** Full-stack deployment (choose Neon vs Supabase, add keys).
+1. **T-007** Full-stack deployment (choose Neon vs Supabase, add keys).
+2. **T-003** Evidence-first study system (RAG modes, corpus, citations).
+3. **T-004 / T-005 / T-006** Hadith-isnad, Quran-preservation, and fiqh layers.
+4. **T-008** Performance and UX polish.
+5. **T-021 live drill** when an AI key exists (code and mocked tests are done).
+
+Recently closed: **T-022** (IslamHouse brief + reply), **T-023**
+(Islamic-science research), **T-024** (deep source catalog), **T-021**
+(provider registry).
 
 Resume with `pnpm session:brief`, then read `SESSION.md`.
 
@@ -261,8 +265,8 @@ is configured.
 
 ### T-021 — Multi-provider AI: NVIDIA NIM + Gemini with retries and fallback
 
-**Status:** In progress (design + docs; live calls blocked by missing keys)
-**Touches:** lib/integrations-openai-ai-server, artifacts/api-server, docs/NVIDIA.md, docs/STATUS.md
+**Status:** Done (2026-12-05) — code + 8 mocked checks pass; live provider calls remain Blocked on missing keys
+**Touches:** lib/integrations-openai-ai-server, artifacts/api-server, lib/rag, docs/NVIDIA.md, docs/STATUS.md
 **Why:** The user wants free NVIDIA NIM endpoints plus Gemini with multiple
 keys, retries, and fallback across models/keys for RAG. A single hard-coded
 `OPENAI_API_KEY` is brittle and cannot demonstrate resilience.
@@ -287,6 +291,28 @@ keys, retries, and fallback across models/keys for RAG. A single hard-coded
 - No key appears in client bundles, logs, or API responses.
 - The AI disclaimer is present on every AI answer.
 - `docs/NVIDIA.md` separates official-doc facts from unverified claims.
+
+**What shipped**
+- `lib/integrations-openai-ai-server/src/providers.ts`: ordered
+  provider/model/key registry; key pools (`BASE`, `BASE_2…9`, `BASE_KEYS`);
+  same-key retry with jittered backoff on 408/409/429/5xx/timeouts; immediate
+  key rotation on 401/403; model then provider fallback; 5-failure/60 s circuit
+  breaker; role separation (chat/embed/rerank/safety); NVIDIA rerank; embeddings
+  with **no cross-model fallback**; non-secret `getAIStatus()`.
+- `artifacts/api-server/src/routes/ai.ts` and `routes/health.ts` wired;
+  `/api/status` now includes `aiProviders`, `/api/ai/chat` returns
+  `503 ai_unavailable` when unconfigured.
+- `lib/rag/src/answer.ts` and `lib/rag/src/embeddings.ts` use the registry.
+- `scripts/src/test-provider-fallback.ts`: **8 checks pass**
+  (`pnpm --filter @workspace/scripts test:providers`), covering key rotation,
+  same-key retry, model fallback, NVIDIA→Gemini fallback, streaming fallback,
+  circuit breaker, no-key error, and non-secret status.
+- `docs/NVIDIA.md` §3.5 records what was implemented; §6 keeps the live-call
+  rows Blocked with the exact commands.
+
+**Remaining (Blocked, not a code gap):** run the live NVIDIA/Gemini drill once
+`NVIDIA_API_KEY`/`GEMINI_API_KEY` exists in Vercel, then move the AI rows in
+`docs/STATUS.md` to Verified.
 
 ---
 
@@ -365,6 +391,13 @@ T-006 model the data and UI but no research document exists to ground them.
 
 ## Done
 
+- **T-024** Deep evaluation of every supplied resource.
+  `docs/SOURCES-CATALOG.md` covers all 173 URLs from the maintainer's dump
+  (160 unique after duplicates/malformed entries): verified facts, licence,
+  usefulness, concrete integration path, and an Adopt/Adapter/Enrichment/
+  Reference/Evaluate/Reject verdict. It names the primary chain (QuranEnc →
+  HadeethEnc → Quran Foundation → AlQuran Cloud), the isnad enrichment path
+  (emadjumaah + isnady + Sanadset), and the rejected sources with reasons.
 - **T-020** Deploy the Express API as Vercel functions. `api/index.mjs` +
   `dist/vercel.mjs`, `/api/:path*` rewrite, `/api/status`, demo mode. Verified
   live on `292c050` (`mode: "demo"`, `runtime: "vercel"`, JSON on every route,

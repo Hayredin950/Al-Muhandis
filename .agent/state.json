@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-05T10:05:00Z",
+  "updatedAt": "2026-12-05T14:40:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,15 +19,16 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Answer every open ask in USER-ASKS.md: T-021 multi-provider AI (NVIDIA NIM + Gemini) next; T-022 reply is drafted, T-023 research is done.",
+  "currentFocus": "T-024 source catalog and T-021 provider registry are done; next is T-007 (database + keys) and T-003 (evidence-first RAG).",
   "nextActions": [
     "Read USER-ASKS.md first: the newest request is not the only open one; answer or defer every open row.",
-    "T-021: implement the provider registry, key pools, retry/backoff, and fallback across NVIDIA NIM and Gemini; document in docs/NVIDIA.md; test live once keys exist.",
-    "T-022: the maintainer sends the drafted reply in docs/PARTNERSHIP.md and decides what to ask IslamHouse.",
-    "T-023: use docs/ISLAMIC-SCIENCE.md to drive the T-004/T-005/T-006 schema, seed, and UI; close its Part 10 verification backlog before marking content Verified.",
+    "T-024: keep docs/SOURCES-CATALOG.md current when a source is adopted, rejected, or re-licensed.",
+    "T-021: run the live NVIDIA/Gemini drill once a key exists, record status/latency in docs/NVIDIA.md, then move the AI rows to Verified.",
     "T-007: choose Neon (recommended) or Supabase for Postgres + pgvector, then add DATABASE_URL and run migrations/seed.",
-    "Start T-004: model isnad chains, narrator biographies, grading reasons, and concept articles on the existing narrators/hadith_isnad tables.",
-    "Start T-005: per-surah/ayah revelation and collection history with cited sources."
+    "T-003: build hybrid retrieval (Postgres FTS + pgvector) over the full corpus; keep citations mandatory.",
+    "T-004: import emadjumaah/hadith-kg + isnady + Sanadset into narrator/chain tables and build the graph view.",
+    "T-022: the maintainer sends the drafted reply in docs/PARTNERSHIP.md and decides what to ask IslamHouse.",
+    "T-023: close the Part 10 page-level verification backlog before marking content Verified."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",
@@ -44,13 +45,15 @@
   },
   "blockers": [
     "T-007: no DATABASE_URL, Clerk keys, or AI provider keys are present, so the full corpus, auth, and AI answers stay Demo/Blocked even though the API is live.",
-    "T-021: no NVIDIA_API_KEY or GEMINI_API_KEY in the environment; live provider calls and fallback drills are blocked until a key is added in Vercel.",
-    "T-004/T-005 content work needs a seeded Postgres with pgvector and the RAG index built before live answers can cite it.",
+    "T-021: no NVIDIA_API_KEY or GEMINI_API_KEY in the environment; the live provider drill is blocked until a key is added in Vercel. Code and 8 mocked checks are done.",
+    "T-004/T-005 content work needs a seeded Postgres with pgvector and the full-corpus import before live answers can cite it.",
     "T-022: the maintainer must send the reply in docs/PARTNERSHIP.md and decide what to ask IslamHouse; the agent must not email on their behalf.",
     "T-023 Part 10: page-level verification of classical citations, edition checks for narrator data, and the 20-question evaluation set remain before content can be marked Verified."
   ],
   "envRequired": {
-    "buildTime": ["VITE_CLERK_PUBLISHABLE_KEY"],
+    "buildTime": [
+      "VITE_CLERK_PUBLISHABLE_KEY"
+    ],
     "apiAndRag": [
       "DATABASE_URL",
       "CLERK_PUBLISHABLE_KEY",
@@ -65,21 +68,30 @@
     "aiProviders": [
       "NVIDIA_API_KEY",
       "NVIDIA_API_KEY_2",
+      "NVIDIA_API_KEY_3",
       "GEMINI_API_KEY",
-      "GEMINI_API_KEY_2"
+      "GEMINI_API_KEY_2",
+      "GEMINI_API_KEY_3",
+      "NVIDIA_CHAT_MODELS",
+      "NVIDIA_EMBED_MODEL",
+      "NVIDIA_RERANK_MODEL",
+      "GEMINI_MODEL",
+      "AI_PROVIDER_ORDER",
+      "AI_MAX_ATTEMPTS",
+      "AI_REQUEST_TIMEOUT_MS"
     ]
   },
   "verified": {
-    "at": "2026-12-05T10:05:00Z",
-    "commit": "59dbc3d",
+    "at": "2026-12-05T14:40:00Z",
+    "commit": "7bb4303 (production) + T-021/T-024 working tree",
     "checks": [
-      "Brand artwork wired and deployed: commit 59dbc3d is production; typecheck, frontend build, and api-server build pass",
+      "T-024: docs/SOURCES-CATALOG.md evaluates all 173 supplied URLs (160 unique) with HTTP/registry checks, licences, integration paths, and verdicts",
+      "T-021: 8 mocked provider-fallback checks pass (401 key rotation, 429 same-key retry, 500 model fallback, NVIDIA\u2192Gemini fallback, streaming fallback, circuit breaker, no-key 503, non-secret status)",
+      "T-021: /api/status exposes aiProviders with key counts only; /api/ai/chat returns 503 ai_unavailable with zero keys",
       "GitHub push to main auto-deployed via the Vercel Git integration; /api/status reports the pushed commit, runtime vercel, environment production",
       "API routes return JSON, never the SPA shell: /api/status, /api/healthz, /api/quran/surahs, /api/quran/surahs/1/ayahs, /api/hadith/collections, /api/search?q=mercy",
-      "/api/quran/surahs/3/ayahs returns an explicit 404 demo_subset_limited; /api/ai/chat returns 503 ai_unavailable; unknown routes return 404 JSON",
-      "Static routes /, /quran, /hadith, /sources return 200 HTML",
+      "/api/quran/surahs/3/ayahs returns an explicit 404 demo_subset_limited; unknown routes return 404 JSON",
       "Demo snapshot coverage: 114 surah metadata, 9 surahs with text, 178 ayahs, 11 hadiths; sources QuranEnc english_saheeh v1.1.2 and HadeethEnc",
-      "USER-ASKS.md audit: A-004/A-005 (IslamHouse invitation) and A-011 (Islamic-science research) were the two untracked gaps; closed in T-022 and T-023",
       "Hadith references in docs/ISLAMIC-SCIENCE.md verified on sunnah.com: Bukhari 660, 4986, 4987 and Muslim 1031a"
     ]
   },

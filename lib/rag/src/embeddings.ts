@@ -1,108 +1,56 @@
 import { createHash } from "node:crypto";
+import {
+  embedTextsWithFallback,
+  embeddingConfigured,
+  selectedEmbeddingModel,
+} from "@workspace/integrations-openai-ai-server";
 
-const DEFAULT_MODEL = "text-embedding-3-small";
-const DEFAULT_DIM = 1536;
 const BATCH_SIZE = 64;
 const MAX_CACHE = 500;
 
-interface EmbeddingConfig {
-  baseUrl: string;
-  apiKey: string;
-}
-
-interface EmbeddingResponse {
-  data: Array<{ embedding: number[]; index: number }>;
-  model: string;
-}
-
 const cache = new Map<string, number[]>();
+const cacheModels = new Map<string, string>();
 
+/**
+ * The embedding model is selected by the provider registry:
+ *   - RAG_EMBEDDING_PROVIDER=nvidia|openai forces the order
+ *   - otherwise OpenAI is preferred when configured, NVIDIA NIM second
+ *
+ * Cross-model fallback is intentionally not performed. NVIDIA Nemotron Embed
+ * returns 2048-d vectors; OpenAI text-embedding-3-small returns 1536-d. Mixing
+ * them in one pgvector column is a correctness bug.
+ */
 export function getEmbeddingModel(): string {
-  return process.env.RAG_EMBEDDING_MODEL ?? DEFAULT_MODEL;
+  return selectedEmbeddingModel()?.model ?? process.env.RAG_EMBEDDING_MODEL ?? "text-embedding-3-small";
 }
 
 export function getEmbeddingDim(): number {
-  return Number(process.env.RAG_EMBEDDING_DIM ?? DEFAULT_DIM);
-}
-
-function getConfig(): EmbeddingConfig | null {
-  const baseUrl =
-    process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ??
-    process.env.OPENAI_BASE_URL ??
-    (process.env.OPENAI_API_KEY ? "https://api.openai.com/v1" : undefined);
-  const apiKey =
-    process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
-
-  if (!baseUrl || !apiKey) return null;
-  return { baseUrl: baseUrl.replace(/\/+$/, ""), apiKey };
+  return selectedEmbeddingModel()?.dim ?? Number(process.env.RAG_EMBEDDING_DIM ?? 1536);
 }
 
 export function embeddingsAvailable(): boolean {
-  return getConfig() !== null;
+  return embeddingConfigured();
 }
 
 function cacheKey(text: string): string {
   return `${getEmbeddingModel()}:${createHash("sha256").update(text).digest("hex")}`;
 }
 
-function remember(key: string, vector: number[]): void {
+function remember(key: string, vector: number[], model: string): void {
   if (cache.size >= MAX_CACHE) {
     const oldest = cache.keys().next().value;
-    if (oldest) cache.delete(oldest);
-  }
-  cache.set(key, vector);
-}
-
-async function postBatch(
-  config: EmbeddingConfig,
-  inputs: string[],
-): Promise<number[][]> {
-  let lastError: unknown;
-
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const body: Record<string, unknown> = {
-        model: getEmbeddingModel(),
-        input: inputs,
-      };
-      if (getEmbeddingModel().startsWith("text-embedding-3")) {
-        body.dimensions = getEmbeddingDim();
-      }
-
-      const response = await fetch(`${config.baseUrl}/embeddings`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${config.apiKey}`,
-        },
-        body: JSON.stringify(body),
-        signal: AbortSignal.timeout(45_000),
-      });
-
-      if (!response.ok) {
-        const detail = await response.text().catch(() => "");
-        throw new Error(
-          `Embedding request failed (${response.status}): ${detail.slice(0, 300)}`,
-        );
-      }
-
-      const payload = (await response.json()) as EmbeddingResponse;
-      const ordered = [...(payload.data ?? [])].sort((a, b) => a.index - b.index);
-      if (ordered.length !== inputs.length) {
-        throw new Error("Embedding response length mismatch");
-      }
-      return ordered.map((item) => item.embedding);
-    } catch (error) {
-      lastError = error;
-      if (attempt < 2) {
-        await new Promise((resolve) => setTimeout(resolve, 750 * 2 ** attempt));
-      }
+    if (oldest) {
+      cache.delete(oldest);
+      cacheModels.delete(oldest);
     }
   }
+  cache.set(key, vector);
+  cacheModels.set(key, model);
+}
 
-  throw lastError instanceof Error
-    ? lastError
-    : new Error("Embedding request failed");
+async function postBatch(inputs: string[]): Promise<number[][]> {
+  const result = await embedTextsWithFallback(inputs);
+  return result.vectors;
 }
 
 /**
@@ -110,33 +58,31 @@ async function postBatch(
  * should check `embeddingsAvailable()` and degrade to lexical search.
  */
 export async function embedTexts(texts: string[]): Promise<number[][]> {
-  const config = getConfig();
-  if (!config) {
+  if (!embeddingsAvailable()) {
     throw new Error(
-      "Embeddings are not configured. Set AI_INTEGRATIONS_OPENAI_API_KEY and AI_INTEGRATIONS_OPENAI_BASE_URL (or OPENAI_API_KEY).",
+      "Embeddings are not configured. Set NVIDIA_API_KEY (preferred for Arabic) or OPENAI_API_KEY.",
     );
   }
 
   const results: number[][] = new Array(texts.length);
   const unknown: Array<{ index: number; text: string }> = [];
+  const model = getEmbeddingModel();
 
   texts.forEach((text, index) => {
-    const cached = cache.get(cacheKey(text));
-    if (cached) results[index] = cached;
+    const key = cacheKey(text);
+    const cached = cache.get(key);
+    if (cached && cacheModels.get(key) === model) results[index] = cached;
     else unknown.push({ index, text });
   });
 
   for (let start = 0; start < unknown.length; start += BATCH_SIZE) {
     const batch = unknown.slice(start, start + BATCH_SIZE);
-    const vectors = await postBatch(
-      config,
-      batch.map((item) => item.text),
-    );
+    const vectors = await postBatch(batch.map((item) => item.text));
     vectors.forEach((vector, offset) => {
       const item = batch[offset];
       if (!item) return;
       results[item.index] = vector;
-      remember(cacheKey(item.text), vector);
+      remember(cacheKey(item.text), vector, model);
     });
   }
 

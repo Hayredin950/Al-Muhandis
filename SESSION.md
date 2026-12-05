@@ -29,6 +29,55 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-05 — Provider registry + every-source catalog
+
+**Commit:** the T-021/T-024 commit on `main` (after `7bb4303`).
+
+**Why this entry exists**
+- The maintainer asked for two things that were still open: (1) NVIDIA NIM +
+  Gemini with multiple keys, retries, and fallback, and (2) a deep evaluation of
+  **every** supplied link, not a surface list.
+
+**Done — T-021 (provider registry)**
+- `lib/integrations-openai-ai-server/src/providers.ts`: ordered
+  provider/model/key registry; key pools `BASE`, `BASE_2…9`, `BASE_KEYS`;
+  same-key retry with jittered backoff on 408/409/429/5xx/timeouts; immediate
+  key rotation on 401/403; model then provider fallback; 5-failure/60 s circuit
+  breaker; chat/embed/rerank/safety roles; NVIDIA rerank; embeddings with **no
+  cross-model fallback**; `getAIStatus()` returns counts, never values.
+- Wired `artifacts/api-server/src/routes/ai.ts`, `routes/health.ts`,
+  `lib/rag/src/answer.ts`, and `lib/rag/src/embeddings.ts`.
+- Added `scripts/src/test-provider-fallback.ts`:
+  **8 checks pass** via `pnpm --filter @workspace/scripts test:providers`.
+- `docs/NVIDIA.md` §3.5 records the implementation; §6 keeps live calls
+  **Blocked** with the exact commands. `/api/status` shows `aiProviders`;
+  `/api/ai/chat` returns `503 ai_unavailable` with zero keys.
+
+**Done — T-024 (source catalog)**
+- `docs/SOURCES-CATALOG.md` evaluates all **173 URLs** from the maintainer's
+  dump (160 unique after duplicates/malformed entries). Each entry has verified
+  facts, licence, verdict, and an integration path; the appendix maps every URL.
+- Primary chain: QuranEnc/HadeethEnc (official) → Quran Foundation (tafsir,
+  OAuth) → AlQuran Cloud (fallback) → UmmahAPI (prayer/duas).
+- Isnad enrichment: emadjumaah `hadith-kg` + isnady + Sanadset.
+- Rejected with reasons: no-TLS `api.quran-tafseer.com`, anonymous
+  `api.quran.gading.dev`, archived Quran.com frontend, Coqui XTTS/MMS-NC
+  licences, `plyr`/`vidstack`, stale or unlicensed repos.
+
+**Verified**
+- `pnpm run typecheck`, `pnpm --filter @workspace/api-server build`, and the
+  8-check provider test pass locally.
+- Live production still serves `/api/status` with `aiProviders` key counts (0)
+  and `503 ai_unavailable` for `/api/ai/chat`.
+
+**Next step**
+1. Push and confirm the Vercel production commit.
+2. When `DATABASE_URL` exists: seed the full corpus (T-007 → T-003/T-004).
+3. When an AI key exists: run the live drill in `docs/NVIDIA.md` §4 and move the
+   AI rows in `docs/STATUS.md` from Blocked to Verified.
+
+---
+
 ## 2026-12-05 — Ask ledger added; two dropped asks recovered
 
 **Commit:** `59dbc3d` (brand wiring, deployed) plus this checkpoint.

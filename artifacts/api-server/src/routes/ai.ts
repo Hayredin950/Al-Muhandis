@@ -2,16 +2,22 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { eq } from "drizzle-orm";
 import { db, ayahsTable, surahsTable, tafseerTable, hadithsTable, hadithCollectionsTable } from "@workspace/db";
 import {
-  openai,
-  requireOpenAI,
+  AIUnavailableError,
+  chatConfigured,
+  chatWithFallback,
+  streamChatWithFallback,
 } from "@workspace/integrations-openai-ai-server";
+import { AI_DISCLAIMER } from "@workspace/rag";
 
 const router: IRouter = Router();
 
 // Every route in this file needs an AI provider. Fail with a clear 503
 // (AIUnavailableError) instead of attempting a request with a placeholder key.
 router.use("/ai", (_req, _res, next) => {
-  requireOpenAI();
+  if (!chatConfigured()) {
+    next(new AIUnavailableError());
+    return;
+  }
   next();
 });
 
@@ -65,25 +71,31 @@ router.post("/ai/chat", async (req: Request, res: Response): Promise<void> => {
 
     messages.push({ role: "user", content: message.trim() });
 
-    const stream = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
+    for await (const event of streamChatWithFallback({
       messages,
-      stream: true,
-      max_tokens: 2048,
-    });
-
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) {
-        res.write(`data: ${JSON.stringify({ content })}\n\n`);
+      maxTokens: 2048,
+    })) {
+      if (event.delta) {
+        res.write(`data: ${JSON.stringify({ content: event.delta })}\n\n`);
+      }
+      if (event.done && event.result) {
+        res.write(
+          `data: ${JSON.stringify({
+            done: true,
+            provider: event.result.provider,
+            model: event.result.model,
+            disclaimer: AI_DISCLAIMER,
+          })}\n\n`,
+        );
       }
     }
 
-    res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
     res.end();
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "AI service error";
-    res.write(`data: ${JSON.stringify({ error: message })}\n\n`);
+    res.write(
+      `data: ${JSON.stringify({ error: message, code: "ai_unavailable" })}\n\n`,
+    );
     res.end();
   }
 });
@@ -127,15 +139,15 @@ Include:
 
 Keep it scholarly yet accessible, approximately 2-3 paragraphs.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+    const completion = await chatWithFallback({
       messages: [
         { role: "system", content: "You are an expert Quranic scholar specializing in Tafseer based on the classical works of Ibn Kathir, Imam al-Tabari, Imam al-Qurtubi, and Sayyid Qutb. Provide accurate, scholarly, and spiritually enriching tafseer. Always respond with substantive commentary." },
         { role: "user", content: prompt },
       ],
+      maxTokens: 1200,
     });
 
-    const aiText = (completion.choices[0]?.message?.content ?? "").trim();
+    const aiText = completion.text.trim();
 
     if (!aiText) {
       res.status(503).json({ error: "AI returned empty response" });
@@ -157,6 +169,9 @@ Keep it scholarly yet accessible, approximately 2-3 paragraphs.`;
       scholarName: "AI Scholar Assistant",
       arabicText: "",
       englishText: aiText,
+      provider: completion.provider,
+      model: completion.model,
+      disclaimer: AI_DISCLAIMER,
     });
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : "AI service error";
@@ -191,18 +206,20 @@ Provide:
 
 Format as a concise structured analysis.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+    const completion = await chatWithFallback({
       messages: [
         { role: "system", content: "You are an expert in Arabic linguistics, Quranic grammar (nahw and sarf), and Quranic morphology. Provide precise, scholarly analysis of Quranic Arabic words." },
         { role: "user", content: prompt },
       ],
-      max_completion_tokens: 512,
+      maxTokens: 512,
     });
 
     res.json({
       word: arabicWord,
-      analysis: completion.choices[0]?.message?.content ?? "",
+      analysis: completion.text,
+      provider: completion.provider,
+      model: completion.model,
+      disclaimer: AI_DISCLAIMER,
     });
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : "AI service error";
@@ -252,18 +269,24 @@ Provide:
 
 Keep it scholarly, insightful, and approximately 3-4 paragraphs.`;
 
-    const completion = await openai.chat.completions.create({
-      model: "gpt-5-mini",
+    const completion = await chatWithFallback({
       messages: [
         { role: "system", content: "You are an expert in Hadith sciences (Ulum al-Hadith), specializing in classical hadith commentary (sharh). Base your explanations on authentic scholarly works like Ibn Hajar al-Asqalani's Fath al-Bari, Imam al-Nawawi's Sharh Muslim, and Ibn Rajab's Jami al-Ulum wal-Hikam." },
         { role: "user", content: prompt },
       ],
-      max_completion_tokens: 1024,
+      maxTokens: 1024,
     });
 
-    const explanation = completion.choices[0]?.message?.content ?? "";
+    const explanation = completion.text;
 
-    res.json({ hadithId, explanation, source: "ai-generated" });
+    res.json({
+      hadithId,
+      explanation,
+      source: "ai-generated",
+      provider: completion.provider,
+      model: completion.model,
+      disclaimer: AI_DISCLAIMER,
+    });
   } catch (err: unknown) {
     const errMsg = err instanceof Error ? err.message : "AI service error";
     res.status(500).json({ error: errMsg });

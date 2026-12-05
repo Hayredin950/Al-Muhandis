@@ -11,7 +11,7 @@ here with that disposition. Nothing is deleted.
 
 Statuses: `Pending` · `In progress` · `Blocked` · `Done` · `Answered` · `Deferred`.
 
-Last audit: 2026-12-05 · HEAD `59dbc3d`.
+Last audit: 2026-12-05 · HEAD `7bb4303` + T-021/T-024 working tree.
 
 | ID | Ask (as received, condensed) | Status | Tracked in |
 | --- | --- | --- | --- |
@@ -41,7 +41,8 @@ Last audit: 2026-12-05 · HEAD `59dbc3d`.
 | A-024 | Give leak-free, step-by-step key placement and rotation instructions (Vercel / Neon / Supabase / NVIDIA / Gemini). | Done | `docs/NVIDIA.md` §5 |
 | A-025 | Recommend Neon or Supabase. | Answered | chat; decision recorded in T-007 (Neon recommended) |
 | A-026 | Add Clerk publishable/secret keys and `VITE_CLERK_PUBLISHABLE_KEY`. | Blocked | T-007; needs keys from the user |
-| A-027 | Use NVIDIA free NIM endpoints + Gemini with multiple keys, retries, and fallback across models then keys. | In progress | T-021, `docs/NVIDIA.md` |
+| A-027 | Use NVIDIA free NIM endpoints + Gemini with multiple keys, retries, and fallback across models then keys. | Done (code/tests) / Blocked (live) | T-021, `docs/NVIDIA.md` §3.5; live calls need keys |
+| A-037 | Deeply evaluate every supplied Islamic API/resource/library link — usefulness, integration path, and what makes the app complete. | Done | T-024, `docs/SOURCES-CATALOG.md` (all 173 URLs) |
 | A-028 | Research the three NVIDIA pages (models, agentic-tools/skills, blueprints); find suitable free models; verify before use. | Done (docs) / Blocked (live) | `docs/NVIDIA.md`; live calls need `NVIDIA_API_KEY` |
 | A-029 | Inspect and use the three supplied brand images (arch banner, meem icon, mosque-book emblem). | Done | T-017, commit `59dbc3d` |
 | A-030 | Confirm GitHub → Vercel auto-redeploy is configured. | Done | T-016, live `/api/status` commit match |

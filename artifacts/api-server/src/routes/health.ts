@@ -1,14 +1,14 @@
 import { Router, type IRouter } from "express";
 import { HealthCheckResponse } from "@workspace/api-zod";
 import { hasDatabase } from "@workspace/db";
-import { hasOpenAI } from "@workspace/integrations-openai-ai-server";
+import { getAIStatus, hasOpenAI } from "@workspace/integrations-openai-ai-server";
 import { demoInfo } from "../demo";
 
 const router: IRouter = Router();
 
 router.get("/healthz", (_req, res) => {
   const data = HealthCheckResponse.parse({ status: "ok" });
-  res.json({ ...data, database: hasDatabase, ai: hasOpenAI });
+  res.json({ ...data, database: hasDatabase, ai: hasOpenAI || getAIStatus().configured });
 });
 
 /**
@@ -20,7 +20,8 @@ router.get("/status", (_req, res) => {
     status: "ok",
     mode: hasDatabase ? "database" : "demo",
     database: hasDatabase,
-    ai: hasOpenAI,
+    ai: hasOpenAI || getAIStatus().configured,
+    aiProviders: getAIStatus(),
     demo: hasDatabase
       ? null
       : {

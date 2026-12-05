@@ -1,39 +1,17 @@
-import OpenAI from "openai";
+import {
+  chatConfigured,
+  streamChatWithFallback,
+} from "@workspace/integrations-openai-ai-server";
 import type { RagRetrieval } from "./types";
 import { AI_DISCLAIMER } from "./types";
 
-let client: OpenAI | null | undefined;
-let cachedKey: string | null = null;
-
-function getClient(): OpenAI | null {
-  const apiKey =
-    process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY;
-  const baseURL =
-    process.env.AI_INTEGRATIONS_OPENAI_BASE_URL ??
-    process.env.OPENAI_BASE_URL ??
-    (apiKey ? "https://api.openai.com/v1" : undefined);
-
-  if (!apiKey) return null;
-  if (client !== undefined && cachedKey === apiKey) return client ?? null;
-
-  cachedKey = apiKey;
-  client = new OpenAI({ apiKey, baseURL });
-  return client;
-}
-
+/**
+ * Answering is available when any chat provider (NVIDIA NIM, Gemini, or the
+ * legacy OpenAI configuration) is present. The provider registry owns key
+ * pools, retries, and fallback.
+ */
 export function answeringAvailable(): boolean {
-  return (
-    Boolean(
-      process.env.AI_INTEGRATIONS_OPENAI_API_KEY ?? process.env.OPENAI_API_KEY,
-    ) && Boolean(getClient())
-  );
-}
-
-function modelFor(mode: RagRetrieval["mode"]): string {
-  return (
-    process.env.RAG_CHAT_MODEL ??
-    (mode === "light" ? "gpt-4o-mini" : "gpt-5-mini")
-  );
+  return chatConfigured();
 }
 
 const SYSTEM_PROMPT = `You are Al-Muhandis, a careful Islamic study assistant.
@@ -102,9 +80,8 @@ export async function* streamRagAnswer(options: {
   history?: Array<{ role: string; content: string }>;
 }): AsyncGenerator<string> {
   const { query, retrieval, history } = options;
-  const openai = getClient();
 
-  if (!openai) {
+  if (!answeringAvailable()) {
     yield retrievalDigest(retrieval);
     return;
   }
@@ -129,16 +106,11 @@ export async function* streamRagAnswer(options: {
   messages.push({ role: "user", content: userPrompt(query, retrieval) });
 
   try {
-    const stream = await openai.chat.completions.create({
-      model: modelFor(retrieval.mode),
+    for await (const event of streamChatWithFallback({
       messages,
-      stream: true,
-      max_completion_tokens: retrieval.mode === "light" ? 900 : 1600,
-    });
-
-    for await (const chunk of stream) {
-      const content = chunk.choices[0]?.delta?.content;
-      if (content) yield content;
+      maxTokens: retrieval.mode === "light" ? 900 : 1600,
+    })) {
+      if (event.delta) yield event.delta;
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

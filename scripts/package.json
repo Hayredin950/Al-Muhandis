@@ -11,6 +11,7 @@
     "rag-index": "tsx ./src/rag-index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "smoke-api": "tsx ./src/smoke-api.ts",
+    "test:providers": "tsx ./src/test-provider-fallback.ts",
     "build-demo-snapshot": "tsx ./src/build-demo-snapshot.ts"
   },
   "devDependencies": {
