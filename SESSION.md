@@ -58,6 +58,12 @@ screen. Read that before touching code.
   sender, organisation, free-use policy, GitHub org, and developer platform
   (APIs, MCP server, SDK), and includes a ready-to-send reply. The maintainer
   still sends the email.
+- Closed the Islamic-science gap in **T-023**: `docs/ISLAMIC-SCIENCE.md` covers
+  Quran revelation/preservation, hadith structure and grading, 'ilal, narrator
+  criticism, the collections, the history of collection, the four madhhabs,
+  worked ikhtilaf examples, the schema mapping, and a verification backlog.
+  Hadith numbers Bukhari 660/4986/4987 and Muslim 1031a were checked on
+  `sunnah.com`.
 
 **Verified**
 - `pnpm session:brief` prints the open-ask section without error.
@@ -66,10 +72,12 @@ screen. Read that before touching code.
 - Official pages confirm the invitation: `islamiccontent.org`,
   `dev.islamiccontent.org`, the `IslamHouse-API` repo, and the QuranEnc/HadeethEnc
   homepages.
+- `sunnah.com/bukhari:660`, `:4986`, `:4987`, and `muslim:1031a` match the
+  references used in the research doc.
 
 **Next step**
-- Work **T-023** (Islamic-science research doc), then **T-021** when a provider
-  key exists.
+- Work **T-021** (NVIDIA/Gemini provider registry, key pools, retries, fallback),
+  then **T-007** when a database/key is available.
 
 **Open questions**
 - Which answer does the maintainer want to send IslamHouse: a short acceptance,

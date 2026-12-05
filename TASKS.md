@@ -328,7 +328,7 @@ brief, and a recommendation, and it was never recorded or delivered.
 
 ### T-023 — Islamic-science research foundation
 
-**Status:** Not started
+**Status:** Done (2026-12-05) — `docs/ISLAMIC-SCIENCE.md`
 **Reported:** 2026-12-05 (audit of `user-asks.txt`)
 **Why:** The user asked for deep research on hadith science, Quran preservation
 and revelation, narrator criticism, scholars, madhhabs, and fiqh. T-004/T-005/
@@ -344,6 +344,18 @@ T-006 model the data and UI but no research document exists to ground them.
   Quran/hadith evidence.
 - Separate established history, scholarly disagreement, and AI-assisted summary.
   Cite a source for every historical claim; never invent a chain or a grade.
+
+**What shipped**
+- `docs/ISLAMIC-SCIENCE.md`: a label discipline (`Established` / `Differed` /
+  `Design` / `Verify`), Quran revelation and collection with Bukhari 4986/4987,
+  hadith structure and grading, 'ilal and narrator criticism, the major
+  collections, the history of collection, the four madhhabs with worked examples
+  of ikhtilaf, a schema mapping for T-004/T-005/T-006, and a verification
+  backlog.
+- Hadith numbers Bukhari 660, 4986, 4987 and Muslim 1031a were checked on
+  `sunnah.com` on 2026-12-05; other references are by work/chapter until a fixed
+  edition is chosen.
+
 **Acceptance criteria**
 - The document is organised as a source map for T-004/T-005/T-006, not a fatwa.
 - Each section lists the references and the tables/UI it feeds.

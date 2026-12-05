@@ -25,7 +25,7 @@ Last audit: 2026-12-05 · HEAD `59dbc3d`.
 | A-008 | Add a Sources/Credits page, an in-UI attribution line, and the AI disclaimer. | Done | T-012, `docs/STATUS.md` |
 | A-009 | Implement the RAG system with `light`/`long`/`graph` modes, n8n, and new tooling; research existing apps, gaps, and libraries to reuse. | In progress | T-003, T-014, T-015, `docs/RAG.md`, `docs/RESEARCH.md` |
 | A-010 | Fix the blank page after connecting GitHub to Vercel. | Done | T-001 |
-| A-011 | Deep research on the science of hadith and Quran preservation: revelation, collection, narrators, scholars, madhhabs, fiqh, collection history. | Pending | T-004/T-005/T-006 plan, **but no research deliverable yet** — now T-023 |
+| A-011 | Deep research on the science of hadith and Quran preservation: revelation, collection, narrators, scholars, madhhabs, fiqh, collection history. | Done | T-023, `docs/ISLAMIC-SCIENCE.md` |
 | A-012 | Build semantic lookup that helps when the user knows the concept but not the reference; combine Quran + tafsir + hadith; show authenticity, isnad, narrator history, and clickable citations. | In progress | T-003, T-004 |
 | A-013 | Write agent/task instructions so no earlier ask is forgotten; track done/pending/not-started; always commit with the user's identity. | Done | T-002, `AGENTS.md` §0.1–0.2, this file |
 | A-014 | Check existing libraries, repos, and APIs; reuse before building; optimise on top of them. | Done | `AGENTS.md` §0.3, `docs/RESEARCH.md` |
@@ -60,10 +60,12 @@ Last audit: 2026-12-05 · HEAD `59dbc3d`.
    reply draft anywhere in the repo. Closed in **T-022**:
    `docs/PARTNERSHIP.md` verifies the organisation and includes a safe reply.
    The maintainer still has to send the email.
-2. **A-011 — deep Islamic-science research.** T-004/T-005/T-006 describe the
-   *data model and UI*, but no document actually lays out hadith science, Quran
-   preservation, narrator criticism, or madhhab differences with sources. Now
-   tracked as **T-023**.
+2. **A-011 — deep Islamic-science research.** T-004/T-005/T-006 described the
+   *data model and UI*, but no document laid out the scholarship. Closed in
+   **T-023**: `docs/ISLAMIC-SCIENCE.md` covers Quran preservation, hadith
+   science, narrator criticism, the collections, the madhhabs, and the schema
+   mapping. Its Part 10 lists the page-level verification still owed before any
+   content row can move from Demo to Verified.
 
 Everything else is either Done, answered in chat, or correctly Blocked on a
 missing key.
