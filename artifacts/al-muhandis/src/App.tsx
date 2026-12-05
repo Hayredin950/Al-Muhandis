@@ -12,7 +12,7 @@ import {
   SignIn,
   SignUp,
   useClerk,
-} from "@clerk/react";
+} from "@/lib/auth";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { dark } from "@clerk/themes";
 const Home = lazy(() => import("@/pages/home"));
@@ -124,7 +124,7 @@ function ClerkQueryClientCacheInvalidator() {
 
   useRef(
     (() => {
-      const unlisten = addListener(({ user }) => {
+      const unlisten = addListener(({ user }: { user?: { id?: string } | null }) => {
         const userId = user?.id ?? null;
         if (prevUserIdRef.current !== undefined && prevUserIdRef.current !== userId) {
           void qc.invalidateQueries();
@@ -250,11 +250,11 @@ function App() {
         <ClerkProvider
           publishableKey={clerkPubKey ?? ""}
           proxyUrl={clerkProxyUrl}
-          routerPush={(to) => {
+          routerPush={(to: string) => {
             window.history.pushState({}, "", to);
             window.dispatchEvent(new PopStateEvent("popstate"));
           }}
-          routerReplace={(to) => {
+          routerReplace={(to: string) => {
             window.history.replaceState({}, "", to);
             window.dispatchEvent(new PopStateEvent("popstate"));
           }}

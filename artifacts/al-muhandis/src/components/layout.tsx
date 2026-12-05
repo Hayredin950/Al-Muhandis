@@ -8,7 +8,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
-import { Show, UserButton } from "@clerk/react";
+import { Show, UserButton } from "@/lib/auth";
 
 const NAV_ITEMS = [
   { href: "/", label: "Home", icon: Home },
