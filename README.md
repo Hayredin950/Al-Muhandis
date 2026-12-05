@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="artifacts/al-muhandis/public/logo.svg" alt="Al-Muhandis logo" height="150">
+<img src="artifacts/al-muhandis/public/brand/logo-mark.png" alt="Al-Muhandis logo" height="150">
 
 # Al-Muhandis
 

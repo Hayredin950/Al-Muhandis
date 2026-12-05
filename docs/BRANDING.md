@@ -1,16 +1,19 @@
 # Brand assets — prompts and specs
 
-The current assets are placeholders:
+The live assets are the supplied brand files under
+`artifacts/al-muhandis/public/brand/`:
 
 | Asset | Path | Current state |
 | --- | --- | --- |
-| Sidebar/logo mark | `artifacts/al-muhandis/public/logo.svg` | Amber rounded square with the Arabic letter م |
-| Favicon | `artifacts/al-muhandis/public/favicon.svg` | Plain `#FF3C00` square, no mark |
-| Social preview | `artifacts/al-muhandis/public/opengraph.jpg` | 1280×720 screenshot of the home page |
+| Sidebar/logo mark | `artifacts/al-muhandis/public/brand/logo-mark.png` | Real arch/meem mark; also used by Clerk and the home hero |
+| App icons | `artifacts/al-muhandis/public/brand/icon-192.png`, `icon-512.png`, `maskable-512.png` | Real mark, referenced by `site.webmanifest` |
+| Favicons | `artifacts/al-muhandis/public/brand/favicon-32.png`, `apple-touch-icon.png` | Real mark, referenced by `index.html` |
+| Social preview | `artifacts/al-muhandis/public/opengraph.jpg` | 1200×630 card generated from the brand artwork |
 
-That is why the browser tab looks like an empty orange square. The app's content
-areas can also look empty when the API/database is absent — that is a data
-condition, not a broken image.
+The old placeholder `logo.svg` and `favicon.svg` have been removed so there is
+one logo source, not several competing ones. The app's content areas can look
+empty when the API/database is absent — that is a data condition, not a broken
+image.
 
 ---
 
@@ -66,9 +69,10 @@ Generate one 1024×1024 master, then derive:
 | `favicon.ico` | 16/32/48 | Legacy |
 | `maskable-512.png` | 512×512, mark inside 80% safe zone | Android maskable |
 
-Replace `favicon.svg` with a real mark (or point `index.html` at the PNGs), and
-update `logo.svg` so the sidebar matches. Keep the navy + amber palette already
-used by the UI (`--primary` is amber; `#FF3C00` is not part of the design system).
+The real assets are already derived from the 1024×1024 master under
+`public/brand/`, and `index.html` points at the PNGs. Keep the navy + amber
+palette already used by the UI (`--primary` is amber; `#FF3C00` is not part of
+the design system).
 
 ---
 

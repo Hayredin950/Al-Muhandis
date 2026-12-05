@@ -139,8 +139,13 @@ function buildClerkAppearance(isDark: boolean) {
         : "bg-white border border-slate-300 text-slate-900 rounded-xl",
       formFieldRow: "space-y-1.5",
       main: "px-6 py-4",
-      // Clerk injects "Secured by Clerk" into the user popover; the app is
-      // branded Al-Muhandis, so keep that footer out of the UI.
+      // Clerk renders a "Secured by Clerk" badge (plus help/terms/privacy) in
+      // the card footer. The product is Al-Muhandis; keep the sign-up action
+      // but remove the provider branding entirely.
+      footerPages: "hidden",
+      footerPagesLink: "hidden",
+      // Clerk injects "Secured by Clerk" into the user popover too; keep that
+      // footer out of the UI.
       userButtonPopoverFooter: "hidden",
       userButtonPopoverActionButtonText: isDark ? "text-slate-200" : "text-slate-700",
     },
