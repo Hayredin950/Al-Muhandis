@@ -5,10 +5,10 @@ Statuses: `Not started` · `In progress` · `Blocked` · `Done`.
 
 ## Current focus
 
-1. **T-018** Demo data mode (unblocks the static demo honestly).
-2. **T-017** Brand assets and social preview.
-3. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
-4. **T-005** Quran preservation and revelation knowledge layer.
+1. **T-020** Deploy the Express API as Vercel functions.
+2. **T-018** Demo data mode (unblocks the static demo honestly).
+3. **T-017** Brand assets and social preview.
+4. **T-004** Hadith science knowledge layer (isnad, narrators, grading).
 
 Resume with `pnpm session:brief`, then read `SESSION.md`.
 
@@ -191,6 +191,30 @@ later without a rewrite.
 - No unlicensed text is committed; attribution is visible in the UI.
 
 ---
+
+### T-020 — Deploy the Express API as Vercel functions
+
+**Status:** Not started
+**Touches:** api, vercel.json, artifacts/api-server, lib/db, lib/api-client-react, docs
+**Why:** The static SPA currently rewrites `/api/*` to `index.html`. A Vercel
+function must serve the real Express app, including a clean 503 and demo mode
+when no database is configured.
+
+**Scope**
+- `api/[...path].ts` Vercel Node function that delegates to the Express app.
+- `vercel.json` routes functions before the SPA fallback.
+- Make `@workspace/db` import-safe without `DATABASE_URL`; return 503 JSON for
+  DB routes instead of crashing the cold start.
+- `/api/status` (mode, database, commit) and `/api/healthz`.
+- Verify on a real deployment: function responds, SPA still renders, a missing
+  DB produces 503 (not an HTML shell).
+- Document env vars and the API host decision.
+
+**Acceptance criteria**
+- `https://al-muhandis.vercel.app/api/status` returns JSON.
+- `/api/quran/surahs` returns demo data or 503 JSON, never the SPA shell.
+- Static routes `/`, `/quran`, `/hadith` still render.
+- `pnpm run typecheck` and CI pass.
 
 ---
 
