@@ -11,7 +11,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { runSearch } from "../../artifacts/api-server/src/routes/search.ts";
+import { runSearch } from "../../artifacts/api-server/src/routes/search";
 
 interface GoldenRow {
   id: string;
