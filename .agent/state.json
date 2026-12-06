@@ -19,12 +19,12 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Tasks K and L are built and verified locally on top of 493f855: separated the Prophet ﷺ into his own entity, added the people model with tiers/roles, sourced Seerah, Isra'iliyyat article, Companion profiles, grader links, person dates/places, the meeting engine and the chain evidence/lifespan UI. tests/task-k.spec.ts 9/9 and tests/task-l.spec.ts 11/11 pass locally; both typechecks and both production builds pass. Next: secret scan, commit as Hayredin950, push main, wait for the new deploy, add GRAPH_DATABASE_URL/NARRATOR_REFRESH_TOKEN in Vercel, then run the live checks.",
+  "currentFocus": "Tasks K and L are deployed (54134bf, CI green) and verified live except the chain-evidence views, which need GRAPH_DATABASE_URL in Vercel. Task C has started: QuranEnc footnotes are stored (1,613) and rendered as superscripts with a note panel, tested by tests/task-c.spec.ts 2/2. Next: add the Vercel graph env var, re-run the live chain checks, then finish Task C.",
   "nextActions": [
-    "Secret-scan the working tree, commit as Hayredin950 <hayredin.950@gmail.com>, push main, and wait for /api/status to report the new commit.",
-    "Add GRAPH_DATABASE_URL and NARRATOR_REFRESH_TOKEN to the Vercel project environment.",
-    "Live-check /people, /people/bukhari, /seerah, /israiliyyat, /timeline, /map, /narrators/umar-ibn-khattab, /narrators/prophet and /hadith/bukhari/1/chains, then run Playwright against the live URL.",
-    "Continue Task C (T-033), then Task D (T-034), Tasks A/E (T-035), Tasks B/F (T-036) and Task G (T-037)."
+    "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy.",
+    "Re-run tests/task-l.spec.ts against the live URL once the graph DB is connected.",
+    "Continue Task C: home/Hadith totals test, Abu Dawud #10/#19 re-check, tafsir drawer, Sa'di state, About-isnad merge and home order.",
+    "Then Task D (T-034), Tasks A/E (T-035), Tasks B/F (T-036) and Task G (T-037)."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",
@@ -81,9 +81,14 @@
     ]
   },
   "verified": {
-    "at": "2026-12-06T18:00:00Z",
-    "commit": "493f855 (production) + Tasks C/H/I/J/K/L built locally",
+    "at": "2026-12-06T19:30:00Z",
+    "commit": "54134bf (production) + Task C footnote slice built locally",
     "checks": [
+      "Deployed 54134bf: CI green (install + typecheck + frontend build); /api/status reports the new commit",
+      "Live Task K: /people 122, /api/seerah 15 sections, /api/israiliyyat, /api/narrators/prophet 404 code=prophet, Abu Hurayra->Prophet meeting window",
+      "Live Task L pages render (/timeline, /map); live chain evidence is blocked: /api/hadith/bukhari/1/chains returns 503 graph-not-imported because GRAPH_DATABASE_URL is unset in Vercel",
+      "Task C footnotes: ayahs.footnotes added and backfilled with 1,613 QuranEnc notes; tests/task-c.spec.ts 2/2 (no raw [n] in reader/mushaf, note panel opens)",
+      "Full repo typecheck passes; api-server and SPA production builds pass",
       "Tasks K and L local verification: api-server typecheck, SPA typecheck, api-server build and SPA production build all pass",
       "Task K Playwright 9/9 and Task L Playwright 11/11 at 390/1440px against the local API + SPA proxy",
       "Task K API: /api/people 122 people across 8 tiers (22 companions, 33 tabii, 13 tabi_tabiin, 4 madhhab imams, 35 hadith compilers, 7 critics, 5 graders, 3 narrators); /api/seerah 15 sections; /api/israiliyyat 3 categories; /api/narrators/prophet 404 code=prophet with seerahUrl",

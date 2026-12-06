@@ -493,6 +493,8 @@ components:
           type: string
         translation:
           type: string
+        footnotes:
+          type: string
         transliteration:
           type: string
         juzNumber:

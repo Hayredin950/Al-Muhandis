@@ -181,6 +181,7 @@ async function main() {
       arabicText: ayah.arabic_text,
       transliteration: "",
       translation: ayah.translation,
+      footnotes: ayah.footnotes ?? "",
       juzNumber: juzFor(surahNumber, Number(ayah.aya)),
       // QuranEnc does not expose Madani mushaf page numbers.
       pageNumber: 0,

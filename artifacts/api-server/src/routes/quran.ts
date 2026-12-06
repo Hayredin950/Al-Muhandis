@@ -58,7 +58,7 @@ async function resolveAyah(rawId: string | number): Promise<ResolvedAyah | null>
 // The page reader needs the translation for every verse on the page. Joining
 // once and caching for ten minutes avoids re-reading 6,236 rows on every turn.
 let ayahMetaCache:
-  | { at: number; map: Map<string, { id: number; translation: string; surahNumber: number; surahName: string }> }
+  | { at: number; map: Map<string, { id: number; translation: string; footnotes: string; surahNumber: number; surahName: string }> }
   | null = null;
 
 async function ayahMeta() {
@@ -70,6 +70,7 @@ async function ayahMeta() {
       id: ayahsTable.id,
       ayahNumber: ayahsTable.ayahNumber,
       translation: ayahsTable.translation,
+      footnotes: ayahsTable.footnotes,
       surahNumber: surahsTable.number,
       surahName: surahsTable.nameTransliterated,
     })
@@ -82,6 +83,7 @@ async function ayahMeta() {
       {
         id: row.id,
         translation: row.translation,
+        footnotes: row.footnotes,
         surahNumber: row.surahNumber,
         surahName: row.surahName,
       },
@@ -283,6 +285,7 @@ router.get("/quran/pages/:page", async (req, res): Promise<void> => {
         ayahNumber: Number.isFinite(ayahNumber) ? ayahNumber : verse.verse_number ?? 0,
         surahName: metaRow?.surahName ?? "",
         translation: metaRow?.translation ?? "",
+        footnotes: metaRow?.footnotes ?? "",
         juzNumber: verse.juz_number ?? 0,
         pageNumber: verse.page_number ?? page,
         hizbNumber: verse.hizb_number ?? 0,

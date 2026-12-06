@@ -7,6 +7,7 @@
     "hello": "tsx ./src/hello.ts",
     "seed": "tsx ./src/seed.ts",
     "seed-quran-api": "tsx ./src/seed-quran-api.ts",
+    "backfill-quran-footnotes": "tsx ./src/backfill-quran-footnotes.ts",
     "seed-hadiths-cdn": "tsx ./src/seed-hadiths-cdn.ts",
     "recompute-grades": "tsx ./src/recompute-grades.ts",
     "eval:golden:local": "tsx ./src/eval-golden-local.ts",

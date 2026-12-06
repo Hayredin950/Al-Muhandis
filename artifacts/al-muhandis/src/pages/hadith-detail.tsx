@@ -18,6 +18,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import { quranHref, hadithHref, collectionHref } from "@/lib/refs";
+import { stripFootnoteMarkers } from "@/components/quran-footnotes";
 import { useNote } from "@/hooks/use-notes";
 import { GradeBadge, InlineGradeBadge, GradeTrust, type GraderVerdict } from "@/components/grade-badge";
 import { IsnadMap, type IsnadData } from "@/components/isnad-map";
@@ -685,7 +686,7 @@ export default function HadithDetail() {
                     <p className="text-right mb-2" dir="rtl" style={{ fontFamily: "'Amiri Quran', serif", fontSize: "1.3rem", lineHeight: 2 }}>
                       {ayah.arabicText}
                     </p>
-                    <p className="text-sm text-muted-foreground leading-relaxed">{ayah.translation}</p>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{stripFootnoteMarkers(ayah.translation)}</p>
                     <Link href={quranHref(ayah.surahId, ayah.ayahNumber)}>
                       <span className="text-xs text-primary hover:underline cursor-pointer mt-2 inline-block">
                         {ayah.surahName} · Verse {ayah.ayahNumber}

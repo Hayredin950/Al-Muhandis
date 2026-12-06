@@ -14,6 +14,7 @@ import { applyTajweed, TAJWEED_COLORS, TAJWEED_LABELS, type TajweedCategory } fr
 import { shareVerse, copyVerseImage } from "@/lib/verse-share";
 import { recordReading } from "@/lib/reading-tracker";
 import { quranHref } from "@/lib/refs";
+import { stripFootnoteMarkers } from "@/components/quran-footnotes";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -803,7 +804,7 @@ export default function MushafPage() {
                               {verse.surahNumber}:{verse.ayahNumber}
                             </span>
                             <span className="text-sm leading-relaxed text-muted-foreground">
-                              {verse.translation}
+                              {stripFootnoteMarkers(verse.translation)}
                             </span>
                           </button>
                         ))}
@@ -890,7 +891,7 @@ export default function MushafPage() {
                             </p>
                           )}
                           <p className="text-sm text-muted-foreground leading-relaxed group-hover:text-foreground transition-colors" style={{ fontSize: `${settings.translationFontSize}px` }}>
-                            {ayah.translation}
+                            {stripFootnoteMarkers(ayah.translation)}
                           </p>
                         </div>
                       </div>
@@ -950,7 +951,7 @@ export default function MushafPage() {
                 )}
 
                 <p className="text-sm text-foreground leading-relaxed mb-5" style={{ fontSize: `${settings.translationFontSize}px` }}>
-                  {selectedAyah.translation}
+                  {stripFootnoteMarkers(selectedAyah.translation)}
                 </p>
 
                 {/* Word by Word */}

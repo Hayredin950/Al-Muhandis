@@ -29,6 +29,40 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-06 (later) — Task C start: QuranEnc footnotes, CI lockfile, live deploy
+
+**Status:** Tasks K/L deployed as `54134bf`; CI green; Task C footnote slice
+built and tested locally.
+
+**Changed**
+- **CI:** the first push failed on a stale `pnpm-lock.yaml` (`elkjs` missing)
+  and then on a `.ts` import extension in `scripts`; fixed both (`c040999`,
+  `54134bf`). CI now passes install + typecheck + frontend build.
+- **Deploy:** live `/api/status` reports `54134bf`. Live Task K pages/APIs are
+  green (`/people` 122, `/api/seerah` 15, `/api/israiliyyat`, Prophet 404,
+  meeting engine).
+- **Task C (footnotes):** added `ayahs.footnotes` (`lib/db/sql/quran-footnotes.sql`
+  + Drizzle), a backfill script, and `TranslationWithFootnotes`. Backfilled
+  **1,613 notes**. The reader shows a numbered superscript with a note panel;
+  mushaf, search, related/hadith ayahs and hifz strip markers.
+  `tests/task-c.spec.ts` 2/2.
+
+**Blocked (needs the Vercel dashboard)**
+- Live chain evidence still returns `503 graph-not-imported`: the production
+  project has no `GRAPH_DATABASE_URL` (the ~228 MB kg tables are intentionally
+  not in the 1 GB main DB). The stored Vercel token belongs to a different
+  account/team than `prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX`, so the agent cannot add
+  the env var. **Action:** add `GRAPH_DATABASE_URL` (and optionally
+  `NARRATOR_REFRESH_TOKEN`) to the Vercel project, then redeploy.
+
+**Next step**
+- Fix or confirm the Vercel project access, add `GRAPH_DATABASE_URL`, redeploy,
+  and re-run the chain-evidence Playwright checks live.
+- Continue Task C: home/Hadith totals test, Abu Dawud #10/#19, tafsir drawer,
+  Sa'di state, About-isnad merge, home order.
+
+---
+
 ## 2026-12-06 — Tasks K and L: people model, Seerah, lifespans, meeting engine
 
 **Status:** Built locally; both typechecks and both production builds pass.

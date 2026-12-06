@@ -13,6 +13,7 @@ export interface Ayah {
   ayahNumber: number;
   arabicText: string;
   translation: string;
+  footnotes?: string;
   transliteration: string;
   juzNumber: number;
   pageNumber: number;

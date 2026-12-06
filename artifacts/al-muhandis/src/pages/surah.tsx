@@ -22,6 +22,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { TranslationWithFootnotes, stripFootnoteMarkers } from "@/components/quran-footnotes";
 import {
   fetchClassicalTafsirs,
   fetchRelatedAyahs,
@@ -530,7 +531,7 @@ function RelatedAyahsPanel({ ayahId }: { ayahId: number }) {
                 </span>
               </div>
               <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                {ayah.translation}
+                {stripFootnoteMarkers(ayah.translation)}
               </p>
             </div>
           </Link>
@@ -553,7 +554,7 @@ function AyahRow({
   highlighted = false,
   presetTafsirSource,
 }: {
-  ayah: { id: number; ayahNumber: number; arabicText: string; translation: string; surahId: number };
+  ayah: { id: number; ayahNumber: number; arabicText: string; translation: string; footnotes?: string | null; surahId: number };
   surahName: string;
   surahNumber: number;
   totalAyahs: number;
@@ -800,12 +801,12 @@ function AyahRow({
         </AnimatePresence>
 
         {/* Translation */}
-        <p
-          className="text-muted-foreground leading-relaxed"
+        <TranslationWithFootnotes
+          text={ayah.translation}
+          footnotes={ayah.footnotes}
+          className="text-muted-foreground"
           style={{ fontSize: `${settings.translationFontSize}px` }}
-        >
-          {ayah.translation}
-        </p>
+        />
         <p className="text-[10px] text-muted-foreground/70 mt-1.5">
           Translation: Noor International Center · QuranEnc v1.1.2
         </p>
@@ -1390,9 +1391,12 @@ export default function SurahPage() {
                       {ayah.ayahNumber}
                     </span>
                   </div>
-                  <p className="text-muted-foreground leading-relaxed" style={{ fontSize: `${settings.translationFontSize}px` }}>
-                    {ayah.translation}
-                  </p>
+                  <TranslationWithFootnotes
+                    text={ayah.translation}
+                    footnotes={ayah.footnotes}
+                    className="text-muted-foreground"
+                    style={{ fontSize: `${settings.translationFontSize}px` }}
+                  />
                 </div>
               ))}
             </div>

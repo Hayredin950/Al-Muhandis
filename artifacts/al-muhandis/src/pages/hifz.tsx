@@ -9,6 +9,7 @@ import { useListSurahs, useListAyahs, useGetSurah } from "@workspace/api-client-
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/hooks/use-settings";
 import { RecitationRecorder } from "@/components/recitation-recorder";
+import { stripFootnoteMarkers } from "@/components/quran-footnotes";
 
 type PeekState = "hidden" | "peeked" | "correct" | "revealed";
 
@@ -310,7 +311,7 @@ export default function HifzPage() {
 
               {showTranslation && state !== "hidden" && (
                 <p className="text-xs text-muted-foreground leading-relaxed mt-2 border-t border-border/50 pt-2">
-                  {ayah.translation}
+                  {stripFootnoteMarkers(ayah.translation)}
                 </p>
               )}
 

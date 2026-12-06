@@ -18,6 +18,7 @@ import {
 import { useSearch, getSearchQueryKey } from "@workspace/api-client-react";
 import { fetchNarrators, reliabilityTone } from "@/lib/narrators";
 import { quranHref, hadithHref, narratorHref } from "@/lib/refs";
+import { stripFootnoteMarkers } from "@/components/quran-footnotes";
 import { cn } from "@/lib/utils";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -681,7 +682,7 @@ export default function SearchPage() {
                               </p>
                               <p className="text-sm text-muted-foreground leading-relaxed">
                                 <Highlighted
-                                  text={ayah.snippet ?? ayah.translation}
+                                  text={stripFootnoteMarkers(ayah.snippet ?? ayah.translation)}
                                   tokens={ayah.matchedTokens}
                                 />
                               </p>
@@ -831,7 +832,7 @@ function BestMatchCard({ best }: { best: BestMatch }) {
           </p>
         )}
         <p className="text-sm text-foreground leading-relaxed">
-          {best.snippet || best.translation}
+          {stripFootnoteMarkers(best.snippet || best.translation)}
         </p>
         <div className="mt-3 flex items-center gap-2 flex-wrap">
           {isQuran ? (

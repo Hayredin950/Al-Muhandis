@@ -8,6 +8,7 @@ export const ayahsTable = pgTable("ayahs", {
   ayahNumber: integer("ayah_number").notNull(),
   arabicText: text("arabic_text").notNull(),
   translation: text("translation").notNull(),
+  footnotes: text("footnotes").notNull().default(""),
   transliteration: text("transliteration").notNull(),
   juzNumber: integer("juz_number").notNull(),
   pageNumber: integer("page_number").notNull(),
