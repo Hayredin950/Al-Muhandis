@@ -4,6 +4,7 @@ import { BookOpen, Target, CheckCircle, RotateCcw, Star, TrendingUp } from "luci
 import { Link } from "wouter";
 import { useListSurahs } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { quranHref } from "@/lib/refs";
 import {
   loadTracker, startKhatmah, markSurahComplete,
   getKhatmahPercentage, getDailyTarget, getReadingHeatmap,
@@ -232,7 +233,7 @@ export default function KhatmahPage() {
                           Done
                         </button>
                       ) : (
-                        <Link href={`/quran/${s.number}`}>
+                        <Link href={quranHref(s.number)}>
                           <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 text-xs font-medium cursor-pointer">Re-read</span>
                         </Link>
                       )}

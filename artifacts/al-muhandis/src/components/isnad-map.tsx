@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, XCircle, User, Link2, Info, ArrowUpRight } from "lucide-react";
+import { ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, XCircle, User, Link2, ArrowUpRight } from "lucide-react";
 import { getReliabilityInfo, type HadithGrade } from "@/lib/hadith-grades";
 import { cn } from "@/lib/utils";
+import { narratorHref } from "@/lib/refs";
 
 export interface IsnadNarrator {
   rawName: string;
   rawNameArabic?: string;
   position: number;
   transmissionVerb?: string;
+  role?: string;
   entry?: {
     id: string;
     name: string;
@@ -27,6 +29,10 @@ export interface IsnadNarrator {
     students?: string[];
     notableFor?: string;
     transmissionMethod?: string;
+    isStub?: boolean;
+    tier?: string | null;
+    roles?: string[] | null;
+    honorific?: string | null;
   };
 }
 
@@ -35,6 +41,8 @@ export interface IsnadData {
   overallGrade: string;
   chainAnalysis?: string;
   defects?: string[];
+  isnadPresent?: boolean;
+  chainCompanionOnly?: boolean;
 }
 
 interface IsnadMapProps {
@@ -90,7 +98,13 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
 }) {
   const [expanded, setExpanded] = useState(false);
   const entry = narrator.entry;
-  const reliability = entry?.reliability ?? "Unknown";
+  const isStub = Boolean(entry?.isStub || entry?.id.startsWith("stub-"));
+  const isCompanion =
+    narrator.role === "companion" ||
+    entry?.reliability === "Companion" ||
+    entry?.tier === "companion";
+  const isProphet = narrator.role === "prophet" || entry?.tier === "prophet";
+  const reliability = entry?.reliability ?? (isProphet ? "Prophet" : isCompanion ? "Companion" : "Unknown");
   const reliabilityInfo = getReliabilityInfo(reliability);
   const { icon: ReliabilityIcon, color: iconColor } = getReliabilityIcon(reliability);
   const verbTranslation = narrator.transmissionVerb
@@ -155,6 +169,15 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-semibold text-sm text-foreground">
                   {entry?.name ?? narrator.rawName}
+                  {entry?.honorific ? (
+                    <span
+                      className="ml-1 text-xs font-normal text-muted-foreground"
+                      dir="rtl"
+                      style={{ fontFamily: "'Amiri Quran', serif" }}
+                    >
+                      {entry.honorific}
+                    </span>
+                  ) : null}
                 </p>
                 {isWeakest && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-medium">
@@ -163,10 +186,19 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                 )}
                 <span className={cn(
                   "text-[10px] px-2 py-0.5 rounded-full font-medium border",
-                  reliabilityInfo.bg, reliabilityInfo.color,
-                  "border-current/20"
+                  isStub
+                    ? "bg-muted/40 text-muted-foreground border-border"
+                    : cn(reliabilityInfo.bg, reliabilityInfo.color, "border-current/20"),
                 )}>
-                  {entry ? entry.reliability : "Unidentified"}
+                  {isStub
+                    ? "No biography yet"
+                    : isProphet
+                      ? "Prophet ﷺ"
+                      : isCompanion
+                        ? "Companion"
+                        : entry
+                          ? entry.reliability
+                          : "Unidentified"}
                 </span>
               </div>
               {entry && (
@@ -184,6 +216,9 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                 {entry?.region && <span>{entry.region}</span>}
                 {!entry && narrator.rawName && (
                   <span className="text-muted-foreground/50 italic">narrator not in database</span>
+                )}
+                {isStub && (
+                  <span className="text-muted-foreground/60 italic">no biography yet — chain data only</span>
                 )}
               </div>
             </div>
@@ -293,7 +328,7 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                   )}
                 </div>
 
-                <Link href={`/narrators/${entry.id}`}>
+                <Link href={narratorHref(entry.id)}>
                   <span className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
                     Open full narrator profile
                     <ArrowUpRight className="w-3 h-3" />
@@ -325,7 +360,10 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
   }
 
   const hasWeakness = (defects?.length ?? 0) > 0;
-  const identifiedCount = narrators.filter((n) => n.entry).length;
+  const resolvedCount = narrators.filter(
+    (n) => n.entry && !n.entry.isStub && !n.entry.id.startsWith("stub-"),
+  ).length;
+  const companionOnly = isnad.chainCompanionOnly === true;
   const weakestNarrator = narrators.find((n) => {
     const r = n.entry?.reliability ?? "";
     return r === "Da'if" || r === "Da'if Jiddan" || r === "Matruk" || r === "Kadhdhab";
@@ -344,16 +382,23 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">
-              {identifiedCount}/{narrators.length} identified
+              Narrators resolved in this chain: {resolvedCount} of {narrators.length}
             </span>
           </div>
         </div>
 
+        {companionOnly && (
+          <div className="mt-3 rounded-lg border border-sky-500/20 bg-sky-500/10 p-3 text-xs leading-relaxed text-sky-300">
+            Companion only; no chain in this collection. The compiler gives the
+            Companion but not a full isnad, so no transmitter links are drawn.
+          </div>
+        )}
+
         {/* Chain analysis */}
         {chainAnalysis && (() => {
-          const hasUnidentified = identifiedCount < narrators.length;
+          const hasUnresolved = resolvedCount < narrators.length;
           const allReliableClaim = !hasWeakness && chainAnalysis.toLowerCase().includes("reliable");
-          const showCaveat = allReliableClaim && hasUnidentified;
+          const showCaveat = allReliableClaim && hasUnresolved;
           return (
             <div className={cn(
               "mt-3 p-3 rounded-lg text-xs leading-relaxed border",
@@ -370,7 +415,7 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
                 }
                 <span>
                   {showCaveat
-                    ? `Graded ${overallGrade} by scholars — ${narrators.length - identifiedCount} narrator(s) not found in our database but grading is based on classical scholarship.`
+                    ? `Graded ${overallGrade} by scholars — ${narrators.length - resolvedCount} narrator(s) not yet resolved to a biography, but the grading is based on classical scholarship.`
                     : chainAnalysis}
                 </span>
               </div>
@@ -442,24 +487,6 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
               isWeakest={!!(weakestNarrator && weakestNarrator.rawName === narrator.rawName)}
             />
           ))}
-        </div>
-
-        {/* Hadith Science Info */}
-        <div className="mt-4 p-3 rounded-xl bg-muted/20 border border-border">
-          <div className="flex items-start gap-2">
-            <Info className="w-3.5 h-3.5 text-muted-foreground shrink-0 mt-0.5" />
-            <div>
-              <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">
-                About Isnad Analysis (علم الإسناد)
-              </p>
-              <p className="text-[11px] text-muted-foreground leading-relaxed">
-                The chain of narration (isnad) is what makes Islamic hadith science unique. 
-                Each narrator was scrutinized for their character (<em>ʿadāla</em>) and precision (<em>ḍabṭ</em>) 
-                in the science of <em>al-Jarḥ wa al-Taʿdīl</em> (narrator criticism and authentication). 
-                The chain flows from the compiler → narrators → Companion → Prophet ﷺ.
-              </p>
-            </div>
-          </div>
         </div>
       </div>
     </div>

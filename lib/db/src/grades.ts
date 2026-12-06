@@ -199,3 +199,22 @@ export function assessStoredGrade(
   }
   return assessGrades(graders);
 }
+
+/**
+ * True when named graders reach different canonical verdicts, e.g. Al-Albani
+ * says Da'if while another says Munkar. The UI must not flatten that to one
+ * label; it shows "Disputed" and lists every verdict.
+ */
+export function gradersDisagree(graders: Grader[] | null | undefined): boolean {
+  if (!graders || graders.length < 2) return false;
+  const verdicts = new Set(graders.map((grader) => classifyVerdict(grader.verdict).canonical));
+  return verdicts.size > 1;
+}
+
+/** Collections whose authenticity is established at collection level. */
+export const CONSENSUS_COLLECTIONS = ["bukhari", "muslim"] as const;
+
+export function isConsensusCollection(collectionId: string | null | undefined): boolean {
+  return (CONSENSUS_COLLECTIONS as readonly string[]).includes(collectionId ?? "");
+}
+

@@ -10,6 +10,7 @@ import {
   type ReadingTracker,
 } from "@/lib/reading-tracker";
 import { cn } from "@/lib/utils";
+import { hadithHref } from "@/lib/refs";
 
 interface Achievement {
   id: string;
@@ -347,7 +348,7 @@ export default function AnalyticsPage() {
               </div>
               <div className="space-y-2">
                 {recentHadiths.slice(0, 5).map((h) => (
-                  <Link key={`${h.collectionId}-${h.hadithNumber}`} href={`/hadith/${h.collectionId}/${h.hadithNumber}`}>
+                  <Link key={`${h.collectionId}-${h.hadithNumber}`} href={hadithHref(h.collectionId, h.hadithNumber)}>
                     <div className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-accent/20 transition-all cursor-pointer group border border-transparent hover:border-border">
                       <div className="w-7 h-7 rounded-lg bg-amber-500/10 flex items-center justify-center shrink-0">
                         <Award className="w-3.5 h-3.5 text-amber-400" />

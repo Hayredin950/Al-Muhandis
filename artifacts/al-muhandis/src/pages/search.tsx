@@ -1,6 +1,7 @@
-import { useState, useCallback, useRef, useMemo } from "react";
+import { useState, useCallback, useRef, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch as useWouterSearch } from "wouter";
+import { useQuery } from "@tanstack/react-query";
 import {
   Search,
   BookOpen,
@@ -9,13 +10,14 @@ import {
   Sparkles,
   Mic,
   MicOff,
-  Radio,
   Award,
   ChevronRight,
   ShieldCheck,
+  Users,
 } from "lucide-react";
 import { useSearch, getSearchQueryKey } from "@workspace/api-client-react";
-import { VoiceSearch } from "@/components/voice-search";
+import { fetchNarrators, reliabilityTone } from "@/lib/narrators";
+import { quranHref, hadithHref, narratorHref } from "@/lib/refs";
 import { cn } from "@/lib/utils";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
@@ -34,6 +36,7 @@ const GRADE_STYLES: Record<string, string> = {
 };
 
 type SearchType = "all" | "quran" | "hadith";
+type SearchScope = SearchType | "narrators";
 type GradeFilter = "all" | "Sahih" | "Hasan" | "Da'if";
 
 interface Grader {
@@ -192,13 +195,33 @@ function GraderLine({ hadith }: { hadith: SearchHadith }) {
 export default function SearchPage() {
   const [query, setQuery] = useState("");
   const [submitted, setSubmitted] = useState("");
-  const [type, setType] = useState<SearchType>("all");
+  const [scope, setScope] = useState<SearchScope>("all");
   const [gradeFilter, setGradeFilter] = useState<GradeFilter>("all");
   const [isListening, setIsListening] = useState(false);
   const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [showSurahVoice, setShowSurahVoice] = useState(false);
   const [searchHistory, setSearchHistory] = useState<string[]>(loadSearchHistory);
   const recognitionRef = useRef<SpeechRecognition | null>(null);
+  const wouterSearch = useWouterSearch();
+  const [, setLocation] = useLocation();
+
+  useEffect(() => {
+    const params = new URLSearchParams(wouterSearch);
+    const initial = params.get("q")?.trim() ?? "";
+    const initialScope = params.get("scope") ?? "";
+    if (["all", "quran", "hadith", "narrators"].includes(initialScope)) {
+      setScope(initialScope as SearchScope);
+    }
+    if (initial.length >= 2) {
+      setQuery(initial);
+      setSubmitted(initial);
+      saveSearchHistory(initial);
+      setSearchHistory(loadSearchHistory());
+    }
+    // Only on first mount: later typing should not be overwritten by the URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const type: SearchType = scope === "narrators" ? "all" : scope;
 
   const [summary, setSummary] = useState<string | null>(null);
   const [summaryCitations, setSummaryCitations] = useState<
@@ -210,13 +233,31 @@ export default function SearchPage() {
     { q: submitted, type },
     {
       query: {
-        enabled: submitted.length >= 2,
+        enabled: submitted.length >= 2 && scope !== "narrators",
         queryKey: getSearchQueryKey({ q: submitted, type }),
       },
     },
   );
 
+  const { data: narratorResults, isFetching: narratorsFetching } = useQuery({
+    queryKey: ["search-narrators", submitted],
+    queryFn: () => fetchNarrators({ q: submitted }),
+    enabled: submitted.length >= 2 && scope === "narrators",
+    staleTime: 60_000,
+    retry: 1,
+  });
+
   const result = (data as unknown as SearchResponse | undefined) ?? undefined;
+
+  const changeScope = (next: SearchScope) => {
+    setScope(next);
+    resetSummary();
+    const params = new URLSearchParams(wouterSearch);
+    if (next === "all") params.delete("scope");
+    else params.set("scope", next);
+    const suffix = params.toString();
+    setLocation(`/search${suffix ? `?${suffix}` : ""}`, { replace: true });
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -312,10 +353,11 @@ export default function SearchPage() {
     setIsListening(false);
   }, []);
 
-  const TYPES: { value: SearchType; label: string }[] = [
+  const SCOPES: { value: SearchScope; label: string }[] = [
     { value: "all", label: "All" },
     { value: "quran", label: "Quran" },
     { value: "hadith", label: "Hadith" },
+    { value: "narrators", label: "Narrators" },
   ];
 
   const visibleHadiths =
@@ -435,46 +477,6 @@ export default function SearchPage() {
           </div>
         )}
 
-        <div className="mb-4 flex items-center gap-3 px-4 py-3 rounded-xl border border-border bg-card/50">
-          <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center shrink-0">
-            <Radio className="w-4 h-4 text-emerald-400" />
-          </div>
-          <div className="flex-1 min-w-0">
-            <p className="text-xs font-semibold text-foreground">Find a Surah by voice</p>
-            <p className="text-xs text-muted-foreground">Speak a surah name in Arabic or English</p>
-          </div>
-          <button
-            onClick={() => setShowSurahVoice(true)}
-            className="shrink-0 px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 text-xs font-medium hover:bg-emerald-500/20 transition-all border border-emerald-500/20 flex items-center gap-1.5"
-          >
-            <Mic className="w-3.5 h-3.5" />
-            Try it
-          </button>
-        </div>
-
-        <AnimatePresence>
-          {showSurahVoice && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
-              onClick={(e) => {
-                if (e.target === e.currentTarget) setShowSurahVoice(false);
-              }}
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0, y: 16 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.95, opacity: 0, y: 16 }}
-                className="w-full max-w-md"
-              >
-                <VoiceSearch onClose={() => setShowSurahVoice(false)} />
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         {voiceError && (
           <div className="mb-3 px-4 py-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-xs text-destructive">
             {voiceError}
@@ -501,17 +503,15 @@ export default function SearchPage() {
           </motion.div>
         )}
 
-        <div className="flex gap-2 mb-6">
-          {TYPES.map(({ value, label }) => (
+        <div className="flex gap-2 mb-6" data-testid="search-scope-row">
+          {SCOPES.map(({ value, label }) => (
             <button
               key={value}
-              onClick={() => {
-                setType(value);
-                resetSummary();
-              }}
+              onClick={() => changeScope(value)}
+              data-testid={`search-scope-${value}`}
               className={cn(
                 "px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
-                type === value
+                scope === value
                   ? "bg-primary text-primary-foreground"
                   : "bg-card border border-border text-muted-foreground hover:text-foreground",
               )}
@@ -521,14 +521,71 @@ export default function SearchPage() {
           ))}
         </div>
 
-        {isFetching && (
+        {isFetching && scope !== "narrators" && (
           <div className="flex items-center justify-center py-16">
             <Loader2 className="w-6 h-6 text-primary animate-spin" />
           </div>
         )}
 
+        {scope === "narrators" && narratorsFetching && (
+          <div className="flex items-center justify-center py-16">
+            <Loader2 className="w-6 h-6 text-primary animate-spin" />
+          </div>
+        )}
+
+        {scope === "narrators" && submitted.length >= 2 && !narratorsFetching && (
+          <div className="space-y-3">
+            {narratorResults && narratorResults.narrators.length > 0 ? (
+              <>
+                <p className="text-xs text-muted-foreground">
+                  {narratorResults.narrators.length} narrator
+                  {narratorResults.narrators.length === 1 ? "" : "s"} for "{submitted}"
+                </p>
+                {narratorResults.narrators.map((narrator) => {
+                  const tone = reliabilityTone(narrator.reliability);
+                  return (
+                    <Link key={narrator.id} href={narratorHref(narrator.id)}>
+                      <div className="flex items-start gap-3 rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/40 hover:bg-accent/10">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-teal-500/10 text-teal-500">
+                          <Users className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-foreground">{narrator.name}</p>
+                          <p className="mt-0.5 text-right text-sm text-muted-foreground" dir="rtl" style={{ fontFamily: "'Amiri Quran', serif" }}>
+                            {narrator.nameArabic}
+                          </p>
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+                            <span className={cn("rounded-full border px-2 py-0.5 font-medium", tone.bg, tone.text, tone.border)}>
+                              {narrator.reliability}
+                            </span>
+                            <span className="rounded-full border border-border bg-muted/30 px-2 py-0.5 text-muted-foreground">
+                              {narrator.generation}
+                            </span>
+                            <span className="text-muted-foreground">
+                              {narrator.hadithCount.toLocaleString()} records
+                            </span>
+                          </div>
+                        </div>
+                        <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground" />
+                      </div>
+                    </Link>
+                  );
+                })}
+              </>
+            ) : (
+              <div className="rounded-xl border border-border bg-card/40 px-4 py-12 text-center">
+                <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground opacity-40" />
+                <p className="text-sm font-medium text-foreground">No narrator matched "{submitted}"</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Try a full name, a kunya, or switch the scope back to All.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
         <AnimatePresence>
-          {result && !isFetching && (
+          {scope !== "narrators" && result && !isFetching && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-8">
               {result.total > 0 ? (
                 <>
@@ -607,7 +664,7 @@ export default function SearchPage() {
                       </div>
                       <div className="space-y-3">
                         {result.ayahs.map((ayah) => (
-                          <Link key={ayah.id} href={`/quran/${ayah.surahId}?ayah=${ayah.ayahNumber}`}>
+                          <Link key={ayah.id} href={quranHref(ayah.surahId, ayah.ayahNumber)}>
                             <div className="p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer">
                               <p
                                 className="text-right mb-2"
@@ -669,7 +726,7 @@ export default function SearchPage() {
                         {visibleHadiths.map((hadith) => (
                           <Link
                             key={hadith.id}
-                            href={`/hadith/${hadith.collectionId}/${hadith.hadithNumber}`}
+                            href={hadithHref(hadith.collectionId, hadith.hadithNumber)}
                           >
                             <div className="p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer">
                               <div className="flex items-center gap-2 mb-2 flex-wrap">

@@ -3,6 +3,7 @@ import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronLeft, BookOpen, Pencil, Trash2, ScrollText, Search, ExternalLink, Download } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { quranHref, hadithHref } from "@/lib/refs";
 
 interface JournalEntry {
   type: "hadith" | "ayah";
@@ -58,10 +59,10 @@ function readMeta(type: "hadith" | "ayah", referenceId: number): EntryMeta | nul
 function getHref(entry: JournalEntry): string {
   const meta = readMeta(entry.type, entry.referenceId);
   if (entry.type === "ayah" && meta?.surahId) {
-    return `/quran/${meta.surahId}?ayah=${meta.ayahNumber ?? ""}`;
+    return quranHref(meta.surahId, meta.ayahNumber ?? undefined);
   }
   if (entry.type === "hadith" && meta?.collectionId && meta?.hadithNumber) {
-    return `/hadith/${meta.collectionId}/${meta.hadithNumber}`;
+    return hadithHref(meta.collectionId, meta.hadithNumber);
   }
   return entry.type === "ayah" ? "/quran" : "/hadith";
 }

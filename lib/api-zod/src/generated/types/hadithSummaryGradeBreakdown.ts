@@ -8,8 +8,13 @@
 
 export type HadithSummaryGradeBreakdown = {
   sahih: number;
+  consensusSahih?: number;
+  sahihPerHadith?: number;
+  consensusTotal?: number;
   hasan: number;
+  hasanSahih?: number;
   daif: number;
+  daifJiddan?: number;
   munkar?: number;
   mawdu?: number;
   unknown?: number;

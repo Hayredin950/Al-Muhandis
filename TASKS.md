@@ -214,6 +214,255 @@ router, `public/`
   screens, last-page memory.
 - Translation and tajweed colours are toggles, off by default in page mode.
 
+### T-034 — AI safety and sharh rules (Audit Task D)
+
+**Status:** In progress
+**Touches:** `artifacts/api-server/src/routes/ai.ts`, `services/*`, `artifacts/al-muhandis/src/pages/hadith-detail.tsx`,
+`lib/integrations-openai-ai-server/*`, `docs/STATUS.md`
+**Acceptance**
+- No persona/prompt echo; markdown rendered; no raw LaTeX.
+- Model never types Quran/hadith text: quotes are inserted from the DB by key/id
+  and post-checked; a test fails when a quoted verse differs.
+- AI sharh/fiqh load only on request, behind a labelled AI badge; published sharh first.
+- Da'if/Munkar/Mawdu' ⇒ explanation and grading only, no rulings; fiqh panel only
+  when a sourced fiqh text is retrieved.
+- One disclaimer bar.
+
+### T-035 — Narrator and hadith linkage (Audit Task E)
+
+**Status:** In progress (depends on T-031 import)
+**Touches:** `routes/narrators.ts`, `routes/hadith.ts`, `pages/narrators.tsx`, `pages/narrator.tsx`
+**Acceptance**
+- Hadith↔narrator links come from chain-table narrator IDs only.
+- Shared kunyas are disambiguated in the UI.
+- Explorer, profile and hadith-list counts come from the same query.
+- Isa ibn Maymun lists none of Abu Musa al-Ash'ari's hadith.
+
+### T-036 — UI redesign (Audit Task F)
+
+**Status:** In progress (phased F1–F7)
+**Touches:** `artifacts/al-muhandis/src/components/*`, `pages/*`, `index.css`
+**Acceptance**
+- F1 tokens, type scale, contrast, shared grade/citation/source/AI components.
+- F2 six-item rail, mobile bottom tabs, omnibar.
+- F3 Quran three modes, docked study panel, sticky player.
+- F4 hadith one-page sticky nav, grading table, source-first sharh.
+- F5 narrator explorer/profile and chain inspector.
+- F6 search/ask page; F7 home/settings.
+- Screenshots at 390px, 820px and 1440px; Playwright checks; STATUS rows.
+
+### T-037 — Content audit (Audit Task G)
+
+**Status:** In progress
+**Touches:** `pages/weak-hadiths.tsx`, `pages/sources.tsx`, `pages/topics.tsx`,
+`pages/settings.tsx`, `pages/home.tsx`, `data/*`
+**Acceptance**
+- Weak Hadith Encyclopedia reviewed entry by entry; every named verdict with
+  source reference; missing Weak count added.
+- Sources/Credits list Quran.com, Fawaz mirror, QUL, Aladhan and tafsir editions.
+- Estimated counts and "Most studied" removed.
+- Calendar observances neutrally labelled or optional.
+- Settings shows the real AI providers.
+
+### T-038 — Canonical routing, deep links and global search (Audit Task H)
+
+**Status:** In progress
+**Touches:** `artifacts/al-muhandis/src/App.tsx`,
+`artifacts/al-muhandis/src/lib/refs.ts`,
+`artifacts/al-muhandis/src/components/global-search.tsx`,
+`artifacts/al-muhandis/src/components/layout.tsx`,
+`artifacts/al-muhandis/src/pages/surah.tsx`,
+`artifacts/al-muhandis/src/pages/mushaf.tsx`,
+`artifacts/al-muhandis/src/pages/search.tsx`,
+`artifacts/al-muhandis/src/pages/not-found.tsx`,
+`artifacts/api-server/src/routes/search.ts`, `vercel.json`, `docs/STATUS.md`
+**Acceptance**
+- Canonical URLs: `/quran/:surah`, `/quran/:surah/:ayah`,
+  `/quran/:surah/:from-:to`, `/quran/:surah/:ayah/tafsir/:source`,
+  `/mushaf/page/:n`, `/hadith/:collection/:number`, `/narrators/:id`,
+  `/search?q=&scope=`.
+- Legacy `/surah/:n`, `/surah/:n/:a`, `/surah/:n:a` and `/quran/:n:a` redirect.
+- `parseRef()` handles `Quran 2:255`, `2:255`, `2:255-257`, `Bukhari 1`,
+  `bukhari:1`; one `refToUrl()` builds every reader link; a test rejects
+  hand-built reader URLs.
+- `/quran/2/255` scrolls to, highlights and opens the study panel for 255;
+  a range highlights every ayah. Unknown/out-of-range references show a
+  friendly page naming what was asked, the nearest valid reference and a
+  search box.
+- Global search on every page (desktop top bar, mobile full-screen), `/` and
+  Ctrl/Cmd+K, page-aware scope chip, instant jump results (surah, `2:255`,
+  `Bukhari 1`, narrator), grouped top matches, Enter → `/search?q=&scope=`,
+  voice/image icons inside the input, Search removed from Discover.
+- Playwright: `/surah/2` redirect, `/quran/2/255` highlight,
+  `/quran/2/999` nearest-reference page, `/hadith/bukhari/1`, hard-refresh
+  deep link, header scope on `/quran/2`, `/hadith/bukhari`, `/`, and every
+  Ask Scholar citation chip resolves to 200.
+- `vercel.json` catch-all keeps every non-`/api` path on the SPA.
+
+### T-039 — Madhhab and comparative-fiqh module (plan + phased build)
+
+**Status:** Pending (module and tasks added to `docs/MASTER-PLAN.md`)
+**Touches:** `docs/MASTER-PLAN.md`, `docs/ISLAMIC-SCIENCE.md`, `SOURCES.md`,
+`docs/STATUS.md`, `apps/api` fiqh routes, `artifacts/al-muhandis/src/pages/madhhab*`
+**Acceptance**
+- Module J in the Master Plan covers foundations, history, the four schools,
+  fiqh tracks and masalah pages, with a source list marked “verify licence and
+  edition”.
+- Every ruling cites its school text (book, chapter, page), evidence (ayah,
+  hadith with grade, Companion report, ijma', qiyas) and the reason for
+  difference; the app never declares one view correct.
+- “My madhhab” reorders without hiding; coverage is computed from reviewed
+  rows (not estimates) and shown per track.
+- A named qualified second reviewer and date are required before a masalah
+  moves from Demo/Unreviewed to Verified.
+- Hadith pages show “Used in these masail”; ayat al-ahkam link to their
+  masail; chains, grades and narrators feed the evidence section.
+- AI retrieves and summarises only sourced fiqh text with citations; when
+  nothing matches it returns “No sourced answer; ask a scholar.”
+- Zaydi, Ja'fari and Ibadi schools, if included, get their own sources and the
+  same neutral layout in a later opt-in phase.
+
+### T-041 — Full hadith-kg usage and branching chain graph (Task J)
+
+**Status:** In progress (data inventory first)
+**Touches:** `lib/db/sql/*`, `lib/db/src/schema/*`, `scripts/import-hadith-kg.py`,
+`scripts/map-hadith-kg.py`, `artifacts/api-server/src/routes/hadith.ts`,
+`artifacts/api-server/src/routes/chains.ts`,
+`artifacts/al-muhandis/src/pages/hadith-chains.tsx`,
+`artifacts/al-muhandis/src/components/chain-graph.tsx`,
+`docs/HADITH-KG-DATA-MAP.md`, `docs/STATUS.md`
+**Acceptance**
+- `docs/HADITH-KG-DATA-MAP.md` inventories every hadith-kg table and column,
+  says where the UI uses it, or lists it as backlog with a reason.
+- `hadith_kg_map` stores our hadith → kg hadith with method and confidence;
+  number-first, normalised Arabic matn fallback; the reader shows how a record
+  was mapped and offers a wrong-mapping report.
+- One directed graph per hadith/meaning group: narrators merged by ID, edges
+  carry route counts and source chains, Prophet at the root, several Companion
+  roots, compilers as leaves, unresolved names kept as nodes, early stops marked
+  incomplete (mursal/mu'allaq only when the data says so).
+- Facts computed from chains (per-generation counts, madar, corroborating
+  routes) are labelled as computed; gharib/aziz/mashhur only where counts
+  support them, with the counts shown.
+- Layered top-down ELK layout cached per meaning group; inspector, path
+  highlight, collapse/expand, book/grade filters, weakest link, in-graph
+  narrator search, mini-map, zoom, SVG export; “n routes hidden by filter”
+  never silently cuts; routes table agrees row for row.
+- Graphs over ~300 nodes open a summary with progressive “show all”.
+- Offsets make isnad names clickable; Quran offsets feed Quran links; meaning
+  groups feed other routes and collapsed search results; topic tree and tabaqa
+  feed pages/layering; critic statements feed narrator pages.
+- `/hadith/:collection/:number/chains?focus=:narratorId` deep link.
+- Tests: Bukhari 1 shows Umar, Alqama, Muhammad ibn Ibrahim al-Taymi and Yahya
+  ibn Said al-Ansari then fans out; “whoever lies about me deliberately” shows
+  many Companion roots; UI edge/chain counts equal database counts; truncated
+  chain shows a marker; graph and routes table agree; Playwright at 390, 820
+  and 1440px; `docs/STATUS.md` rows.
+
+### T-043 — The Messenger ﷺ, the Companions and the scholarly tiers (Task K)
+
+**Status:** Done — verified locally 2026-12-06; awaiting push/deploy recheck
+**Verified by:** `tests/task-k.spec.ts` 9/9 (people hub, Prophet separate
+entity, sourced Seerah with no portrait, Companion honorific/notes/no jarh chip,
+filters exclude Prophet/Companion, every grade chip links to its grader,
+Isra'iliyyat three categories, 390/1440 layout). API: `/api/people` 122 people
+across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
+`/api/narrators/prophet` → 404 with `seerahUrl`.
+**Touches:** `lib/db/src/schema/*`, `lib/db/sql/*`,
+`artifacts/api-server/src/data/narrators.ts`,
+`artifacts/api-server/src/data/people.ts` (new),
+`artifacts/api-server/src/routes/narrators.ts`,
+`artifacts/api-server/src/routes/chains.ts`,
+`artifacts/api-server/src/routes/hadith.ts`,
+`artifacts/al-muhandis/src/pages/*` (people hub, seerah, companion),
+`artifacts/al-muhandis/src/components/*` (honorific, chain graph),
+`tests/task-k.spec.ts`, `docs/STATUS.md`
+**Acceptance**
+- The Prophet ﷺ is not a row in the narrators table and never appears in the
+  explorer, filters, counts, grade fields or "linked records"; he is a separate
+  entity with no grade/teachers/students.
+- One people model with multi-role tags and a primary tier: companion, tabii,
+  tabi_tabiin, madhhab_imam, hadith_compiler, hadith_critic, grader, narrator
+  (e.g. Ahmad ibn Hanbal = compiler + imam + critic).
+- Companions never show a thiqa/saduq/da'if chip; they show "Companion" with a
+  sourced note on the principle of their uprightness. No "Unidentified" on a
+  Companion node. "Prophet" and "Companion" are removed from the grade filter.
+- Sourced Seerah section: timeline (birth, revelation, Makkah, Ta'if, Isra' and
+  Mi'raj, Hijrah, Madinah, key events, Farewell Hajj, death), modes of wahy,
+  miracles, hardship, shama'il, virtues/titles, Sunnah linked to graded hadith,
+  Quran verses about him, and the Companions around him. No free AI text.
+- Every chain root is a "Messenger of Allah ﷺ" banner that reports how many
+  Companions narrate from him in this graph, uses the connector actually in the
+  isnad, and links to Seerah; no grade and no invented connector.
+- Companion directory and profiles: honorific (radiyallahu 'anhu/'anha), kunya,
+  tribe, conversion, Hijrah, battles, virtues with Quran/hadith references,
+  narration count, death/burial, teachers/students; groups (Ten promised
+  Paradise, Muhajirun, Ansar, Ahl Badr, Ahl al-Suffa, Mothers of the Believers,
+  Ahl al-Bayt, younger Companions); "Companions and the Quran" tab.
+- Directories/profiles for Successors (incl. the Seven Jurists of Madinah),
+  Imams of the schools, Hadith imams/compilers, Critics and contemporary
+  Graders (methodology, works); every grade chip links to its grader profile.
+- People hub with tabs (Companions, Successors, Imams of the schools, Hadith
+  imams, Critics, Graders, All narrators) plus a Seerah entry.
+- Adab enforced in code: an honorific helper adds ﷺ after the Messenger's name
+  everywhere, the correct honorific for Companions/scholars, never truncated;
+  no images of the Prophet, Companions or angels; AI quotes cited text only.
+- Tests: the Prophet is absent from narrator lists/counts; chains start with
+  the banner; Companion nodes never show "Unidentified" or a thiqa chip; every
+  grade links to a grader; Playwright at 390px and 1440px; `docs/STATUS.md` rows.
+
+### T-042 — Split the hadith-kg graph into a second Postgres (storage)
+
+**Status:** In progress (code + docs ready; waiting for a second database URL)
+**Touches:** `lib/db/src/index.ts`, `artifacts/api-server/src/routes/chains.ts`,
+`artifacts/api-server/src/routes/hadith.ts`,
+`scripts/import-hadith-kg-graph.py`, `lib/db/sql/narrator-graph.sql`,
+`docs/DATABASE-ARCHITECTURE.md`, `docs/STATUS.md`
+**Acceptance**
+- `GRAPH_DATABASE_URL` creates a second pool; when unset, `graphPool === pool`
+  so single-database deployments keep working.
+- Graph endpoints read `kg_*` from `graphPool`; the mapping stays in the main DB;
+  no cross-database SQL join (fetched by `kg_group_id`, merged in code).
+- Importer prefers `--graph`, `GRAPH_DATABASE_URL`, then the main DB; it copies
+  `kg_books`, `kg_hadiths`, `kg_sanads` and `kg_route_paths` (no 4.4M-row table).
+- Measured sizes and the vector plan recorded in `docs/DATABASE-ARCHITECTURE.md`.
+- After a second Postgres is provided: counts `425 / 715,790 / 577,024` and the
+  mapped route paths load; `GRAPH_DATABASE_URL` is set in deployment; the kg
+  tables are dropped from the main project, reclaiming ~228 MB.
+
+### T-040 — Narrator completeness, chain resolution and mobile profile (Task I)
+
+**Status:** In progress (logged)
+**Touches:** `artifacts/api-server/src/routes/narrators.ts`,
+`artifacts/api-server/src/routes/hadith.ts`, `lib/db/src/*`,
+`scripts/import-hadith-kg*`, `artifacts/al-muhandis/src/pages/narrators.tsx`,
+`artifacts/al-muhandis/src/pages/narrator.tsx`,
+`artifacts/al-muhandis/src/components/isnad-map.tsx`, `docs/STATUS.md`
+**Acceptance**
+- hadith-kg narrators (~49,819), chain links, teachers/students and critic
+  statements imported; coverage shown honestly as `narrators resolved in this
+  chain: n of m`; unresolved names get a stub page from chain data labelled
+  “no biography yet”, never a dead-end “not in database”.
+- Per-narrator alias table (Arabic, transliteration variants, kunya, nasab,
+  honorifics); Arabic normalisation strips honorifics, so `Abu Hurairah (ra)`,
+  `Abu Huraira` and `أبو هريرة` resolve to one ID.
+- Truncated chains (Nawawi 40, Qudsi) show “Companion only; no chain in this
+  collection”, link to the same hadith's full chain in Bukhari/Muslim when
+  mapped, and invent no connector. “Arabic isnad text” is renamed to its real
+  content.
+- One linked-record count query feeds list, header and hadith section; teacher/
+  student lists come from chain links with counts and paging.
+- Jarh wa ta'dil chips use real verdict terms only; each statement has critic,
+  quote and book/volume/page; unsourced statements removed; Companions get one
+  sourced note on the principle of their uprightness; disputed hearing flagged.
+- Mobile profile is header + tabs (Biography, Jarh wa ta'dil, Network, Hadith)
+  or collapsible sections; Arabic name right-aligned and sized; one grade chip;
+  full search placeholder; no dead card space; scroll-to-top never covers text.
+- Playwright: Nawawi 9 shows Abu Hurairah identified and links to his profile;
+  header/hadith counts match; students list multiple entries with paging; the
+  three spellings open the same profile; no teacher/student card is unlinked;
+  390px layout checks; `docs/STATUS.md` rows.
+
 ### T-033 — Trust and polish pass (Task C)
 
 **Status:** In progress (logged; implementation pending)
@@ -672,3 +921,46 @@ pnpm session:brief
 Then read the newest entry in `SESSION.md` and continue its **Next step**. Verify
 with `git log -3` and `git status`; trust git over any summary. Do not forget to
 commit as **Hayredin950 <hayredin.950@gmail.com>**.
+
+### T-045 — Lifespans, places and meeting analysis (Task L)
+
+**Status:** Done — verified locally 2026-12-06; awaiting push/deploy recheck
+**Verified by:** `tests/task-l.spec.ts` 11/11 (Abu Hurayra→Prophet ﷺ window
+7–11 AH / 628–632 CE from his 7 AH conversion, Alqama→Umar attested,
+Bukhari→Malik impossible, missing dates → insufficient/disputed, minAge
+configurable and clamped, timeline overlap card, map gazetteer, per-edge
+evidence + two lifespan bars, chain root banner). Tables applied:
+`person_dates` 14, `places` 10, `person_places` 10, `edge_evidence` 2.
+**Touches:** `lib/db/sql/*`, `artifacts/api-server/src/data/dates.ts` (new),
+`artifacts/api-server/src/routes/people.ts` (new),
+`artifacts/api-server/src/routes/chains.ts`,
+`artifacts/al-muhandis/src/pages/timeline.tsx` (new),
+`artifacts/al-muhandis/src/pages/map.tsx` (new),
+`artifacts/al-muhandis/src/components/chain-graph.tsx`,
+`tests/task-l.spec.ts`, `docs/STATUS.md`
+**Acceptance**
+- `person_dates` stores AH and CE birth/death with ranges, source and
+  confidence; conflicts are stored side by side and rendered as a range.
+- `places` gazetteer with aliases/coordinates; `person_places` with role,
+  from/to years and source.
+- Teacher-student edges carry an evidence tier: attested, listed, likely,
+  possible, impossible, disputed.
+- Meeting engine for any (student, teacher) pair: propagated lifespan overlap,
+  configurable earliest-hearing age (default about five with a cited source),
+  place overlap or recorded journey, reasons, sources and critic statements;
+  "impossible" only with clearly non-overlapping sourced ranges; missing data is
+  "insufficient data"; both the contemporaneity and proven-meeting positions are
+  shown.
+- Chains: two lifespan bars per link, status chip, expandable evidence panel,
+  summary ("5 attested, 2 possible, 0 impossible"), mudallis flag on mu'an'an
+  links, advisory only (never changes a grade).
+- Timeline view with AH and CE axis, tier filter, event markers and a two-person
+  overlap card; map view with time slider, city presence and a person's route.
+- Companions: conversion year, years with the Prophet ﷺ, age at his death,
+  Companion-to-Companion edges with evidence tier and a sourced mursal-sahabi
+  note, young Companions marked.
+- Tests: Abu Hurayra's window = conversion year to 11 AH; Alqama from Umar in
+  Bukhari 1 = attested; a non-overlapping sourced pair = impossible with
+  sources; a missing birth year = insufficient data; Hasan al-Basri from Abu
+  Hurayra shows disagreement; every verdict lists sources; Playwright at 390
+  and 1440px; `docs/STATUS.md` rows.

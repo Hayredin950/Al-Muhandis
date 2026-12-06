@@ -1,3 +1,5 @@
+import { PEOPLE_META } from "./people";
+
 export type NarratorGeneration =
   | "Prophet"
   | "Companion"
@@ -5,7 +7,8 @@ export type NarratorGeneration =
   | "Tabi' al-Tabi'in"
   | "3rd Generation"
   | "4th Generation"
-  | "5th Generation";
+  | "5th Generation"
+  | "Unknown";
 
 export type NarratorReliability =
   | "Thiqa Thabt" | "Thiqa Hafiz" | "Thiqa" | "Saduq"
@@ -38,32 +41,70 @@ export interface NarratorEntry {
   students: string[];
   notableFor?: string;
   transmissionMethod?: string;
+  /** True for a profile generated from chain data, with no biography yet. */
+  isStub?: boolean;
+  /** Curated study-entry id when this corpus row backs a hand-written bio. */
+  curatedId?: string;
+  /** Primary scholarly tier (Task K). */
+  tier?: PersonTier;
+  /** Every role this person holds; a person may hold several. */
+  roles?: PersonRole[];
+  /** Honorific used after the name; never invented at render time. */
+  honorific?: string;
+  /** Companion grouping keys, when sourced. */
+  groups?: string[];
 }
 
-export const NARRATOR_DB: NarratorEntry[] = [
-  // ─── PROPHET ─────────────────────────────────────────────────────────
-  {
-    id: "prophet",
-    name: "Prophet Muhammad ﷺ",
-    nameArabic: "مُحَمَّدٌ رَسُولُ اللَّهِ ﷺ",
-    nameNormalized: ["محمد", "رسول الله", "النبي", "المصطفى"],
-    kunya: "Abu al-Qasim",
-    generation: "Prophet",
-    bornAH: -53,
-    diedAH: 11,
-    region: "Mecca / Medina",
-    // The Prophet ﷺ is not a Companion. Using "Companion" here made the isnad
-    // UI label him as a ṣaḥābī and hid the distinction between the source of
-    // the Sunnah and its narrators.
-    reliability: "Prophet",
-    reliabilityArabic: "النبي المعصوم",
-    bio: "The final Prophet and Messenger of Islam (ﷺ). The source of all prophetic traditions. Born in Mecca around 570 CE, received revelation at age 40, migrated to Medina in 622 CE, and passed away in 632 CE.",
-    scholarsOpinions: [],
-    teachers: [],
-    students: ["Abu Bakr", "Umar", "Uthman", "Ali", "Aisha", "Abu Huraira", "Ibn Abbas"],
-    notableFor: "The source of all Sunnah",
-  },
+export type PersonTier =
+  | "prophet"
+  | "companion"
+  | "tabii"
+  | "tabi_tabiin"
+  | "madhhab_imam"
+  | "hadith_compiler"
+  | "hadith_critic"
+  | "grader"
+  | "narrator";
 
+export type PersonRole =
+  | "prophet"
+  | "companion"
+  | "tabii"
+  | "tabi_tabiin"
+  | "madhhab_imam"
+  | "hadith_compiler"
+  | "hadith_critic"
+  | "grader"
+  | "narrator";
+
+/**
+ * The Messenger ﷺ is not a narrator and must never be a row in the narrator
+ * list, explorer, counts or grade filters. He is kept as a separate entity so
+ * chains can still anchor on him and the Seerah page can own his profile.
+ */
+export const PROPHET: NarratorEntry = {
+  id: "prophet",
+  name: "Messenger of Allah ﷺ",
+  nameArabic: "مُحَمَّدٌ رَسُولُ اللَّهِ ﷺ",
+  nameNormalized: ["محمد", "رسول الله", "النبي", "المصطفى", "محمد بن عبد الله"],
+  kunya: "Abu al-Qasim",
+  generation: "Prophet",
+  bornAH: -53,
+  diedAH: 11,
+  region: "Mecca / Medina",
+  reliability: "Prophet",
+  reliabilityArabic: "النبي المعصوم",
+  bio: "The final Prophet and Messenger of Islam ﷺ, born in Mecca around 570 CE, received revelation at forty, migrated to Medina in 622 CE, and passed away in 632 CE.",
+  scholarsOpinions: [],
+  teachers: [],
+  students: [],
+  notableFor: "The source of all Sunnah",
+  tier: "prophet",
+  roles: ["prophet"],
+  honorific: "ﷺ",
+};
+
+export const NARRATOR_DB: NarratorEntry[] = [
   // ─── COMPANIONS (SAHABAH) ────────────────────────────────────────────
   {
     id: "abu-huraira",
@@ -2194,58 +2235,169 @@ export const NARRATOR_DB: NarratorEntry[] = [
 
 // Index for fast lookup
 const NAME_INDEX = new Map<string, NarratorEntry>();
+const ENGLISH_INDEX = new Map<string, NarratorEntry>();
 const ID_INDEX = new Map<string, NarratorEntry>();
 
-function stripTashkeel(text: string): string {
-  return text
-    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
-    // Fold alef variants so "أبو" and "ابو" index the same narrator.
+const ARABIC_HONORIFICS = [
+  "رضي الله عنه",
+  "رضي الله عنها",
+  "رضي الله عنهم",
+  "رضى الله عنه",
+  "رحمه الله",
+  "رحمها الله",
+  "رحمهم الله",
+  "عليه السلام",
+  "عليها السلام",
+  "صلى الله عليه وسلم",
+  "حفظه الله",
+  "غفر الله له",
+];
+
+const ENGLISH_HONORIFICS = [
+  "may allah be pleased with him",
+  "may allah be pleased with her",
+  "may allah be pleased with them",
+  "may allah have mercy on him",
+  "may allah have mercy on her",
+  "rahimahullah",
+  "rahimahu allah",
+  "hafizahullah",
+  "sallallahu alayhi wa sallam",
+  "alayhi as-salam",
+  "peace be upon him",
+];
+
+/**
+ * One normaliser for every name comparison.
+ *
+ * It removes honorifics such as `(ra)`, `رضي الله عنه` and
+ * `may Allah be pleased with him`, folds Arabic letters, and standardises
+ * transliteration particles (`b.` → `ibn`, `al-` → `al`). This is what lets
+ * `Abu Hurairah (ra)`, `Abu Huraira` and `أبو هريرة` share one ID.
+ */
+export function normalizeNarratorName(value: string): string {
+  if (!value) return "";
+  let text = value.normalize("NFKD").toLowerCase();
+  // Parenthetical honorifics and notes: "(ra)", "(may Allah be pleased...)".
+  text = text.replace(/\([^)]*\)/g, " ");
+  for (const phrase of ENGLISH_HONORIFICS) text = text.split(phrase).join(" ");
+  for (const phrase of ARABIC_HONORIFICS) text = text.split(phrase).join(" ");
+  // Standalone English abbreviations.
+  text = text.replace(/\b(?:ra|r\.a|r\.a\.|saw|as|a\.s)\b\.?/g, " ");
+  // Transliteration particles.
+  text = text.replace(/\bb\.\s*/g, " ibn ");
+  text = text.replace(/\bal[-'\s]+/g, "al ");
+  text = text.replace(/\b(?:bin|ibn)\b/g, "ibn");
+  // Arabic diacritics, tatweel and Quranic marks.
+  text = text.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "");
+  // Fold Arabic letters.
+  text = text
     .replace(/[أإآٱ]/g, "ا")
-    .replace(/\s+/g, " ")
-    .trim();
+    .replace(/[ىئ]/g, "ي")
+    .replace(/ؤ/g, "و")
+    .replace(/ة/g, "ه");
+  // Keep letters, Arabic letters, digits and spaces.
+  text = text.replace(/[^\p{L}\p{N}\s]/gu, " ");
+  text = text.replace(/\s+/g, " ").trim();
+  return text;
 }
 
+/**
+ * Transliteration variants. English spellings of the same narrator drift
+ * (`Hurayra`/`Huraira`, `Hurairah`/`Huraira`), and a trailing `h` often marks
+ * ta marbuta. Both spellings must resolve to one ID, so this generates the
+ * shapes that are indexed and the shapes that are looked up.
+ */
+function englishVariants(name: string): string[] {
+  const base = name.trim().toLowerCase();
+  const seeds = new Set<string>([base, base.replace(/y/g, "i")]);
+  const variants = new Set<string>();
+  for (const seed of seeds) {
+    variants.add(seed);
+    variants.add(seed.replace(/\b(\w{3,})h\b/g, "$1"));
+  }
+  variants.add(base.replace(/\babu\b/g, "abu").replace(/\babi\b/g, "abu"));
+  return [...variants];
+}
+
+// Task K: attach the hand-checked tier/role/honorific metadata to every
+// curated entry. Entries without metadata keep their existing fields.
 for (const narrator of NARRATOR_DB) {
-  ID_INDEX.set(narrator.id, narrator);
-  for (const norm of narrator.nameNormalized) {
-    NAME_INDEX.set(stripTashkeel(norm), narrator);
+  const meta = PEOPLE_META[narrator.id];
+  if (!meta) continue;
+  narrator.tier = meta.tier;
+  narrator.roles = meta.roles;
+  narrator.honorific = meta.honorific;
+  narrator.groups = meta.groups;
+}
+
+function indexEntry(entry: NarratorEntry) {
+  ID_INDEX.set(entry.id, entry);
+  const aliases = new Set<string>([
+    entry.name,
+    entry.kunya ?? "",
+    entry.laqab ?? "",
+    entry.nameArabic,
+    ...entry.nameNormalized,
+  ]);
+  for (const alias of aliases) {
+    const normalized = normalizeNarratorName(alias);
+    if (!normalized) continue;
+    NAME_INDEX.set(normalized, entry);
+    if (/[a-z]/.test(normalized)) {
+      for (const variant of englishVariants(normalized)) ENGLISH_INDEX.set(variant, entry);
+    }
   }
 }
+
+for (const narrator of NARRATOR_DB) indexEntry(narrator);
+
+// Task K: the Messenger ﷺ is indexed for chain parsing (so `النبي` resolves to
+// his entity) but is deliberately not part of NARRATOR_DB, so he never appears
+// in narrator lists, filters, grade fields or counts.
+indexEntry(PROPHET);
 
 // Arabic name particles that must NOT count toward meaningful word matches
 const ARABIC_PARTICLES = new Set([
   "بن", "بنت", "ابن", "ابنة", "أبو", "أبي", "أبا", "أم", "عن", "من",
-  "بن", "عبد", "الله", "بن", "ال", "و", "في", "عن",
+  "بن", "عبد", "الله", "بن", "ال", "و", "في", "عن", "ibn", "bint", "abu",
+  "abi", "al", "of", "the", "bin",
 ]);
 
 function meaningfulWords(words: string[]): string[] {
   return words.filter((w) => w.length >= 3 && !ARABIC_PARTICLES.has(w));
 }
 
+function uniqueByFirstName(normalized: string): NarratorEntry | undefined {
+  const first = normalized.split(" ")[0];
+  if (!first || first.length < 4) return undefined;
+  const candidates = new Set<NarratorEntry>();
+  for (const [alias, entry] of NAME_INDEX) {
+    if (alias.split(" ")[0] === first) candidates.add(entry);
+  }
+  return candidates.size === 1 ? [...candidates][0] : undefined;
+}
+
 export function findNarratorByName(name: string): NarratorEntry | undefined {
-  const stripped = stripTashkeel(name.trim());
-  if (!stripped) return undefined;
+  const normalized = normalizeNarratorName(name);
+  if (!normalized) return undefined;
 
-  // 1. Exact match
-  if (NAME_INDEX.has(stripped)) return NAME_INDEX.get(stripped);
-
-  // 1b. English display-name/kunya match. Hadith records identify the
-  // Companion in English ("Umar ibn al-Khattab"), while the index is Arabic;
-  // without this the parser appended an unidentified duplicate Companion.
-  const lower = name.trim().toLowerCase().replace(/\s+/g, " ");
-  if (lower.length >= 3 && /[a-z]/.test(lower)) {
-    const byEnglish = NARRATOR_DB.find(
-      (n) =>
-        n.name.toLowerCase() === lower ||
-        n.kunya?.toLowerCase() === lower ||
-        n.laqab?.toLowerCase() === lower,
-    );
-    if (byEnglish) return byEnglish;
+  // 1. Exact normalised match (Arabic or English, alias table included). Look
+  //    up the transliteration variants too, so `Abu Hurairah (ra)` and
+  //    `Abu Hurayra` reach the same row as `Abu Huraira`.
+  let exact: NarratorEntry | undefined;
+  for (const variant of englishVariants(normalized)) {
+    exact = NAME_INDEX.get(variant) ?? ENGLISH_INDEX.get(variant);
+    if (exact) return exact;
   }
 
-  // 2. Normalized name is fully contained in the extracted text (key ⊆ extracted)
+  // 2. A recognised first name with a unique owner ("Aisha" → Aisha bint Abi Bakr).
+  const first = uniqueByFirstName(normalized);
+  if (first) return first;
+
+  // 3. Normalised name is fully contained in the extracted text (key ⊆ extracted)
   //    Only allow keys that are long enough to be specific (≥ 10 chars, ≥ 2 meaningful words)
-  const strippedWords = stripped.split(/\s+/);
+  const strippedWords = normalized.split(/\s+/);
   const strippedMeaningful = new Set(meaningfulWords(strippedWords));
 
   let bestMatch: NarratorEntry | undefined;
@@ -2258,15 +2410,15 @@ export function findNarratorByName(name: string): NarratorEntry | undefined {
     const keyWords = key.split(/\s+/);
     const keyMeaningful = meaningfulWords(keyWords);
 
-    // Must have at least 2 meaningful words in the key
-    if (keyMeaningful.length < 2) continue;
+    // Must have at least 1 meaningful word in the key
+    if (keyMeaningful.length < 1) continue;
 
     // Count meaningful key words that appear in the extracted name
     const matchCount = keyMeaningful.filter((w) => strippedMeaningful.has(w)).length;
 
     // Require ALL meaningful key words to match (precision over recall)
-    if (matchCount === keyMeaningful.length && matchCount >= 2) {
-      const score = matchCount;
+    if (matchCount === keyMeaningful.length && matchCount >= 1) {
+      const score = keyMeaningful.length;
       if (score > bestScore) {
         bestScore = score;
         bestMatch = narrator;
@@ -2281,4 +2433,36 @@ export function findNarratorById(id: string): NarratorEntry | undefined {
   return ID_INDEX.get(id);
 }
 
-export { stripTashkeel };
+/** Stable ID for a chain name that has no biography yet. */
+export function narratorStubId(name: string): string {
+  return `stub-${Buffer.from(name, "utf8").toString("base64url")}`;
+}
+
+/** Minimal profile built from chain data; clearly labelled as a stub. */
+export function stubNarrator(name: string): NarratorEntry {
+  const arabic = /[\u0600-\u06FF]/.test(name);
+  return {
+    id: narratorStubId(name),
+    name,
+    nameArabic: arabic ? name : "",
+    nameNormalized: [name],
+    generation: "Unknown",
+    region: "Unknown",
+    reliability: "Unknown",
+    reliabilityArabic: "",
+    bio: "No biography yet. This profile is built from chain data only. A sourced biography will appear here after the rijāl corpus is imported and reviewed.",
+    scholarsOpinions: [],
+    teachers: [],
+    students: [],
+    isStub: true,
+  };
+}
+
+/** Diacritic-only removal kept for the chain parser's positional logic. */
+export function stripTashkeel(text: string): string {
+  return text
+    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
+    .replace(/[أإآٱ]/g, "ا")
+    .replace(/\s+/g, " ")
+    .trim();
+}

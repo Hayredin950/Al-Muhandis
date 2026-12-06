@@ -13,6 +13,7 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { hadithHref } from "@/lib/refs";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -426,7 +427,7 @@ export default function HadithCollection() {
                 const isBookmarked = !isProxy && !isNaN(numericId) && bookmarkedIds.has(numericId);
                 return (
                   <motion.div key={`${hadith.id}-${i}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03, duration: 0.3 }}>
-                    <Link href={`/hadith/${collectionId}/${getHadithLinkId(hadith)}`}>
+                    <Link href={hadithHref(collectionId, getHadithLinkId(hadith))}>
                       <div className="p-5 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer group">
                         <div className="flex items-start justify-between gap-3 mb-3">
                           <div className="flex items-center gap-2 flex-wrap">

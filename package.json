@@ -8,6 +8,8 @@
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "session:brief": "node scripts/session-brief.mjs",
+    "check:refs": "node scripts/check-ref-links.mjs",
+    "test:e2e": "playwright test",
     "task": "node scripts/task.mjs",
     "eval:retrieval": "node scripts/eval-retrieval.mjs"
   },
@@ -17,7 +19,8 @@
   },
   "private": true,
   "devDependencies": {
-    "typescript": "~5.9.2",
-    "prettier": "^3.8.1"
+    "@playwright/test": "^1.65.2",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2"
   }
 }

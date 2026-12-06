@@ -874,7 +874,7 @@ export async function runSearch(
       ? {
           type: "quran",
           label: `${bestAyah.surahName} ${bestAyah.surahId}:${bestAyah.ayahNumber}`,
-          href: `/quran/${bestAyah.surahId}?ayah=${bestAyah.ayahNumber}`,
+          href: `/quran/${bestAyah.surahId}/${bestAyah.ayahNumber}`,
           score: bestAyah.score,
           snippet: bestAyah.snippet,
           arabicText: bestAyah.arabicText,
@@ -913,7 +913,7 @@ export async function runSearch(
     bestMatch = {
       type: "quran",
       label: `${bestAyah.surahName} ${bestAyah.surahId}:${bestAyah.ayahNumber}`,
-      href: `/quran/${bestAyah.surahId}?ayah=${bestAyah.ayahNumber}`,
+      href: `/quran/${bestAyah.surahId}/${bestAyah.ayahNumber}`,
       score: bestAyah.score,
       snippet: bestAyah.snippet,
       arabicText: bestAyah.arabicText,

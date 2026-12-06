@@ -396,7 +396,7 @@ export function citationUrl(hit: RagChunkHit): string | undefined {
   switch (hit.sourceType) {
     case "quran":
     case "tafsir":
-      return surah && ayah ? `/quran/${surah}?ayah=${ayah}` : "/quran";
+      return surah && ayah ? `/quran/${surah}/${ayah}` : "/quran";
     case "hadith":
       return meta.collectionId
         ? `/hadith/${String(meta.collectionId)}/${String(meta.hadithNumber ?? "")}`

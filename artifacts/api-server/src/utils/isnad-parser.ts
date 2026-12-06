@@ -1,4 +1,4 @@
-import { findNarratorByName, stripTashkeel, type NarratorEntry } from "../data/narrators.js";
+import { findNarratorByName, stripTashkeel, stubNarrator, type NarratorEntry } from "../data/narrators.js";
 
 export type NarratorRole = "prophet" | "companion" | "narrator" | "unknown";
 
@@ -19,6 +19,10 @@ export interface ParsedIsnad {
   weakestLink?: ParsedNarrator;
   chainAnalysis: string;
   defects: string[];
+  /** True when the source text actually contains a transmissive chain. */
+  isnadPresent: boolean;
+  /** True when the record gives only the Companion and no full chain text. */
+  chainCompanionOnly: boolean;
 }
 
 const VERB_QUALITY: Record<string, number> = {
@@ -301,30 +305,37 @@ function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string)
 
 export function parseIsnad(arabicText: string, narrator: string, existingGrade: string): ParsedIsnad {
   const { chain, main, reachesProphet } = splitChainAndText(arabicText);
+  const chainDetected = main.length > 0 && chain.trim() !== arabicText.trim();
+  const hasDirectVerb =
+    /(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|أنبأني|سمعنا|سمعت|سمع|ثنا)\s/.test(chain);
   const extracted = extractNarratorsFromChain(chain);
 
   const parsed: ParsedNarrator[] = [];
   const seen = new Set<string>();
 
   for (const item of extracted) {
-    const entry = findNarratorByName(item.name);
-    const key = entry?.id ?? item.name;
+    const resolved = findNarratorByName(item.name);
+    const entry = resolved ?? stubNarrator(item.name);
+    const key = entry.id;
     if (seen.has(key)) continue;
     seen.add(key);
     parsed.push({
-      rawName: entry?.name ?? item.name,
-      rawNameArabic: entry?.nameArabic ?? item.name,
+      rawName: entry.name,
+      rawNameArabic: entry.nameArabic || item.name,
       entry,
       position: parsed.length + 1,
       transmissionVerb: item.verb,
-      role: roleFor(entry),
+      role: resolved ? roleFor(resolved) : "unknown",
     });
   }
+
+  const isnadPresent = chainDetected || (hasDirectVerb && extracted.length > 0);
 
   // The record-level narrator field names the Companion who received the
   // hadith. Some chains abbreviate or omit that link; add it rather than
   // silently dropping a Companion.
-  const narratorEntry = narrator ? findNarratorByName(narrator) : undefined;
+  const narratorResolved = narrator ? findNarratorByName(narrator) : undefined;
+  const narratorEntry = narratorResolved ?? (narrator ? stubNarrator(narrator) : undefined);
   const companionKey = narratorEntry?.id ?? (narrator || "");
   const hasCompanion = parsed.some(
     (n) =>
@@ -337,8 +348,9 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
       rawNameArabic: narratorEntry?.nameArabic ?? narrator,
       entry: narratorEntry,
       position: parsed.length + 1,
-      transmissionVerb: "عن",
-      role: narratorEntry ? roleFor(narratorEntry) : "companion",
+      // Never invent "he heard" when the collection gives no chain.
+      transmissionVerb: isnadPresent ? "عن" : "",
+      role: narratorResolved ? roleFor(narratorResolved) : "companion",
     });
     seen.add(companionKey);
   }
@@ -352,6 +364,7 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
   // or the source says "عن النبي / قال رسول الله". A chain that stops at an
   // unnamed shaykh must not be silently completed — that would invent a link.
   const shouldAppendProphet =
+    isnadPresent &&
     !parsed.some((n) => n.role === "prophet") &&
     (last?.role === "companion" || narratorReachesProphet || reachesProphet);
 
@@ -384,15 +397,22 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
   }
 
   const reachesTheProphet = parsed.some((n) => n.role === "prophet");
-  if (!reachesTheProphet) {
+  if (!isnadPresent) {
+    defects.push(
+      "This collection gives only the Companion; it does not include a full isnad, so no chain is asserted here.",
+    );
+  } else if (!reachesTheProphet) {
     defects.push(
       "The source text does not explicitly reach the Prophet ﷺ; the chain stops at an unidentified narrator and must not be shown as continuous.",
     );
   }
 
-  const chainAnalysis = reachesTheProphet
-    ? analysis
-    : `${analysis} The isnad in the source text stops before the Prophet ﷺ, so no direct link to him is asserted here.`;
+  const chainCompanionOnly = !isnadPresent;
+  const chainAnalysis = chainCompanionOnly
+    ? `${analysis} Companion only; no chain in this collection.`
+    : reachesTheProphet
+      ? analysis
+      : `${analysis} The isnad in the source text stops before the Prophet ﷺ, so no direct link to him is asserted here.`;
 
   const weakestLink = parsed.find((n) => {
     const r = n.entry?.reliability;
@@ -406,7 +426,9 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
     overallGrade: grade,
     weakestLink,
     chainAnalysis,
-    defects,
+    defects: [...new Set(defects)],
+    isnadPresent,
+    chainCompanionOnly,
   };
 }
 

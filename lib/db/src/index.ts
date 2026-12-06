@@ -52,32 +52,55 @@ function envInt(name: string, fallback: number, min: number, max: number): numbe
   return Math.min(max, Math.max(min, Math.trunc(raw)));
 }
 
-export const pool = new Pool(
-  databaseUrl
-    ? {
-        connectionString: databaseUrl,
-        // Serverless: never hold an invocation open on a dead database.
-        // Seeding scripts can raise these with DB_CONNECT_TIMEOUT_MS /
-        // DB_QUERY_TIMEOUT_MS.
-        connectionTimeoutMillis: envInt("DB_CONNECT_TIMEOUT_MS", 5_000, 1_000, 120_000),
-        idleTimeoutMillis: 10_000,
-        max: envInt("DB_POOL_MAX", 3, 1, 20),
-        query_timeout: envInt("DB_QUERY_TIMEOUT_MS", 5_000, 1_000, 300_000),
-      }
-    : {
-        // Never connected when hasDatabase is false. A short timeout keeps a
-        // stray direct query from holding a serverless invocation open.
-        connectionString:
-          "postgresql://al-muhandis:unavailable@127.0.0.1:1/al_muhandis",
-        connectionTimeoutMillis: 1_000,
-        max: 1,
-      },
-);
+function createPool(connectionString: string, maxDefault: number): pg.Pool {
+  return new Pool({
+    connectionString,
+    // Serverless: never hold an invocation open on a dead database.
+    // Seeding scripts can raise these with DB_CONNECT_TIMEOUT_MS /
+    // DB_QUERY_TIMEOUT_MS.
+    connectionTimeoutMillis: envInt("DB_CONNECT_TIMEOUT_MS", 5_000, 1_000, 120_000),
+    idleTimeoutMillis: 10_000,
+    max: envInt("DB_POOL_MAX", maxDefault, 1, 20),
+    query_timeout: envInt("DB_QUERY_TIMEOUT_MS", 5_000, 1_000, 300_000),
+  });
+}
+
+export const pool = databaseUrl
+  ? createPool(databaseUrl, 3)
+  : new Pool({
+      // Never connected when hasDatabase is false. A short timeout keeps a
+      // stray direct query from holding a serverless invocation open.
+      connectionString:
+        "postgresql://al-muhandis:unavailable@127.0.0.1:1/al_muhandis",
+      connectionTimeoutMillis: 1_000,
+      max: 1,
+    });
 
 pool.on("error", (error) => {
   // Idle-client errors must not crash the process.
   console.error("[db] idle pool error:", error.message);
 });
+
+/**
+ * Optional second Postgres for the large read-only hadith-kg graph tables.
+ *
+ * Cross-database SQL joins are impossible, so the graph API treats this as a
+ * key/value store: mapping rows stay in the main database, and graph rows are
+ * fetched by `kg_group_id`. When `GRAPH_DATABASE_URL` is unset the main pool is
+ * reused, so single-database deployments keep working unchanged.
+ */
+export const graphDatabaseUrl = process.env.GRAPH_DATABASE_URL;
+export const hasGraphDatabase = Boolean(graphDatabaseUrl);
+export const graphPool =
+  graphDatabaseUrl && graphDatabaseUrl !== databaseUrl
+    ? createPool(graphDatabaseUrl, 2)
+    : pool;
+
+if (graphPool !== pool) {
+  graphPool.on("error", (error) => {
+    console.error("[db] idle graph-pool error:", error.message);
+  });
+}
 
 const realDb = drizzle(pool, { schema });
 

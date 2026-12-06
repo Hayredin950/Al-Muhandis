@@ -6,6 +6,8 @@ export * from "./hadith_collections";
 export * from "./hadiths";
 export * from "./narrators";
 export * from "./hadith_isnad";
+export * from "./hadith_kg_map";
+export * from "./people";
 export * from "./ayah_hadith_links";
 export * from "./bookmarks";
 export * from "./collections";

@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useParams, useLocation } from "wouter";
 import {
   ChevronLeft, ChevronRight, Search, BookOpen, Volume2,
   X, Play, ExternalLink, Palette, Share2, Copy, Repeat,
@@ -13,6 +13,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { applyTajweed, TAJWEED_COLORS, TAJWEED_LABELS, type TajweedCategory } from "@/lib/tajweed";
 import { shareVerse, copyVerseImage } from "@/lib/verse-share";
 import { recordReading } from "@/lib/reading-tracker";
+import { quranHref } from "@/lib/refs";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -125,6 +126,9 @@ function toArabicNumeral(n: number): string {
 }
 
 export default function MushafPage() {
+  const params = useParams<{ pageNumber?: string }>();
+  const [, setLocation] = useLocation();
+  const deepPage = Math.min(604, Math.max(1, parseInt(params.pageNumber ?? "", 10) || 0));
   const [selectedSurah, setSelectedSurah] = useState(1);
   const [showSidebar, setShowSidebar] = useState(() => typeof window !== "undefined" && window.innerWidth >= 768);
   const [search, setSearch] = useState("");
@@ -133,9 +137,9 @@ export default function MushafPage() {
   const [loopStart, setLoopStart] = useState(1);
   const [loopEnd, setLoopEnd] = useState(7);
   const [isSharing, setIsSharing] = useState(false);
-  const [viewMode, setViewMode] = useState<"surah" | "page">("surah");
-  const [page, setPage] = useState(1);
-  const [pageJump, setPageJump] = useState("1");
+  const [viewMode, setViewMode] = useState<"surah" | "page">(deepPage ? "page" : "surah");
+  const [page, setPage] = useState(deepPage || 1);
+  const [pageJump, setPageJump] = useState(String(deepPage || 1));
   const [pageData, setPageData] = useState<PageData | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -331,6 +335,26 @@ export default function MushafPage() {
     const clamped = Math.min(604, Math.max(1, next));
     setPage(clamped);
     setPageJump(String(clamped));
+    setLocation(`/mushaf/page/${clamped}`, { replace: true });
+  };
+
+  // `/mushaf/page/:n` is the canonical page URL; changing the page updates it.
+  useEffect(() => {
+    const parsed = parseInt(params.pageNumber ?? "", 10);
+    if (!Number.isFinite(parsed)) return;
+    const clamped = Math.min(604, Math.max(1, parsed));
+    setViewMode("page");
+    setPage(clamped);
+    setPageJump(String(clamped));
+  }, [params.pageNumber]);
+
+  const setReadingMode = (mode: "surah" | "page") => {
+    setViewMode(mode);
+    if (mode === "page") {
+      setLocation(`/mushaf/page/${page}`, { replace: true });
+    } else {
+      setLocation("/mushaf", { replace: true });
+    }
   };
 
   const handleSetLoop = () => {
@@ -490,7 +514,7 @@ export default function MushafPage() {
             {/* Reading mode: continuous surah or real 604-page mushaf */}
             <div className="flex items-center gap-1 rounded-lg border border-border bg-muted/40 p-0.5">
               <button
-                onClick={() => setViewMode("surah")}
+                onClick={() => setReadingMode("surah")}
                 title="Continuous surah view"
                 className={cn(
                   "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
@@ -503,7 +527,7 @@ export default function MushafPage() {
                 <span className="hidden sm:inline">Surah</span>
               </button>
               <button
-                onClick={() => setViewMode("page")}
+                onClick={() => setReadingMode("page")}
                 title="Page-by-page mushaf (604 pages)"
                 className={cn(
                   "flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-all",
@@ -1050,7 +1074,7 @@ export default function MushafPage() {
                     Copy Image
                   </button>
 
-                  <Link href={`/quran/${selectedSurah}`} onClick={() => setSelectedAyah(null)}>
+                  <Link href={quranHref(selectedSurah)} onClick={() => setSelectedAyah(null)}>
                     <button className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border border-border text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all">
                       <ExternalLink className="w-3.5 h-3.5" />
                       Quran Reader

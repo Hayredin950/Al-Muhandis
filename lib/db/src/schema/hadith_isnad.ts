@@ -7,6 +7,8 @@ export const hadithIsnadTable = pgTable("hadith_isnad", {
   hadithId: integer("hadith_id").notNull(),
   narratorId: integer("narrator_id").notNull(),
   position: integer("position").notNull(),
+  sourceId: text("source_id").notNull().default("parser"),
+  chainId: integer("chain_id"),
 });
 
 export const insertHadithIsnadSchema = createInsertSchema(hadithIsnadTable).omit({ id: true });

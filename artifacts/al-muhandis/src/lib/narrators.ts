@@ -6,6 +6,14 @@ export interface ScholarOpinion {
   grade: string;
 }
 
+export interface NarratorCountBreakdown {
+  total: number;
+  field: number;
+  translation: number;
+  arabic: number;
+  graph: number;
+}
+
 export interface NarratorSummary {
   id: string;
   name: string;
@@ -26,6 +34,12 @@ export interface NarratorSummary {
   students: string[];
   scholarsOpinions: ScholarOpinion[];
   hadithCount: number;
+  hadithCountBreakdown?: NarratorCountBreakdown;
+  isStub?: boolean;
+  tier?: string | null;
+  roles?: string[] | null;
+  honorific?: string | null;
+  groups?: string[];
 }
 
 export interface NarratorSource {
@@ -46,16 +60,19 @@ export interface NarratorListResponse {
 
 export interface ResolvedPerson {
   name: string;
+  requestedName?: string;
   id: string | null;
   generation: string | null;
   reliability: string | null;
   diedAH: number | null;
+  isStub?: boolean;
 }
 
 export interface NarratorDetail extends NarratorSummary {
   teachersResolved: ResolvedPerson[];
   studentsResolved: ResolvedPerson[];
   verifiedChainLinks: number;
+  isStub?: boolean;
   source: NarratorSource;
 }
 
@@ -75,9 +92,10 @@ export interface NarratorHadith {
 export interface NarratorHadithsResponse {
   narratorId: string;
   narratorName: string;
-  matchMethod: "narrator_field" | "chain_text" | "unavailable";
+  matchMethod: "narrator_union" | "unavailable";
   matchNote: string;
   total: number;
+  totalAll?: number;
   page: number;
   limit: number;
   hadiths: NarratorHadith[];
@@ -111,13 +129,29 @@ export function fetchNarrator(id: string): Promise<NarratorDetail> {
   return getJson<NarratorDetail>(`/narrators/${encodeURIComponent(id)}`);
 }
 
+export interface HadithCollectionOption {
+  id: string;
+  name: string;
+}
+
+export function fetchHadithCollections(): Promise<HadithCollectionOption[]> {
+  return getJson<HadithCollectionOption[]>("/hadith/collections");
+}
+
 export function fetchNarratorHadiths(
   id: string,
   page = 1,
   limit = 20,
+  filters: { collection?: string; grade?: string } = {},
 ): Promise<NarratorHadithsResponse> {
+  const search = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+  });
+  if (filters.collection) search.set("collection", filters.collection);
+  if (filters.grade) search.set("grade", filters.grade);
   return getJson<NarratorHadithsResponse>(
-    `/narrators/${encodeURIComponent(id)}/hadiths?page=${page}&limit=${limit}`,
+    `/narrators/${encodeURIComponent(id)}/hadiths?${search.toString()}`,
   );
 }
 

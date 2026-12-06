@@ -3,6 +3,7 @@ import { Link, useParams, useSearch } from "wouter";
 import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, ShieldCheck, ShieldAlert, ShieldX, AlertCircle, HelpCircle, TriangleAlert, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { hadithHref } from "@/lib/refs";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -173,7 +174,7 @@ export default function HadithGradePage() {
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: i * 0.03 }}
             >
-              <Link href={`/hadith/${hadith.collectionId}/${hadith.hadithNumber}`}>
+              <Link href={hadithHref(hadith.collectionId, hadith.hadithNumber)}>
                 <div className="p-5 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer group">
                   <div className="flex items-start justify-between gap-3 mb-3">
                     <div className="flex items-center gap-2 flex-wrap">

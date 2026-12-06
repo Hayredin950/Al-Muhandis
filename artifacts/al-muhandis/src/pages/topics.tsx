@@ -3,6 +3,7 @@ import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { Tag, ChevronRight, BookOpen, Star, Users, Flame, Search, ExternalLink, GitCompare, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { collectionHref } from "@/lib/refs";
 
 export interface TopicDef {
   id: string;
@@ -413,7 +414,7 @@ export default function TopicsPage() {
                   <div className="grid grid-cols-2 gap-3">
                     {[compareA, compareB].map((s) => (
                       s.collections.length > 0 && (
-                        <Link key={s.name} href={`/hadith/${s.collections[0]}`}>
+                        <Link key={s.name} href={collectionHref(s.collections[0])}>
                           <div className="flex items-center justify-between gap-2 p-3 rounded-xl border border-primary/20 bg-primary/5 hover:bg-primary/10 transition-all cursor-pointer">
                             <p className="text-xs font-semibold text-primary">{s.name}</p>
                             <span className="text-xs text-primary flex items-center gap-1">
@@ -464,7 +465,7 @@ export default function TopicsPage() {
                     {scholar.collections.length > 0 && (
                       <div className="flex items-center gap-2 mt-3 flex-wrap">
                         {scholar.collections.map((c) => (
-                          <Link key={c} href={`/hadith/${c}`}>
+                          <Link key={c} href={collectionHref(c)}>
                             <span className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-full bg-primary/10 text-primary cursor-pointer hover:bg-primary/20 transition-all">
                               <BookOpen className="w-2.5 h-2.5" />
                               View Collection

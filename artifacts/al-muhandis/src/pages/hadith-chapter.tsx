@@ -5,6 +5,7 @@ import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useListHadithCollections } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { hadithHref, collectionHref } from "@/lib/refs";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -154,13 +155,13 @@ export default function HadithChapter() {
   });
 
   const getHadithLink = (h: HadithItem) => {
-    if (isProxy) return `/hadith/${collectionId}/${h.hadithNumber}`;
-    return `/hadith/${collectionId}/${h.id}`;
+    if (isProxy) return hadithHref(collectionId ?? "", h.hadithNumber);
+    return hadithHref(collectionId ?? "", h.id);
   };
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 pb-32">
-      <Link href={`/hadith/${collectionId ?? ""}`}>
+      <Link href={collectionHref(collectionId ?? "")}>
         <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-all mb-6 group">
           <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
           {collection?.name ?? "Collection"}

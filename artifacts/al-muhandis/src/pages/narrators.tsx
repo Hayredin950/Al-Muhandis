@@ -16,6 +16,7 @@ import {
   reliabilityTone,
   type NarratorSummary,
 } from "@/lib/narrators";
+import { narratorHref } from "@/lib/refs";
 
 const GENERATION_ORDER = [
   "Prophet",
@@ -35,7 +36,7 @@ function NarratorCard({ narrator, index }: { narrator: NarratorSummary; index: n
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(index * 0.015, 0.25), duration: 0.25 }}
     >
-      <Link href={`/narrators/${narrator.id}`}>
+      <Link href={narratorHref(narrator.id)}>
         <div className="group h-full rounded-xl border border-border bg-card p-4 transition-all hover:border-primary/40 hover:bg-accent/10">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -111,7 +112,11 @@ export default function NarratorsPage() {
   }, [data?.generations]);
 
   const reliabilities = useMemo(
-    () => (data?.reliabilities ?? []).slice().sort(),
+    () =>
+      (data?.reliabilities ?? [])
+        .filter((value) => value !== "Prophet" && value !== "Companion")
+        .slice()
+        .sort(),
     [data?.reliabilities],
   );
 

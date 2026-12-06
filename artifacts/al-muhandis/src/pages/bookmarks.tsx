@@ -5,6 +5,7 @@ import { Bookmark, BookOpen, ScrollText, Trash2, ExternalLink, Search } from "lu
 import { useListBookmarks, useDeleteBookmark, getListBookmarksQueryKey } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { quranHref, hadithHref } from "@/lib/refs";
 
 type AyahMeta = { _meta: true; surahId: number; ayahNumber: number; surahName: string; translationSnippet?: string };
 type HadithMeta = { _meta: true; collectionId: string; hadithNumber: string | number; collectionName?: string; translationSnippet?: string };
@@ -136,8 +137,8 @@ export default function BookmarksPage() {
               const ayahMeta = isAyah ? parseAyahMeta(b.note) : null;
               const hadithMeta = !isAyah ? parseHadithMeta(b.note) : null;
               const href = isAyah
-                ? ayahMeta ? `/quran/${ayahMeta.surahId}?ayah=${ayahMeta.ayahNumber}` : "/quran"
-                : hadithMeta ? `/hadith/${hadithMeta.collectionId}/${hadithMeta.hadithNumber}` : "/hadith";
+                ? ayahMeta ? quranHref(ayahMeta.surahId, ayahMeta.ayahNumber) : "/quran"
+                : hadithMeta ? hadithHref(hadithMeta.collectionId, hadithMeta.hadithNumber) : "/hadith";
               const preview = isAyah ? ayahMeta?.translationSnippet : hadithMeta?.translationSnippet;
               const userNote = (isAyah && !ayahMeta) ? b.note : (!isAyah && !hadithMeta) ? b.note : null;
               return (

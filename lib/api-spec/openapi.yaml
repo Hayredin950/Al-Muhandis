@@ -575,14 +575,28 @@ components:
           type: integer
         totalNarrators:
           type: integer
+        collectionCounts:
+          type: object
+          additionalProperties:
+            type: integer
         gradeBreakdown:
           type: object
           properties:
             sahih:
               type: integer
+            consensusSahih:
+              type: integer
+            sahihPerHadith:
+              type: integer
+            consensusTotal:
+              type: integer
             hasan:
               type: integer
+            hasanSahih:
+              type: integer
             daif:
+              type: integer
+            daifJiddan:
               type: integer
             munkar:
               type: integer

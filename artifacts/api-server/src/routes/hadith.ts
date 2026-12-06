@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq, sql } from "drizzle-orm";
-import { assessStoredGrade, db, hadithsTable, hadithCollectionsTable, narratorsTable, hadithIsnadTable, ayahHadithLinksTable, ayahsTable, surahsTable } from "@workspace/db";
+import { assessStoredGrade, isConsensusCollection, db, pool, graphPool, hadithsTable, hadithCollectionsTable, narratorsTable, hadithIsnadTable, ayahHadithLinksTable, ayahsTable, surahsTable } from "@workspace/db";
 import {
   GetHadithIsnadParams,
   GetHadithRelatedAyahsParams,
@@ -124,6 +124,8 @@ function buildIsnadChain(
     overallGrade: parsed.overallGrade,
     chainAnalysis,
     defects: [...new Set([...sourceDefects, ...(parsed.defects ?? [])])],
+    isnadPresent: parsed.isnadPresent,
+    chainCompanionOnly: parsed.chainCompanionOnly,
   };
 }
 
@@ -194,6 +196,59 @@ function gradeFields(hadith: { grade: string; gradeReason?: string | null }) {
   };
 }
 
+/**
+ * Task J: the corpus meaning-group this hadith maps to, if any. Returned with
+ * the reader payload so the page can show a mapping badge and link to the chain
+ * graph without a second round-trip. A missing graph table is not an error.
+ */
+async function kgMappingFields(hadithId: number) {
+  try {
+    const { rows } = await pool.query<{
+      kg_hadith_id: number;
+      kg_group_id: number;
+      method: string;
+      confidence: number;
+      verified: boolean;
+    }>(
+      `SELECT kg_hadith_id, kg_group_id, method, confidence, verified
+         FROM hadith_kg_map
+        WHERE our_hadith_id = $1`,
+      [hadithId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+
+    // Graph counts live in the optional graph database; they are a separate
+    // query because cross-database joins are not possible.
+    let routes = 0;
+    let hadiths = 0;
+    try {
+      const stats = await graphPool.query<{ routes: number; hadiths: number }>(
+        `SELECT count(*)::int AS routes, count(DISTINCT hadith_id)::int AS hadiths
+           FROM kg_sanads WHERE group_id = $1`,
+        [row.kg_group_id],
+      );
+      routes = stats.rows[0]?.routes ?? 0;
+      hadiths = stats.rows[0]?.hadiths ?? 0;
+    } catch {
+      // Graph tables may not be imported yet; the mapping badge still works.
+    }
+
+    return {
+      kgHadithId: row.kg_hadith_id,
+      kgGroupId: row.kg_group_id,
+      method: row.method,
+      confidence: row.confidence,
+      verified: row.verified,
+      routes,
+      hadiths,
+      computedFrom: "computed from chains in this corpus (hadith-kg)",
+    };
+  } catch {
+    return null;
+  }
+}
+
 function gradeCondition(grade: string) {
   const canonical = canonicalGrade(grade);
   if (canonical === "Da'if Jiddan") {
@@ -214,21 +269,27 @@ function gradeCondition(grade: string) {
 // Totals are DB-only. Counting proxy/estimate collections here produced an
 // inflated headline (72k) that did not match the 36k rows users could open.
 router.get("/hadith/summary", async (_req, res): Promise<void> => {
-  const [importedCollections, gradeCounts, derivedCounts, narratorCount] = await Promise.all([
-    db.selectDistinct({ collectionId: hadithsTable.collectionId }).from(hadithsTable),
-    db.select({
-      grade: hadithsTable.grade,
-      count: sql<number>`cast(count(*) as int)`,
-    }).from(hadithsTable).groupBy(hadithsTable.grade),
-    Promise.all([
-      db.select({ count: sql<number>`cast(count(*) as int)` }).from(hadithsTable)
-        .where(gradeCondition("Da'if Jiddan")),
-      db.select({ count: sql<number>`cast(count(*) as int)` }).from(hadithsTable)
-        .where(gradeCondition("Hasan Sahih")),
-    ]),
-    db.select({ count: sql<number>`cast(count(distinct ${hadithsTable.narrator}) as int)` })
-      .from(hadithsTable),
-  ]);
+  const [importedCollections, gradeCounts, derivedCounts, narratorCount, collectionGradeCounts] =
+    await Promise.all([
+      db.selectDistinct({ collectionId: hadithsTable.collectionId }).from(hadithsTable),
+      db.select({
+        grade: hadithsTable.grade,
+        count: sql<number>`cast(count(*) as int)`,
+      }).from(hadithsTable).groupBy(hadithsTable.grade),
+      Promise.all([
+        db.select({ count: sql<number>`cast(count(*) as int)` }).from(hadithsTable)
+          .where(gradeCondition("Da'if Jiddan")),
+        db.select({ count: sql<number>`cast(count(*) as int)` }).from(hadithsTable)
+          .where(gradeCondition("Hasan Sahih")),
+      ]),
+      db.select({ count: sql<number>`cast(count(distinct ${hadithsTable.narrator}) as int)` })
+        .from(hadithsTable),
+      db.select({
+        collectionId: hadithsTable.collectionId,
+        grade: hadithsTable.grade,
+        count: sql<number>`cast(count(*) as int)`,
+      }).from(hadithsTable).groupBy(hadithsTable.collectionId, hadithsTable.grade),
+    ]);
 
   const totalDbHadiths = gradeCounts.reduce((sum, r) => sum + r.count, 0);
   const gradeMap = new Map(gradeCounts.map((r) => [r.grade, r.count]));
@@ -238,12 +299,32 @@ router.get("/hadith/summary", async (_req, res): Promise<void> => {
   const daifJiddan = derivedCounts[0]?.[0]?.count ?? 0;
   const hasanSahih = derivedCounts[1]?.[0]?.count ?? 0;
 
+  // Per-collection counts are the single source the collection cards read, so
+  // their sum always equals totalHadiths on this same response.
+  const collectionCounts: Record<string, number> = {};
+  let consensusTotal = 0;
+  let consensusSahih = 0;
+  for (const row of collectionGradeCounts) {
+    collectionCounts[row.collectionId] = (collectionCounts[row.collectionId] ?? 0) + row.count;
+    if (isConsensusCollection(row.collectionId)) {
+      consensusTotal += row.count;
+      if (row.grade === "Sahih") consensusSahih += row.count;
+    }
+  }
+  const sahihTotal = count("Sahih");
+
   res.json({
     totalCollections: importedCollections.length,
     totalHadiths: totalDbHadiths,
     totalNarrators: narratorCount[0]?.count ?? 0,
+    collectionCounts,
     gradeBreakdown: {
-      sahih: count("Sahih"),
+      sahih: sahihTotal,
+      // Bukhari and Muslim are authentic by scholarly consensus, not by a
+      // per-hadith verdict. The UI footnotes this instead of hiding it.
+      consensusSahih,
+      sahihPerHadith: Math.max(0, sahihTotal - consensusSahih),
+      consensusTotal,
       hasan: Math.max(0, count("Hasan") - hasanSahih),
       hasanSahih,
       daif: Math.max(0, count("Da'if", "Daif") - daifJiddan),
@@ -577,6 +658,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
         collectionName: collection?.name ?? seeded.collectionId,
         topics: seeded.topics ?? [],
         isnadChain,
+        kgMapping: await kgMappingFields(seeded.id),
       });
       return;
     }
@@ -594,6 +676,8 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
           overallGrade: parsed.overallGrade,
           chainAnalysis: parsed.chainAnalysis,
           defects: parsed.defects,
+          isnadPresent: parsed.isnadPresent,
+          chainCompanionOnly: parsed.chainCompanionOnly,
         },
       });
       return;
@@ -613,6 +697,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
         collectionName: collection?.name ?? dbHadith.collectionId,
         topics: dbHadith.topics ?? [],
         isnadChain,
+        kgMapping: await kgMappingFields(dbHadith.id),
       });
       return;
     }
@@ -639,6 +724,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
           collectionName: collection?.name ?? seeded.collectionId,
           topics: seeded.topics ?? [],
           isnadChain,
+          kgMapping: await kgMappingFields(seeded.id),
         });
         return;
       }
@@ -653,7 +739,9 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
             narrators: parsed.narrators,
             overallGrade: parsed.overallGrade,
             chainAnalysis: parsed.chainAnalysis,
-            defects: parsed.defects,
+          defects: parsed.defects,
+          isnadPresent: parsed.isnadPresent,
+          chainCompanionOnly: parsed.chainCompanionOnly,
           },
         });
         return;
@@ -693,6 +781,8 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
         ? formatGradeReason(hadith.gradeReason, hadith.grade)
         : undefined,
       defects: hadith.gradeReason ? extractDefectsFromReason(hadith.gradeReason) : [],
+      isnadPresent: true,
+      chainCompanionOnly: false,
     };
   } else {
     // No stored isnad — parse from Arabic text
@@ -706,6 +796,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
     collectionName: collection?.name ?? hadith.collectionId,
     topics: hadith.topics ?? [],
     isnadChain,
+    kgMapping: await kgMappingFields(hadith.id),
   });
 });
 

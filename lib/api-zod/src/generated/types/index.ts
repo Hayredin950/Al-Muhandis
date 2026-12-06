@@ -19,6 +19,7 @@ export * from "./hadithDetail";
 export * from "./hadithGrade";
 export * from "./hadithListResponse";
 export * from "./hadithSummary";
+export * from "./hadithSummaryCollectionCounts";
 export * from "./hadithSummaryGradeBreakdown";
 export * from "./healthStatus";
 export * from "./isnadChain";

@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { useParams, Link } from "wouter";
+import { useState, useEffect, useMemo } from "react";
+import { useParams, useLocation, useSearch as useWouterSearch, Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, ChevronRight, Bookmark, X, ChevronDown, ChevronUp,
@@ -30,6 +30,8 @@ import {
 import { useAudioPlayer } from "@/contexts/audio-player";
 import { useSettings } from "@/hooks/use-settings";
 import { useNote } from "@/hooks/use-notes";
+import { ReferenceNotFound } from "@/components/reference-not-found";
+import { parseRef, refToUrl, quranHref, hadithHref, parseAyahRange } from "@/lib/refs";
 
 type WordData = {
   id: number;
@@ -517,7 +519,7 @@ function RelatedAyahsPanel({ ayahId }: { ayahId: number }) {
       </div>
       <div className="divide-y divide-border">
         {data.related.map((ayah) => (
-          <Link key={ayah.id} href={`/surah/${ayah.surahId}`}>
+          <Link key={ayah.id} href={quranHref(ayah.surahId, ayah.ayahNumber)}>
             <div className="cursor-pointer px-4 py-2.5 transition-all hover:bg-accent/10">
               <div className="mb-0.5 flex items-center justify-between gap-2">
                 <span className="text-[10px] font-medium text-primary">
@@ -548,6 +550,8 @@ function AyahRow({
   totalAyahs,
   isSelected,
   onSelect,
+  highlighted = false,
+  presetTafsirSource,
 }: {
   ayah: { id: number; ayahNumber: number; arabicText: string; translation: string; surahId: number };
   surahName: string;
@@ -555,12 +559,21 @@ function AyahRow({
   totalAyahs: number;
   isSelected: boolean;
   onSelect: () => void;
+  highlighted?: boolean;
+  presetTafsirSource?: TafseerSourceId;
 }) {
   const [selectedWordPos, setSelectedWordPos] = useState<number | null>(null);
   const [showNote, setShowNote] = useState(false);
   const [tafseerSource, setTafseerSource] = useState<TafseerSourceId>(
-    () => (localStorage.getItem("al-muhandis-tafseer-source") as TafseerSourceId | null) ?? "ai-generated"
+    () =>
+      presetTafsirSource ??
+      (localStorage.getItem("al-muhandis-tafseer-source") as TafseerSourceId | null) ??
+      "ai-generated"
   );
+
+  useEffect(() => {
+    if (presetTafsirSource) setTafseerSource(presetTafsirSource);
+  }, [presetTafsirSource]);
   const activeSourceMeta = TAFSEER_SOURCES.find((s) => s.id === tafseerSource) ?? TAFSEER_SOURCES[0];
   const queryClient = useQueryClient();
   const { settings } = useSettings();
@@ -675,11 +688,17 @@ function AyahRow({
   };
 
   return (
-    <div className={cn(
-      "border-b border-border last:border-0 transition-all",
-      isSelected && "bg-accent/10",
-      isThisAyahActive && "bg-primary/5 border-l-2 border-l-primary"
-    )}>
+    <div
+      id={`ayah-${ayah.ayahNumber}`}
+      data-ayah={ayah.ayahNumber}
+      aria-current={highlighted ? "true" : undefined}
+      className={cn(
+        "border-b border-border last:border-0 transition-all scroll-mt-24",
+        highlighted && "bg-primary/10 ring-2 ring-inset ring-primary/40",
+        isSelected && "bg-accent/10",
+        isThisAyahActive && "bg-primary/5 border-l-2 border-l-primary"
+      )}
+    >
       <div className="px-4 py-5 md:px-6">
         <div className="flex items-start justify-between gap-4 mb-4">
           <div className="w-8 h-8 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0">
@@ -989,7 +1008,7 @@ function AyahRow({
                     {relatedHadiths.slice(0, 2).map((h) => (
                       <div key={h.id}>
                         <p className="text-xs text-muted-foreground leading-relaxed">"{h.translation.slice(0, 180)}…"</p>
-                        <Link href={`/hadith/${h.collectionId}/${h.id}`}>
+                        <Link href={hadithHref(h.collectionId, h.hadithNumber)}>
                           <span className="text-xs text-primary hover:underline cursor-pointer">{h.collectionName} · {h.hadithNumber}</span>
                         </Link>
                       </div>
@@ -1011,16 +1030,100 @@ function AyahRow({
 }
 
 export default function SurahPage() {
-  const { surahId } = useParams<{ surahId: string }>();
-  const id = parseInt(surahId ?? "1", 10);
-  const { data: surah, isLoading: surahLoading } = useGetSurah(id);
-  const { data: ayahs, isLoading: ayahsLoading } = useListAyahs(id);
+  const params = useParams<{ surahId?: string; range?: string; source?: string }>();
+  const [, setLocation] = useLocation();
+  const wouterSearch = useWouterSearch();
+  const queryAyah = new URLSearchParams(wouterSearch).get("ayah") ?? undefined;
+
+  const legacyRef = params.surahId?.includes(":") ? parseRef(params.surahId) : null;
+  const parsedId =
+    legacyRef?.kind === "quran" ? legacyRef.surah : parseInt(params.surahId ?? "1", 10);
+  const id = Number.isFinite(parsedId) ? parsedId : NaN;
+  const validSurah = Number.isFinite(id) && id >= 1 && id <= 114;
+  const fetchId = validSurah ? id : 0;
+
+  const {
+    data: surah,
+    isLoading: surahLoading,
+    isError: surahError,
+  } = useGetSurah(fetchId);
+  const { data: ayahs, isLoading: ayahsLoading } = useListAyahs(fetchId);
   const [selectedAyah, setSelectedAyah] = useState<number | null>(null);
+  const [highlight, setHighlight] = useState<{ from: number; to: number } | null>(null);
+  const [outOfRange, setOutOfRange] = useState<{ requested: number; nearest: number } | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { play, isPlaying, current, toggle } = useAudioPlayer();
   const { settings, updateSetting } = useSettings();
 
+  const target = useMemo(
+    () => parseAyahRange(params.range) ?? parseAyahRange(queryAyah),
+    [params.range, queryAyah],
+  );
+  const presetSource = TAFSEER_SOURCES.find((s) => s.id === params.source)?.id;
+
+  // Legacy `/quran/2:255` (and `/surah/...`) links land on the canonical path.
+  useEffect(() => {
+    if (!params.surahId?.includes(":")) return;
+    const ref = parseRef(params.surahId);
+    setLocation(ref ? refToUrl(ref) : "/quran", { replace: true });
+  }, [params.surahId, setLocation]);
+
+  // Upgrade the old `?ayah=` form to the canonical path.
+  useEffect(() => {
+    if (!validSurah || params.range || !queryAyah) return;
+    const parsed = parseAyahRange(queryAyah);
+    if (parsed) setLocation(quranHref(id, parsed.from, parsed.to), { replace: true });
+  }, [validSurah, id, params.range, queryAyah, setLocation]);
+
   const isSurahPlaying = current?.surahId === surah?.id && isPlaying;
+
+  useEffect(() => {
+    if (!surah) return;
+    try {
+      localStorage.setItem(
+        "al-muhandis-last-quran",
+        JSON.stringify({
+          surahId: surah.id,
+          surahName: surah.nameTransliterated,
+          updatedAt: Date.now(),
+        }),
+      );
+    } catch {
+      /* storage may be unavailable */
+    }
+  }, [surah]);
+
+  // Deep-link: select the target ayah, open the study panel, scroll and
+  // highlight it (and every ayah in a range) for a few seconds.
+  useEffect(() => {
+    if (!surah || !ayahs || ayahs.length === 0 || !target) return;
+    const max = ayahs[ayahs.length - 1]?.ayahNumber ?? surah.ayahCount;
+    const first = ayahs.find((a) => a.ayahNumber === target.from);
+    if (!first) {
+      setOutOfRange({ requested: target.from, nearest: max });
+      return;
+    }
+    setOutOfRange(null);
+    setSelectedAyah(first.id);
+    setHighlight({ from: target.from, to: Math.min(target.to, max) });
+    if (presetSource) {
+      try {
+        localStorage.setItem("al-muhandis-tafseer-source", presetSource);
+      } catch {
+        /* storage may be unavailable */
+      }
+    }
+    const scrollTimer = window.setTimeout(() => {
+      document
+        .getElementById(`ayah-${target.from}`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 120);
+    const clearTimer = window.setTimeout(() => setHighlight(null), 4500);
+    return () => {
+      window.clearTimeout(scrollTimer);
+      window.clearTimeout(clearTimer);
+    };
+  }, [surah?.id, ayahs?.length, target?.from, target?.to, presetSource]);
 
   const arabicFontFamily = settings.mushafFont === "scheherazade"
     ? "'Scheherazade New', serif"
@@ -1036,7 +1139,28 @@ export default function SurahPage() {
     );
   }
 
-  if (!surah) return null;
+  if (!validSurah || surahError || !surah) {
+    const nearest = Number.isFinite(id) ? Math.min(114, Math.max(1, id)) : 1;
+    return (
+      <ReferenceNotFound
+        requested={params.surahId ?? "the Quran"}
+        detail="That surah is outside the 114 imported surahs or is not a valid number."
+        nearestHref={quranHref(nearest)}
+        nearestLabel={`Surah ${nearest}`}
+      />
+    );
+  }
+
+  if (outOfRange) {
+    return (
+      <ReferenceNotFound
+        requested={`${surah.nameTransliterated} ${surah.number}:${outOfRange.requested}`}
+        detail={`${surah.nameTransliterated} has ${surah.ayahCount} verses in the imported corpus.`}
+        nearestHref={quranHref(surah.number, outOfRange.nearest)}
+        nearestLabel={`${surah.nameTransliterated} ${surah.number}:${outOfRange.nearest}`}
+      />
+    );
+  }
 
   const handlePlaySurah = () => {
     if (!ayahs || ayahs.length === 0) return;
@@ -1155,6 +1279,14 @@ export default function SurahPage() {
             totalAyahs={surah.ayahCount}
             isSelected={selectedAyah === ayah.id}
             onSelect={() => setSelectedAyah(selectedAyah === ayah.id ? null : ayah.id)}
+            highlighted={
+              highlight !== null &&
+              ayah.ayahNumber >= highlight.from &&
+              ayah.ayahNumber <= highlight.to
+            }
+            presetTafsirSource={
+              highlight && ayah.ayahNumber === highlight.from ? presetSource : undefined
+            }
           />
         ))}
         {(!ayahs || ayahs.length === 0) && (
@@ -1167,7 +1299,7 @@ export default function SurahPage() {
       {/* Prev/Next Surah Navigation */}
       <div className="flex items-center justify-between gap-3 mt-6">
         {surah.number > 1 ? (
-          <Link href={`/quran/${surah.number - 1}`}>
+          <Link href={quranHref(surah.number - 1)}>
             <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all group">
               <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
               <span>Previous Surah</span>
@@ -1175,7 +1307,7 @@ export default function SurahPage() {
           </Link>
         ) : <div />}
         {surah.number < 114 ? (
-          <Link href={`/quran/${surah.number + 1}`}>
+          <Link href={quranHref(surah.number + 1)}>
             <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all group">
               <span>Next Surah</span>
               <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
@@ -1268,7 +1400,7 @@ export default function SurahPage() {
             {/* Full-screen Prev/Next */}
             <div className="fixed bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-3 z-10">
               {surah.number > 1 && (
-                <Link href={`/quran/${surah.number - 1}`}>
+                <Link href={quranHref(surah.number - 1)}>
                   <button onClick={() => setIsFullScreen(false)} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-card border border-border text-sm text-muted-foreground hover:text-foreground shadow-lg transition-all">
                     <ChevronLeft className="w-4 h-4" />
                     Prev
@@ -1283,7 +1415,7 @@ export default function SurahPage() {
                 Exit Full Screen
               </button>
               {surah.number < 114 && (
-                <Link href={`/quran/${surah.number + 1}`}>
+                <Link href={quranHref(surah.number + 1)}>
                   <button onClick={() => setIsFullScreen(false)} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-card border border-border text-sm text-muted-foreground hover:text-foreground shadow-lg transition-all">
                     Next
                     <ChevronRight className="w-4 h-4" />

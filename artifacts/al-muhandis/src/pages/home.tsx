@@ -1,16 +1,17 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import {
-  BookOpen, ScrollText, Search, Bookmark, TrendingUp, Moon, Tag, Settings2,
-  Flame, CalendarDays, Target, Zap, BookMarked, ShieldX, Pencil, Library, User,
-  Sparkles,
+  BookOpen, ScrollText, Search, Moon, Tag, Flame, CalendarDays, Zap,
+  BookMarked, Sparkles, ArrowRight, Clock,
 } from "lucide-react";
 import { useGetQuranSummary, useGetDailyAyah, useGetHadithSummary } from "@workspace/api-client-react";
 import { useSettings } from "@/hooks/use-settings";
 import { useQuery } from "@tanstack/react-query";
 import { loadTracker, getKhatmahPercentage, type ReadingTracker } from "@/lib/reading-tracker";
 import { PrayerTimesWidget } from "@/components/prayer-times-widget";
+import { isConsensusCollection } from "@/components/grade-badge";
+import { quranHref, hadithHref, collectionHref } from "@/lib/refs";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -25,11 +26,49 @@ interface DailyHadith {
   collectionName: string;
 }
 
+interface StatusContent {
+  surahs: number;
+  ayahs: number;
+  hadiths: number;
+  hadithCollections: number;
+  narrators: number;
+}
+
+interface LastQuran {
+  surahId: number;
+  surahName: string;
+}
+
+interface RecentHadith {
+  collectionId: string;
+  hadithNumber: string;
+  collectionName: string;
+  translation: string;
+}
+
+function readJson<T>(key: string, fallback: T): T {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "") as T;
+  } catch {
+    return fallback;
+  }
+}
+
 export default function Home() {
+  const [, navigate] = useLocation();
   const { data: quranSummary } = useGetQuranSummary();
   const { data: dailyAyah } = useGetDailyAyah();
   const { data: hadithSummary } = useGetHadithSummary();
   const { settings } = useSettings();
+  const { data: status } = useQuery<{ content: StatusContent | null }>({
+    queryKey: ["public-status"],
+    queryFn: () =>
+      fetch(`${BASE_URL}/api/status`).then((r) => {
+        if (!r.ok) throw new Error("status failed");
+        return r.json();
+      }),
+    staleTime: 5 * 60 * 1000,
+  });
   const { data: dailyHadith } = useQuery<DailyHadith>({
     queryKey: ["hadith", "daily"],
     queryFn: () => fetch(`${BASE_URL}/api/hadith/daily`).then((r) => r.json()),
@@ -37,32 +76,24 @@ export default function Home() {
   });
 
   const [tracker, setTracker] = useState<ReadingTracker | null>(null);
+  const [search, setSearch] = useState("");
+  const [lastQuran, setLastQuran] = useState<LastQuran | null>(null);
+  const [recentHadiths, setRecentHadiths] = useState<RecentHadith[]>([]);
+
   useEffect(() => {
     setTracker(loadTracker());
+    setLastQuran(readJson<LastQuran | null>("al-muhandis-last-quran", null));
+    setRecentHadiths(readJson<RecentHadith[]>("recently-viewed-hadiths", []).slice(0, 5));
   }, []);
 
+  const content = status?.content;
+  // One source of truth: /api/status for raw table totals, /api/hadith/summary
+  // for grade-aware counts. The Hadith page reads the same two endpoints.
   const stats = [
-    { label: "Surahs", value: quranSummary?.totalSurahs ?? "114", sub: `${quranSummary?.makkiSurahs ?? 86} Meccan · ${quranSummary?.madaniSurahs ?? 28} Medinan` },
-    { label: "Ayahs", value: quranSummary?.totalAyahs?.toLocaleString() ?? "6,236", sub: "Verses of Revelation" },
-    { label: "Collections", value: hadithSummary?.totalCollections ?? "9", sub: "Major Hadith Collections" },
-    { label: "Hadiths", value: hadithSummary?.totalHadiths?.toLocaleString() ?? "—", sub: "Prophetic Traditions" },
-  ];
-
-  const quickLinks = [
-    { href: "/quran", label: "Quran Reader", desc: "Read, listen, and reflect on the Holy Quran", icon: BookOpen, color: "bg-emerald-500/10 text-emerald-400", badge: null },
-    { href: "/hadith", label: "Hadith Library", desc: "Explore prophetic traditions across 9 major collections", icon: ScrollText, color: "bg-amber-500/10 text-amber-400", badge: null },
-    { href: "/search", label: "Unified Search", desc: "Search Quran, Hadith, and Tafseer simultaneously", icon: Search, color: "bg-blue-500/10 text-blue-400", badge: null },
-    { href: "/hifz", label: "Memorization", desc: "Hifz practice with guided peeking and progress", icon: Target, color: "bg-violet-500/10 text-violet-400", badge: "New" },
-    { href: "/khatmah", label: "Khatmah Planner", desc: "Complete the Quran on a structured schedule", icon: CalendarDays, color: "bg-rose-500/10 text-rose-400", badge: "New" },
-    { href: "/analytics", label: "Analytics", desc: "Reading streaks, heatmap and achievements", icon: TrendingUp, color: "bg-blue-500/10 text-blue-400", badge: null },
-    { href: "/bookmarks", label: "Bookmarks", desc: "Your saved ayahs, hadiths, and notes", icon: Bookmark, color: "bg-teal-500/10 text-teal-400", badge: null },
-    { href: "/topics", label: "Topics & Scholars", desc: "Browse by topic or explore great scholars", icon: Tag, color: "bg-orange-500/10 text-orange-400", badge: null },
-    { href: "/hadith/flashcards", label: "Hadith Flash Cards", desc: "Test your knowledge of prophetic traditions", icon: BookMarked, color: "bg-amber-500/10 text-amber-400", badge: "New" },
-    { href: "/hadith/weak", label: "Weak Hadiths", desc: "Identify common fabricated and weak narrations", icon: ShieldX, color: "bg-red-500/10 text-red-400", badge: "New" },
-    { href: "/collections", label: "My Collections", desc: "Custom playlists and curated hadith sets", icon: Library, color: "bg-indigo-500/10 text-indigo-400", badge: null },
-    { href: "/profile", label: "My Profile", desc: "Reading stats, achievements and progress", icon: User, color: "bg-pink-500/10 text-pink-400", badge: null },
-    { href: "/journal", label: "My Journal", desc: "Your personal notes and reflections", icon: Pencil, color: "bg-primary/10 text-primary", badge: null },
-    { href: "/settings", label: "Settings", desc: "Customize fonts, reciters, translations, and more", icon: Settings2, color: "bg-muted text-muted-foreground", badge: null },
+    { label: "Surahs", value: (content?.surahs ?? quranSummary?.totalSurahs ?? 114).toLocaleString() },
+    { label: "Ayahs", value: (content?.ayahs ?? quranSummary?.totalAyahs ?? 6236).toLocaleString() },
+    { label: "Hadiths", value: (content?.hadiths ?? hadithSummary?.totalHadiths ?? 0).toLocaleString() },
+    { label: "Collections", value: (content?.hadithCollections ?? hadithSummary?.totalCollections ?? 0).toLocaleString() },
   ];
 
   const arabicFontFamily = settings.mushafFont === "scheherazade"
@@ -70,10 +101,17 @@ export default function Home() {
     : "'Amiri Quran', serif";
 
   const khatmahPct = tracker ? getKhatmahPercentage(tracker) : 0;
+  const grades = hadithSummary?.gradeBreakdown;
+
+  const submitSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = search.trim();
+    if (q.length >= 2) navigate(`/search?q=${encodeURIComponent(q)}`);
+  };
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 space-y-8 pb-32">
-      {/* Hero */}
+      {/* Hero + omnibar */}
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
         <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-[#0B1220]">
           <img
@@ -95,10 +133,30 @@ export default function Home() {
               Quran and hadith study, with sources you can open. Read the Arabic,
               compare translations, and follow every citation.
             </p>
-            <div className="mt-5 flex flex-wrap items-center gap-2">
+
+            <form onSubmit={submitSearch} className="mt-5 flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#0B1220]/60" />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search or ask — try 2:255 or Bukhari 1"
+                  aria-label="Search or ask"
+                  className="w-full rounded-lg bg-[#F5F1E8] py-2.5 pl-9 pr-3 text-sm text-[#0B1220] placeholder:text-[#0B1220]/50 focus:outline-none focus:ring-2 focus:ring-[#F6C453]"
+                />
+              </div>
+              <button
+                type="submit"
+                className="rounded-lg bg-[#F6C453] px-4 py-2 text-sm font-semibold text-[#0B1220] transition-colors hover:bg-[#ffd777]"
+              >
+                Search
+              </button>
+            </form>
+
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <Link href="/quran">
-                <span className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#F6C453] px-4 py-2 text-sm font-semibold text-[#0B1220] transition-colors hover:bg-[#ffd777]">
-                  <BookOpen className="h-4 w-4" /> Read the Quran
+                <span className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#F6C453]/40 px-4 py-2 text-sm font-semibold text-[#F5F1E8] transition-colors hover:bg-white/10">
+                  <BookOpen className="h-4 w-4 text-[#F6C453]" /> Read the Quran
                 </span>
               </Link>
               <Link href="/ask-scholar">
@@ -107,19 +165,209 @@ export default function Home() {
                 </span>
               </Link>
             </div>
-            {(() => {
-              try {
-                const hijri = new Intl.DateTimeFormat("en-u-ca-islamic", { day: "numeric", month: "long", year: "numeric" }).format(new Date());
-                return <span className="mt-4 block text-xs text-[#C9BFA8]/70">{hijri}</span>;
-              } catch { return null; }
-            })()}
           </div>
         </div>
       </motion.div>
 
-      {/* Reading Streak + Khatmah progress */}
+      {/* Continue reading — Quran position + recent hadith */}
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, duration: 0.5 }}>
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">Continue Reading</h2>
+          <Link href="/bookmarks">
+            <span className="text-xs text-primary hover:underline cursor-pointer">All bookmarks</span>
+          </Link>
+        </div>
+        <div className="grid sm:grid-cols-2 gap-3">
+          <Link href={lastQuran ? quranHref(lastQuran.surahId) : "/quran"}>
+            <div className="p-4 rounded-xl border border-emerald-500/25 bg-emerald-500/5 hover:border-emerald-500/45 transition-all cursor-pointer h-full">
+              <div className="flex items-center gap-2 text-xs font-medium text-emerald-500 mb-2">
+                <BookOpen className="w-3.5 h-3.5" /> Quran
+              </div>
+              <p className="text-sm font-semibold text-foreground">
+                {lastQuran ? lastQuran.surahName : "Start with Al-Fatihah"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-1">
+                {lastQuran ? "Pick up where you left off" : "Open the reader"}
+              </p>
+            </div>
+          </Link>
+          {recentHadiths[0] ? (
+            <Link href={hadithHref(recentHadiths[0].collectionId, recentHadiths[0].hadithNumber)}>
+              <div className="p-4 rounded-xl border border-amber-500/25 bg-amber-500/5 hover:border-amber-500/45 transition-all cursor-pointer h-full">
+                <div className="flex items-center gap-2 text-xs font-medium text-amber-500 mb-2">
+                  <ScrollText className="w-3.5 h-3.5" /> Hadith
+                </div>
+                <p className="text-sm font-semibold text-foreground">
+                  {recentHadiths[0].collectionName} #{recentHadiths[0].hadithNumber}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{recentHadiths[0].translation}</p>
+              </div>
+            </Link>
+          ) : (
+            <Link href="/hadith">
+              <div className="p-4 rounded-xl border border-amber-500/25 bg-amber-500/5 hover:border-amber-500/45 transition-all cursor-pointer h-full">
+                <div className="flex items-center gap-2 text-xs font-medium text-amber-500 mb-2">
+                  <ScrollText className="w-3.5 h-3.5" /> Hadith
+                </div>
+                <p className="text-sm font-semibold text-foreground">Open the Hadith library</p>
+                <p className="text-xs text-muted-foreground mt-1">Browse the nine imported collections</p>
+              </div>
+            </Link>
+          )}
+        </div>
+        {recentHadiths.length > 1 && (
+          <div className="flex gap-3 overflow-x-auto pb-2 mt-3 no-scrollbar">
+            {recentHadiths.slice(1).map((h) => (
+              <Link key={`${h.collectionId}-${h.hadithNumber}`} href={hadithHref(h.collectionId, h.hadithNumber)}>
+                <div className="flex-shrink-0 w-60 p-3 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer">
+                  <p className="text-xs font-medium text-primary mb-1">{h.collectionName} #{h.hadithNumber}</p>
+                  <p className="text-xs text-muted-foreground leading-relaxed line-clamp-2">{h.translation}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </motion.div>
+
+      {/* Today: ayah, hadith, next prayer */}
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.5 }}>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Today</h2>
+        <div className="grid lg:grid-cols-3 gap-3">
+          {dailyAyah && (
+            <div className="lg:col-span-2 rounded-2xl border border-border bg-card p-6 relative overflow-hidden">
+              <div className="flex items-center gap-2 text-xs font-medium text-primary mb-4 uppercase tracking-wide">
+                <TrendingIcon /> Daily Ayah
+              </div>
+              <p
+                className="text-right leading-loose mb-4 text-foreground"
+                dir="rtl"
+                style={{ fontFamily: arabicFontFamily, fontSize: `${settings.arabicFontSize}px`, lineHeight: 2.2 }}
+              >
+                {dailyAyah.arabicText}
+              </p>
+              <p className="text-foreground/80 leading-relaxed" style={{ fontSize: `${settings.translationFontSize}px` }}>
+                “{dailyAyah.translation}”
+              </p>
+              <div className="flex items-center justify-between mt-4">
+                <span className="text-xs text-muted-foreground">{dailyAyah.surahName} · Verse {dailyAyah.ayahNumber}</span>
+                <Link href={quranHref(dailyAyah.surahId, dailyAyah.ayahNumber)}>
+                  <span className="text-xs text-primary hover:underline cursor-pointer">Read in context →</span>
+                </Link>
+              </div>
+            </div>
+          )}
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground mb-3 uppercase tracking-wide">
+              <Clock className="w-3.5 h-3.5" /> Next Prayer
+            </div>
+            <PrayerTimesWidget />
+          </div>
+        </div>
+
+        {dailyHadith && dailyHadith.translation && (
+          <div className="mt-3 rounded-2xl border border-border bg-card p-6 relative overflow-hidden">
+            <div className="flex items-center gap-2 text-xs font-medium text-amber-500 mb-4 uppercase tracking-wide">
+              <ScrollText className="w-3.5 h-3.5" /> Daily Hadith
+            </div>
+            {dailyHadith.arabicText && (
+              <p
+                className="text-right leading-loose mb-4 text-foreground/90"
+                dir="rtl"
+                style={{ fontFamily: arabicFontFamily, fontSize: `${Math.min(settings.arabicFontSize, 24)}px`, lineHeight: 2.2 }}
+              >
+                {dailyHadith.arabicText.slice(0, 360)}{dailyHadith.arabicText.length > 360 ? "…" : ""}
+              </p>
+            )}
+            <p className="text-foreground/80 leading-relaxed" style={{ fontSize: `${settings.translationFontSize}px` }}>
+              “{dailyHadith.translation}”
+            </p>
+            <div className="flex items-center justify-between mt-4">
+              <span className="text-xs text-muted-foreground">
+                {dailyHadith.narrator ? `Narrated by ${dailyHadith.narrator}` : dailyHadith.collectionName}
+              </span>
+              <Link href={hadithHref(dailyHadith.collectionId, dailyHadith.hadithNumber)}>
+                <span className="text-xs text-amber-500 hover:underline cursor-pointer">Read full hadith →</span>
+              </Link>
+            </div>
+          </div>
+        )}
+      </motion.div>
+
+      {/* Practice teaser (does not repeat the sidebar) */}
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.5 }}>
+        <div className="grid sm:grid-cols-3 gap-3">
+          {[
+            { href: "/hadith/flashcards", title: "Practice flashcards", desc: "Review 20 narrations and track your score", icon: BookMarked, tone: "text-amber-500 bg-amber-500/10 border-amber-500/20" },
+            { href: "/hifz", title: "Memorise a page", desc: "Guided hifz with peeking and progress", icon: Tag, tone: "text-violet-500 bg-violet-500/10 border-violet-500/20" },
+            { href: "/khatmah", title: "Continue your khatmah", desc: "A structured schedule to finish the Quran", icon: CalendarDays, tone: "text-rose-500 bg-rose-500/10 border-rose-500/20" },
+          ].map(({ href, title, desc, icon: Icon, tone }) => (
+            <Link key={href} href={href}>
+              <div className={`flex items-center gap-3 p-4 rounded-xl border ${tone} hover:opacity-90 transition-all cursor-pointer h-full`}>
+                <div className="w-9 h-9 rounded-xl bg-background/40 flex items-center justify-center shrink-0">
+                  <Icon className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-foreground">{title}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </motion.div>
+
+      {/* One source of truth: the same totals the Hadith page shows */}
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, duration: 0.5 }}>
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          {stats.map((stat) => (
+            <div key={stat.label} className="rounded-xl border border-border bg-card px-4 py-4">
+              <p className="text-2xl font-bold text-foreground tabular-nums">{stat.value}</p>
+              <p className="text-sm font-medium text-foreground mt-0.5">{stat.label}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-[11px] text-muted-foreground mt-2 text-center">
+          Totals read from <code>/api/status</code> and <code>/api/hadith/summary</code>, the same
+          endpoints the Hadith page uses.
+        </p>
+      </motion.div>
+
+      {/* Hadith grade overview */}
+      {grades && (
+        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5 }}>
+          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Hadith Authenticity Overview</h2>
+          <div className="rounded-xl border border-border bg-card p-5">
+            <div className="grid grid-cols-3 gap-4">
+              <div className="text-center">
+                <p className="text-xl font-bold text-emerald-500 tabular-nums">{grades.sahih.toLocaleString()}</p>
+                <p className="text-xs font-medium text-foreground mt-1">Sahih</p>
+                <p className="text-xs text-muted-foreground">Authentic</p>
+              </div>
+              <div className="text-center">
+                <p className="text-xl font-bold text-blue-400 tabular-nums">{grades.hasan.toLocaleString()}</p>
+                <p className="text-xs font-medium text-foreground mt-1">Hasan</p>
+                <p className="text-xs text-muted-foreground">Good</p>
+              </div>
+              <div className="text-center">
+                <p className="text-xl font-bold text-amber-500 tabular-nums">{grades.daif.toLocaleString()}</p>
+                <p className="text-xs font-medium text-foreground mt-1">Da'if</p>
+                <p className="text-xs text-muted-foreground">Weak</p>
+              </div>
+            </div>
+            {typeof grades.consensusSahih === "number" && grades.consensusSahih > 0 && (
+              <p className="text-[11px] text-muted-foreground mt-4 pt-3 border-t border-border leading-snug">
+                Bukhari and Muslim are authentic by scholarly consensus. Their{" "}
+                {grades.consensusSahih.toLocaleString()} narrations are included in the Sahih
+                total but are not per-hadith verdicts.
+              </p>
+            )}
+          </div>
+        </motion.div>
+      )}
+
+      {/* Streak + khatmah */}
       {tracker && (
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05, duration: 0.5 }}>
+        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24, duration: 0.5 }}>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div className="rounded-xl border border-border bg-card px-4 py-4 flex items-center gap-3">
               <div className="w-9 h-9 rounded-xl bg-orange-500/10 flex items-center justify-center shrink-0">
@@ -173,227 +421,26 @@ export default function Home() {
         </motion.div>
       )}
 
-      {/* Daily Ayah */}
-      {dailyAyah && (
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.5 }}>
-          <div className="rounded-2xl border border-border bg-card p-6 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-48 h-48 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/4 pointer-events-none" />
-            <div className="flex items-center gap-2 text-xs font-medium text-primary mb-4 uppercase tracking-wide">
-              <TrendingUp className="w-3.5 h-3.5" />
-              Daily Ayah
-            </div>
-            <p
-              className="text-right leading-loose mb-4 text-foreground"
-              dir="rtl"
-              style={{ fontFamily: arabicFontFamily, fontSize: `${settings.arabicFontSize}px`, lineHeight: 2.2 }}
-            >
-              {dailyAyah.arabicText}
-            </p>
-            <p className="text-muted-foreground leading-relaxed italic" style={{ fontSize: `${settings.translationFontSize}px` }}>
-              "{dailyAyah.translation}"
-            </p>
-            <div className="flex items-center justify-between mt-4">
-              <span className="text-xs text-muted-foreground">{dailyAyah.surahName} · Verse {dailyAyah.ayahNumber}</span>
-              <Link href={`/quran/${dailyAyah.surahId}?ayah=${dailyAyah.ayahNumber}`}>
-                <span className="text-xs text-primary hover:underline cursor-pointer">Read in context →</span>
-              </Link>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Prayer Times */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.5 }}>
-        <PrayerTimesWidget />
-      </motion.div>
-
-      {/* Daily Hadith */}
-      {dailyHadith && dailyHadith.translation && (
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.5 }}>
-          <div className="rounded-2xl border border-border bg-card p-6 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-40 h-40 bg-amber-500/5 rounded-full -translate-y-1/2 -translate-x-1/4 pointer-events-none" />
-            <div className="flex items-center gap-2 text-xs font-medium text-amber-500 mb-4 uppercase tracking-wide">
-              <ScrollText className="w-3.5 h-3.5" />
-              Daily Hadith
-            </div>
-            {dailyHadith.arabicText && (
-              <p
-                className="text-right leading-loose mb-4 text-foreground/90"
-                dir="rtl"
-                style={{ fontFamily: arabicFontFamily, fontSize: `${Math.min(settings.arabicFontSize, 22)}px`, lineHeight: 2.2 }}
-              >
-                {dailyHadith.arabicText.slice(0, 300)}{dailyHadith.arabicText.length > 300 ? "..." : ""}
-              </p>
-            )}
-            <p className="text-muted-foreground leading-relaxed italic" style={{ fontSize: `${settings.translationFontSize}px` }}>
-              "{dailyHadith.translation.slice(0, 220)}{dailyHadith.translation.length > 220 ? "..." : ""}"
-            </p>
-            <div className="flex items-center justify-between mt-4">
-              <span className="text-xs text-muted-foreground">
-                {dailyHadith.narrator ? `Narrated by ${dailyHadith.narrator}` : dailyHadith.collectionName}
-              </span>
-              <Link href={`/hadith/${dailyHadith.collectionId}/${dailyHadith.hadithNumber}`}>
-                <span className="text-xs text-amber-500 hover:underline cursor-pointer">Read full hadith →</span>
-              </Link>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Stats */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, duration: 0.5 }}>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {stats.map((stat) => (
-            <div key={stat.label} className="rounded-xl border border-border bg-card px-4 py-4">
-              <p className="text-2xl font-bold text-foreground">{stat.value}</p>
-              <p className="text-sm font-medium text-foreground mt-0.5">{stat.label}</p>
-              <p className="text-xs text-muted-foreground mt-1 leading-tight">{stat.sub}</p>
-            </div>
-          ))}
-        </div>
-      </motion.div>
-
-      {/* Quick Links */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.24, duration: 0.5 }}>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Explore</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {quickLinks.map(({ href, label, desc, icon: Icon, color, badge }) => (
-            <Link key={href} href={href}>
-              <div className="rounded-xl border border-border bg-card p-4 cursor-pointer hover:border-primary/40 hover:bg-accent/30 transition-all group relative overflow-hidden h-full">
-                {badge && (
-                  <span className="absolute top-3 right-3 text-xs px-2 py-0.5 rounded-full bg-primary/15 text-primary font-semibold">
-                    {badge}
-                  </span>
-                )}
-                <div className={`w-8 h-8 rounded-lg ${color} flex items-center justify-center mb-3`}>
-                  <Icon className="w-4 h-4" />
-                </div>
-                <p className="font-semibold text-foreground text-sm group-hover:text-primary transition-colors">{label}</p>
-                <p className="text-xs text-muted-foreground mt-1 leading-relaxed">{desc}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </motion.div>
-
-      {/* Recently Viewed Hadiths */}
-      {(() => {
-        try {
-          const recent = JSON.parse(localStorage.getItem("recently-viewed-hadiths") ?? "[]") as Array<{ collectionId: string; hadithNumber: string; collectionName: string; translation: string }>;
-          if (recent.length === 0) return null;
-          return (
-            <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.26, duration: 0.5 }}>
-              <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Continue Reading</h2>
-              <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
-                {recent.slice(0, 5).map((h) => (
-                  <Link key={`${h.collectionId}-${h.hadithNumber}`} href={`/hadith/${h.collectionId}/${h.hadithNumber}`}>
-                    <div className="flex-shrink-0 w-64 p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer">
-                      <p className="text-xs font-medium text-primary mb-1.5">{h.collectionName} #{h.hadithNumber}</p>
-                      <p className="text-xs text-muted-foreground leading-relaxed line-clamp-3">{h.translation}…</p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </motion.div>
-          );
-        } catch { return null; }
-      })()}
-
-      {/* Today's Study Plan */}
+      {/* Calendar observances — neutral */}
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28, duration: 0.5 }}>
-        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Today's Study Plan</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          {[
-            {
-              href: "/hadith/bukhari",
-              title: "Read Sahih Bukhari",
-              desc: "Start with the most authentic collection",
-              color: "text-emerald-400",
-              bg: "bg-emerald-500/10",
-              border: "border-emerald-500/20",
-              icon: "ب",
-            },
-            {
-              href: "/search",
-              title: "Search a Topic",
-              desc: "Explore patience, gratitude, or prayer",
-              color: "text-blue-400",
-              bg: "bg-blue-500/10",
-              border: "border-blue-500/20",
-              icon: "🔍",
-            },
-            {
-              href: "/hadith/flashcards",
-              title: "Flash Card Session",
-              desc: "Review 20 hadiths and track your score",
-              color: "text-amber-400",
-              bg: "bg-amber-500/10",
-              border: "border-amber-500/20",
-              icon: "📚",
-            },
-          ].map(({ href, title, desc, color, bg, border, icon }) => (
-            <Link key={href} href={href}>
-              <div className={`flex items-center gap-3 p-4 rounded-xl border ${border} ${bg} hover:opacity-80 transition-all cursor-pointer group`}>
-                <div className={`w-9 h-9 rounded-xl ${bg} flex items-center justify-center shrink-0 text-base font-bold ${color}`}>
-                  {icon}
-                </div>
-                <div>
-                  <p className={`text-sm font-semibold ${color}`}>{title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </motion.div>
-
-      {/* Hadith Grade Breakdown */}
-      {hadithSummary?.gradeBreakdown && (
-        <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32, duration: 0.5 }}>
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Hadith Authenticity Overview</h2>
-          <div className="rounded-xl border border-border bg-card p-5">
-            <div className="grid grid-cols-3 gap-4">
-              <div className="text-center">
-                <p className="text-xl font-bold text-emerald-500">{hadithSummary.gradeBreakdown.sahih}</p>
-                <p className="text-xs font-medium text-foreground mt-1">Sahih</p>
-                <p className="text-xs text-muted-foreground">Authentic</p>
-              </div>
-              <div className="text-center">
-                <p className="text-xl font-bold text-blue-400">{hadithSummary.gradeBreakdown.hasan}</p>
-                <p className="text-xs font-medium text-foreground mt-1">Hasan</p>
-                <p className="text-xs text-muted-foreground">Good</p>
-              </div>
-              <div className="text-center">
-                <p className="text-xl font-bold text-amber-500">{hadithSummary.gradeBreakdown.daif}</p>
-                <p className="text-xs font-medium text-foreground mt-1">Da'if</p>
-                <p className="text-xs text-muted-foreground">Weak</p>
-              </div>
-            </div>
-          </div>
-        </motion.div>
-      )}
-
-      {/* Islamic Calendar Events */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.33, duration: 0.5 }}>
         {(() => {
           const events = [
-            { name: "Muharram (Islamic New Year)", arabic: "محرم", month: 0, day: 1, color: "text-emerald-400", bg: "bg-emerald-500/10" },
-            { name: "Day of Ashura", arabic: "يوم عاشوراء", month: 0, day: 10, color: "text-blue-400", bg: "bg-blue-500/10" },
-            { name: "Mawlid al-Nabi ﷺ", arabic: "مولد النبي", month: 2, day: 12, color: "text-amber-400", bg: "bg-amber-500/10" },
-            { name: "Isra' wal-Mi'raj", arabic: "الإسراء والمعراج", month: 6, day: 27, color: "text-violet-400", bg: "bg-violet-500/10" },
-            { name: "Laylat al-Bara'ah", arabic: "ليلة البراءة", month: 7, day: 15, color: "text-teal-400", bg: "bg-teal-500/10" },
-            { name: "Ramadan Begins", arabic: "رمضان", month: 8, day: 1, color: "text-primary", bg: "bg-primary/10" },
-            { name: "Laylat al-Qadr", arabic: "ليلة القدر", month: 8, day: 27, color: "text-primary", bg: "bg-primary/15" },
-            { name: "Eid al-Fitr", arabic: "عيد الفطر", month: 9, day: 1, color: "text-rose-400", bg: "bg-rose-500/10" },
-            { name: "Arafah (Hajj)", arabic: "يوم عرفة", month: 11, day: 9, color: "text-orange-400", bg: "bg-orange-500/10" },
-            { name: "Eid al-Adha", arabic: "عيد الأضحى", month: 11, day: 10, color: "text-rose-400", bg: "bg-rose-500/10" },
+            { name: "Islamic New Year (Muharram)", arabic: "محرم", month: 0, day: 1 },
+            { name: "Ashura", arabic: "يوم عاشوراء", month: 0, day: 10 },
+            { name: "Mawlid al-Nabi ﷺ", arabic: "مولد النبي", month: 2, day: 12 },
+            { name: "Isra' and Mi'raj", arabic: "الإسراء والمعراج", month: 6, day: 27 },
+            { name: "Laylat al-Bara'ah", arabic: "ليلة البراءة", month: 7, day: 15 },
+            { name: "Ramadan begins", arabic: "رمضان", month: 8, day: 1 },
+            { name: "Laylat al-Qadr", arabic: "ليلة القدر", month: 8, day: 27 },
+            { name: "Eid al-Fitr", arabic: "عيد الفطر", month: 9, day: 1 },
+            { name: "Arafah (Hajj)", arabic: "يوم عرفة", month: 11, day: 9 },
+            { name: "Eid al-Adha", arabic: "عيد الأضحى", month: 11, day: 10 },
           ];
           const nowHijri = new Date();
-          let hijriMonth = 0;
           try {
             const hm = new Intl.DateTimeFormat("en-u-ca-islamic", { month: "numeric" }).format(nowHijri);
             const hd = new Intl.DateTimeFormat("en-u-ca-islamic", { day: "numeric" }).format(nowHijri);
-            hijriMonth = parseInt(hm) - 1;
+            const hijriMonth = parseInt(hm) - 1;
             const hijriDay = parseInt(hd);
             const upcoming = events
               .map((e) => {
@@ -405,11 +452,11 @@ export default function Home() {
               .slice(0, 3);
             return (
               <div>
-                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Upcoming Islamic Events</h2>
+                <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Dates in the Islamic Calendar</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {upcoming.map((e) => (
-                    <div key={e.name} className={`rounded-xl border border-border bg-card p-4`}>
-                      <div className={`text-xs font-semibold uppercase tracking-wide mb-2 ${e.color}`}>
+                    <div key={e.name} className="rounded-xl border border-border bg-card p-4">
+                      <div className="text-xs font-semibold uppercase tracking-wide mb-2 text-muted-foreground">
                         {e.diff === 0 ? "Today" : e.diff === 1 ? "Tomorrow" : `In ~${e.diff} days`}
                       </div>
                       <p style={{ fontFamily: "'Amiri Quran', serif", fontSize: "1.1rem" }} dir="rtl" className="text-right text-foreground mb-1">{e.arabic}</p>
@@ -417,57 +464,74 @@ export default function Home() {
                     </div>
                   ))}
                 </div>
+                <p className="text-[11px] text-muted-foreground mt-2">
+                  Calendar dates, not religious obligations. Some observances are disputed among
+                  scholars; verify before acting.
+                </p>
               </div>
             );
           } catch { return null; }
         })()}
       </motion.div>
 
-      {/* Did You Know */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35, duration: 0.5 }}>
-        {(() => {
-          const facts = [
-            { fact: "The word 'Quran' is derived from the Arabic root meaning 'to recite.' It was revealed over 23 years to the Prophet Muhammad ﷺ.", icon: "📖" },
-            { fact: "Imam al-Bukhari traveled over 1,000 miles to collect hadiths and authenticated only 7,563 out of 600,000 narrations he examined.", icon: "🕌" },
-            { fact: "Surah Al-Fatiha is the most recited chapter in the Quran — a Muslim recites it at least 17 times each day during prayer.", icon: "☀️" },
-            { fact: "Imam Muslim spent 15 years compiling Sahih Muslim. He reportedly wept while writing it out of reverence and care.", icon: "📜" },
-            { fact: "The longest verse in the Quran is Al-Baqarah 2:282, known as Ayat al-Mudayanah (the verse of debt), spanning many lines of text.", icon: "✍️" },
-            { fact: "The Nawawi Forty Hadith collection, compiled by Imam an-Nawawi, contains hadiths that cover every major aspect of Islamic practice.", icon: "🌟" },
-          ];
-          const today = new Date().getDay();
-          const fact = facts[today % facts.length]!;
-          return (
-            <div className="rounded-2xl border border-border bg-gradient-to-br from-card to-muted/10 p-5 flex items-start gap-4">
-              <span className="text-2xl shrink-0">{fact.icon}</span>
-              <div>
-                <p className="text-xs font-semibold text-primary uppercase tracking-wide mb-1">Did You Know?</p>
-                <p className="text-sm text-muted-foreground leading-relaxed">{fact.fact}</p>
-              </div>
-            </div>
-          );
-        })()}
-      </motion.div>
-
-      {/* Featured collections */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.38, duration: 0.5 }}>
+      {/* Featured collections — counts from the same summary */}
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32, duration: 0.5 }}>
         <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-4">Featured Collections</h2>
         <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
           {[
-            { id: "bukhari", name: "Sahih Bukhari", arabic: "صحيح البخاري", count: "7,563" },
-            { id: "muslim", name: "Sahih Muslim", arabic: "صحيح مسلم", count: "7,500" },
-            { id: "nawawi-40", name: "40 Hadith", arabic: "الأربعون النووية", count: "42" },
-            { id: "malik", name: "Muwatta Malik", arabic: "موطأ مالك", count: "1,720" },
-          ].map((c) => (
-            <Link key={c.id} href={`/hadith/${c.id}`}>
-              <div className="flex-shrink-0 w-44 p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer">
-                <p className="text-sm" style={{ fontFamily: arabicFontFamily }} dir="rtl">{c.arabic}</p>
-                <p className="text-xs font-semibold text-foreground mt-2">{c.name}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{c.count} hadiths</p>
-              </div>
-            </Link>
-          ))}
+            { id: "bukhari", name: "Sahih Bukhari", arabic: "صحيح البخاري" },
+            { id: "muslim", name: "Sahih Muslim", arabic: "صحيح مسلم" },
+            { id: "nawawi-40", name: "40 Hadith", arabic: "الأربعون النووية" },
+            { id: "malik", name: "Muwatta Malik", arabic: "موطأ مالك" },
+          ].map((c) => {
+            const count = hadithSummary?.collectionCounts?.[c.id];
+            return (
+              <Link key={c.id} href={collectionHref(c.id)}>
+                <div className="flex-shrink-0 w-44 p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/10 transition-all cursor-pointer">
+                  <p className="text-sm" style={{ fontFamily: arabicFontFamily }} dir="rtl">{c.arabic}</p>
+                  <p className="text-xs font-semibold text-foreground mt-2">{c.name}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {typeof count === "number" ? `${count.toLocaleString()} hadiths` : "See collection"}
+                  </p>
+                  {isConsensusCollection(c.id) && (
+                    <p className="text-[10px] text-emerald-600 dark:text-emerald-400 mt-1">Consensus-authentic</p>
+                  )}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      </motion.div>
+
+      {/* Quick jump, not a duplicate tile grid */}
+      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.36, duration: 0.5 }}>
+        <div className="rounded-2xl border border-border bg-card p-5 flex flex-wrap items-center gap-3">
+          <p className="text-sm font-semibold text-foreground flex-1 min-w-[12rem]">
+            Looking for something specific?
+          </p>
+          <Link href="/search">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg bg-primary text-primary-foreground cursor-pointer hover:opacity-90">
+              <Search className="w-3.5 h-3.5" /> Unified search
+            </span>
+          </Link>
+          <Link href="/narrators">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-border text-muted-foreground hover:text-foreground cursor-pointer">
+              Narrators <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </Link>
+          <Link href="/sources">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-border text-muted-foreground hover:text-foreground cursor-pointer">
+              Sources &amp; credits <ArrowRight className="w-3.5 h-3.5" />
+            </span>
+          </Link>
         </div>
       </motion.div>
     </div>
   );
+}
+
+/* Small local icon keeps the "Daily Ayah" header from importing the whole
+ * set of chart icons just for one trend arrow. */
+function TrendingIcon() {
+  return <Tag className="w-3.5 h-3.5" />;
 }

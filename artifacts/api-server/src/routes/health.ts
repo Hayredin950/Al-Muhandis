@@ -3,6 +3,7 @@ import { sql } from "drizzle-orm";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
   db,
+  hasGraphDatabase,
   surahsTable,
   ayahsTable,
   hadithsTable,
@@ -64,6 +65,7 @@ router.get("/status", async (_req, res) => {
     mode: usingDatabase ? "database" : "demo",
     database: usingDatabase,
     databaseConfigured: database.configured,
+    graphDatabase: hasGraphDatabase,
     databaseHealth: database,
     content,
     ai: hasOpenAI || ai.configured,

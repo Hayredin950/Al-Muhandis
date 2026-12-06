@@ -4,6 +4,7 @@ import { Link } from "wouter";
 import { Search, BookOpen, ChevronRight } from "lucide-react";
 import { useListSurahs } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
+import { quranHref } from "@/lib/refs";
 
 const JUZ_GROUPS = [
   { label: "All", value: 0 },
@@ -90,7 +91,7 @@ export default function Quran() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: Math.min(i * 0.02, 0.3), duration: 0.3 }}
               >
-                <Link href={`/quran/${surah.number}`}>
+                <Link href={quranHref(surah.number)}>
                   <div className="flex items-center gap-4 p-4 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/20 transition-all cursor-pointer group">
                     <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center text-xs font-bold shrink-0">
                       {surah.number}

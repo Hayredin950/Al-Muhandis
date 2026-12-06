@@ -29,6 +29,56 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-06 — Tasks K and L: people model, Seerah, lifespans, meeting engine
+
+**Status:** Built locally; both typechecks and both production builds pass.
+`tests/task-k.spec.ts` 9/9 and `tests/task-l.spec.ts` 11/11 pass against the
+local API + SPA proxy. Uncommitted; deployed commit is still `493f855`.
+
+**Changed**
+- **People model (Task K).** The Prophet ﷺ is a separate `PROPHET` entity in
+  `data/narrators.ts`, indexed for chain parsing but not in `NARRATOR_DB`; the
+  stale `prophet` row was removed from `narrator_stats` (99 rows). New
+  `data/people.ts` holds `PEOPLE_META`, `EXTRA_PEOPLE` (incl. the Seven Jurists
+  of Madinah), groups, dates, disputes, 15 sourced Seerah sections and the
+  three-category Isra'iliyyat article. New `routes/people.ts` serves `/api/people`,
+  `/api/seerah`, `/api/israiliyyat`, `/api/people/meeting` and
+  `/api/people/:key`. `/api/narrators/prophet` returns 404 `code:"prophet"` with
+  `seerahUrl:"/seerah"`. Companion pages show an honorific + sourced ʿadāla note
+  and no thiqa/saduq/da'if chip; every grade chip links to its grader.
+- **Client pages.** `/people`, `/people/:key`, `/seerah`, `/israiliyyat`,
+  `/timeline`, `/map`; nav links; chain root banner "Messenger of Allah ﷺ" with
+  Companion count + Seerah link; isnad-map Prophet/Companion handling.
+- **Task L.** `lib/db/sql/people.sql` + Drizzle schema add `person_dates` (14),
+  `places` (10), `person_places` (10), `edge_evidence` (2). The chains API adds
+  per-edge evidence, two lifespans and the Prophet banner; the meeting engine
+  returns a sourced window, configurable earliest-hearing age (default 5,
+  clamped) and both contemporaneity and proven-meeting positions. Verified:
+  Abu Hurayra→Prophet ﷺ possible 7–11 AH / 628–632 CE; Alqama→Umar attested;
+  Bukhari→Malik impossible; missing dates → insufficient.
+
+**Verified**
+- `pnpm --filter @workspace/api-server run typecheck` and
+  `pnpm --filter @workspace/al-muhandis run typecheck` — pass.
+- Both production builds — pass.
+- API: `/api/people` total 122 (8 tiers), `/api/seerah` 15 sections,
+  `/api/israiliyyat` 3 categories.
+- Playwright: Task K 9/9, Task L 11/11 at 390/1440px; Task H Ctrl/Cmd+K and
+  redirect checks green after a hydration wait; Task I 8/8.
+- DB: `narrator_stats` 99 rows, `narrator_hadith_links` 92,169; Task L tables
+  applied with the counts above.
+
+**Next step**
+- Secret-scan the tree, commit as `Hayredin950 <hayredin.950@gmail.com>`, push
+  `main`, wait for `/api/status` to report the new commit.
+- Add `GRAPH_DATABASE_URL` and `NARRATOR_REFRESH_TOKEN` in Vercel.
+- Live-check `/people`, `/people/bukhari`, `/seerah`, `/israiliyyat`, `/timeline`,
+  `/map`, `/narrators/umar-ibn-khattab`, `/narrators/prophet` and
+  `/hadith/bukhari/1/chains`, then run Playwright against the live URL.
+- Continue Task C, then D, A/E, B/F, G.
+
+---
+
 ## 2026-12-05 — Master Plan batch: narrator web, tafsir tabs, audio, PWA, eval
 
 **Status:** Built locally (both typechecks + both production builds pass);

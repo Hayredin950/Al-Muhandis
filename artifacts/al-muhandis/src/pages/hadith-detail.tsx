@@ -3,7 +3,7 @@ import { useParams, Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, ChevronRight, Bookmark, Pencil, Check, Trash2, Sparkles, Loader2,
-  BookOpen, Network, AlertTriangle, ChevronDown, MessageCircle, Share2,
+  BookOpen, Network, AlertTriangle, ChevronDown, MessageCircle, Share2, GitBranch,
 } from "lucide-react";
 import {
   useGetHadith,
@@ -17,8 +17,9 @@ import {
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
+import { quranHref, hadithHref, collectionHref } from "@/lib/refs";
 import { useNote } from "@/hooks/use-notes";
-import { GradeBadge, InlineGradeBadge } from "@/components/grade-badge";
+import { GradeBadge, InlineGradeBadge, GradeTrust, type GraderVerdict } from "@/components/grade-badge";
 import { IsnadMap, type IsnadData } from "@/components/isnad-map";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 
@@ -207,6 +208,8 @@ interface HadithData {
   translation: string;
   narrator: string;
   grade: string;
+  gradeDetail?: string;
+  graders?: GraderVerdict[];
   gradeReason?: string;
   gradeScholars?: Array<{ name: string; grade: string }>;
   topics?: string[];
@@ -262,6 +265,7 @@ export default function HadithDetail() {
   const { collectionId, hadithId } = useParams<{ collectionId: string; hadithId: string }>();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<DetailTab>("text");
+  const [showIsnadNote, setShowIsnadNote] = useState(false);
   const [showNote, setShowNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
   const [aiExplanation, setAiExplanation] = useState("");
@@ -430,7 +434,7 @@ export default function HadithDetail() {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center">
         <p className="text-muted-foreground text-sm">Hadith not found or failed to load.</p>
-        <Link href={`/hadith/${collectionId ?? ""}`}>
+        <Link href={collectionHref(collectionId ?? "")}>
           <button className="mt-4 text-xs text-primary hover:underline">← Back to collection</button>
         </Link>
       </div>
@@ -439,19 +443,36 @@ export default function HadithDetail() {
 
   if (!hadith) return null;
 
-  const isnadData: IsnadData | null = hadith.isnadChain
+  const chain = hadith.isnadChain as (typeof hadith.isnadChain & {
+    isnadPresent?: boolean;
+    chainCompanionOnly?: boolean;
+  }) | undefined;
+  const kgMapping = (hadith as typeof hadith & {
+    kgMapping?: {
+      kgHadithId: number;
+      kgGroupId: number;
+      method: string;
+      confidence: number;
+      verified: boolean;
+      routes: number;
+      hadiths: number;
+    } | null;
+  }).kgMapping;
+  const isnadData: IsnadData | null = chain
     ? {
-        narrators: (hadith.isnadChain.narrators ?? []) as IsnadData["narrators"],
-        overallGrade: hadith.isnadChain.overallGrade,
-        chainAnalysis: hadith.isnadChain.chainAnalysis,
-        defects: hadith.isnadChain.defects,
+        narrators: (chain.narrators ?? []) as IsnadData["narrators"],
+        overallGrade: chain.overallGrade,
+        chainAnalysis: chain.chainAnalysis,
+        defects: chain.defects,
+        isnadPresent: chain.isnadPresent,
+        chainCompanionOnly: chain.chainCompanionOnly,
       }
     : null;
 
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 pb-32">
       {/* Back navigation */}
-      <Link href={`/hadith/${collectionId ?? ""}`}>
+      <Link href={collectionHref(collectionId ?? "")}>
         <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-all group mb-5">
           <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
           {hadith.collectionName}
@@ -466,7 +487,12 @@ export default function HadithDetail() {
               <span className="text-sm text-muted-foreground font-mono bg-muted/40 px-2 py-0.5 rounded">
                 #{hadith.hadithNumber}
               </span>
-              <InlineGradeBadge grade={hadith.grade} />
+              <GradeTrust
+                grade={hadith.grade}
+                graders={hadith.graders}
+                collectionId={hadith.collectionId}
+                showGraders={false}
+              />
               {hadith.topics?.slice(0, 2).map((t) => (
                 <span key={t} className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{t}</span>
               ))}
@@ -580,19 +606,33 @@ export default function HadithDetail() {
         {activeTab === "text" && (
           <motion.div key="text" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-4">
 
-            {/* Grade details */}
-            <GradeBadge grade={hadith.grade} />
+            {/* Grade details — headline plus every named verdict */}
+            <GradeTrust
+              grade={hadith.grade}
+              gradeDetail={hadith.gradeDetail}
+              graders={hadith.graders}
+              collectionId={hadith.collectionId}
+            />
 
             {/* Grade reason — formatted scholar verdicts */}
-            {hadith.gradeReason && collectionId !== "hadeethenc" && (
+            {((hadith.graders && hadith.graders.length > 0) || hadith.gradeReason) &&
+              collectionId !== "hadeethenc" && (
               <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">Scholar Verdicts on This Chain</p>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
+                  Scholar Verdicts on This Chain
+                </p>
                 <div className="space-y-1.5">
-                  {hadith.gradeReason.split("|").map((v, i) => {
-                    const idx = v.indexOf(":");
-                    if (idx === -1) return null;
-                    const scholar = v.slice(0, idx).trim();
-                    const verdict = v.slice(idx + 1).trim();
+                  {(hadith.graders && hadith.graders.length > 0
+                    ? hadith.graders
+                    : (hadith.gradeReason ?? "")
+                        .split("|")
+                        .map((v) => {
+                          const idx = v.indexOf(":");
+                          if (idx === -1) return null;
+                          return { name: v.slice(0, idx).trim(), verdict: v.slice(idx + 1).trim() };
+                        })
+                        .filter((v): v is GraderVerdict => Boolean(v))
+                  ).map((grader, i) => {
                     const gradeColor: Record<string, string> = {
                       "Sahih": "text-emerald-400", "Hasan Sahih": "text-emerald-300",
                       "Hasan": "text-blue-400", "Daif": "text-amber-400",
@@ -600,17 +640,22 @@ export default function HadithDetail() {
                       "Daif Jiddan": "text-orange-500", "Munkar": "text-red-400",
                       "Mawdu": "text-red-500", "Matruk": "text-red-500",
                     };
-                    const color = gradeColor[verdict] ?? "text-muted-foreground";
+                    const color = gradeColor[grader.verdict] ?? "text-muted-foreground";
                     return (
-                      <div key={i} className="flex items-center gap-2 text-xs">
+                      <div key={`${grader.name}-${i}`} className="flex items-center gap-2 text-xs">
                         <div className="w-1.5 h-1.5 rounded-full bg-border shrink-0" />
-                        <span className="text-muted-foreground">{scholar}</span>
+                        <span className="text-muted-foreground">{grader.name}</span>
                         <span className="text-muted-foreground/40">—</span>
-                        <span className={cn("font-medium", color)}>{verdict}</span>
+                        <span className={cn("font-medium", color)}>{grader.verdict}</span>
                       </div>
                     );
                   })}
                 </div>
+                <p className="text-[10px] text-muted-foreground mt-3 leading-snug">
+                  Grade data sourced from the published edition behind Fawaz Ahmed's hadith
+                  database. The headline is conservative: any named weak verdict lowers it,
+                  and disagreement is shown as “Disputed” rather than flattened.
+                </p>
               </div>
             )}
 
@@ -641,7 +686,7 @@ export default function HadithDetail() {
                       {ayah.arabicText}
                     </p>
                     <p className="text-sm text-muted-foreground leading-relaxed">{ayah.translation}</p>
-                    <Link href={`/quran/${ayah.surahId}`}>
+                    <Link href={quranHref(ayah.surahId, ayah.ayahNumber)}>
                       <span className="text-xs text-primary hover:underline cursor-pointer mt-2 inline-block">
                         {ayah.surahName} · Verse {ayah.ayahNumber}
                       </span>
@@ -757,6 +802,34 @@ export default function HadithDetail() {
         {/* ── TAB: ISNAD ────────────────────────────────────────────────── */}
         {activeTab === "isnad" && (
           <motion.div key="isnad" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-4">
+            {kgMapping ? (
+              <div className="rounded-xl border border-primary/25 bg-primary/5 p-4">
+                <div className="flex items-start gap-3">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <Network className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                      Merged chain graph
+                    </p>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      This hadith maps to meaning group {kgMapping.kgGroupId} in the imported
+                      corpus ({kgMapping.method}, confidence {kgMapping.confidence.toFixed(3)}).
+                      The group holds {kgMapping.routes.toLocaleString()} routes across{" "}
+                      {kgMapping.hadiths.toLocaleString()} hadiths. Counts are computed from
+                      chains in this corpus (hadith-kg).
+                    </p>
+                    <Link
+                      href={`/hadith/${collectionId}/${hadithId}/chains`}
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90"
+                    >
+                      <GitBranch className="h-3.5 w-3.5" />
+                      Open merged chain graph
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            ) : null}
             {isnadData && isnadData.narrators.length > 0 ? (
               <IsnadMap isnad={isnadData} />
             ) : null}
@@ -766,7 +839,11 @@ export default function HadithDetail() {
               <div className="rounded-xl border border-border bg-card p-5">
                 <div className="flex items-center gap-2 mb-3">
                   <div className="w-1 h-4 rounded-full bg-primary" />
-                  <p className="text-xs font-semibold text-primary uppercase tracking-wide">Arabic Isnād Text</p>
+                  <p className="text-xs font-semibold text-primary uppercase tracking-wide">
+                    {isnadData?.isnadPresent === false
+                      ? "Arabic Text (no isnad in this collection)"
+                      : "Arabic Isnād Text"}
+                  </p>
                 </div>
                 <p className="text-right leading-loose text-muted-foreground" dir="rtl"
                   style={{ fontFamily: "'Amiri Quran', serif", fontSize: "1.1rem", lineHeight: 2.2 }}>
@@ -809,14 +886,36 @@ export default function HadithDetail() {
               );
             })()}
 
-            <div className="rounded-xl border border-border bg-card p-5">
-              <div className="flex items-center gap-2 mb-3">
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <button
+                onClick={() => setShowIsnadNote((v) => !v)}
+                className="w-full flex items-center gap-2 px-5 py-4 text-left hover:bg-accent/20 transition-all"
+                aria-expanded={showIsnadNote}
+              >
                 <div className="w-1 h-4 rounded-full bg-primary" />
-                <p className="text-xs font-semibold text-primary uppercase tracking-wide">About Isnād Science</p>
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                The isnād (chain of transmission) is the backbone of hadith authentication. Scholars spent centuries compiling biographies of every narrator — examining their character, memory, and whether they could have met their teacher — in the science known as ʿIlm al-Rijāl (narrator criticism). A break anywhere in the chain, or an unreliable narrator, affects the hadith's grade.
-              </p>
+                <p className="flex-1 text-xs font-semibold text-primary uppercase tracking-wide">
+                  About Isnād Science
+                </p>
+                <ChevronDown
+                  className={cn(
+                    "w-4 h-4 text-muted-foreground transition-transform",
+                    showIsnadNote ? "rotate-180" : "",
+                  )}
+                />
+              </button>
+              {showIsnadNote && (
+                <div className="px-5 pb-5">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    The isnād (chain of transmission) is the backbone of hadith authentication.
+                    Scholars spent centuries compiling biographies of every narrator — examining
+                    their character (<em>ʿadāla</em>) and precision (<em>ḍabṭ</em>) in the science
+                    of <em>al-Jarḥ wa al-Taʿdīl</em> — and whether they could have met their
+                    teacher. A break anywhere in the chain, or an unreliable narrator, affects the
+                    hadith's grade. The chain flows from the compiler → narrators → Companion →
+                    Prophet ﷺ.
+                  </p>
+                </div>
+              )}
             </div>
           </motion.div>
         )}
@@ -825,7 +924,36 @@ export default function HadithDetail() {
         {activeTab === "science" && (
           <motion.div key="science" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="space-y-4">
 
-            {/* Grade with full explanation */}
+            {/* This hadith's grade first, then what the grade means */}
+            <GradeTrust
+              grade={hadith.grade}
+              gradeDetail={hadith.gradeDetail}
+              graders={hadith.graders}
+              collectionId={hadith.collectionId}
+            />
+            {hadith.graders && hadith.graders.length > 0 && (
+              <div className="rounded-xl border border-border bg-card p-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="w-1 h-4 rounded-full bg-amber-500" />
+                  <p className="text-xs font-semibold text-amber-400 uppercase tracking-wide">
+                    Grading of This Hadith
+                  </p>
+                </div>
+                <div className="space-y-2">
+                  {hadith.graders.map((grader, i) => (
+                    <div key={`${grader.name}-${i}`} className="flex items-center justify-between gap-3 text-sm">
+                      <span className="text-muted-foreground text-xs">{grader.name}</span>
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded-full border border-border bg-muted/30 text-foreground">
+                        {grader.verdict}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[10px] text-muted-foreground mt-3 leading-snug">
+                  Grade data sourced from the published edition behind Fawaz Ahmed's hadith database.
+                </p>
+              </div>
+            )}
             <GradeBadge grade={hadith.grade} showExpanded />
 
             {/* Per-scholar grading panel */}
@@ -976,14 +1104,14 @@ export default function HadithDetail() {
         return (
           <div className="flex items-center justify-between gap-3 mt-6">
             {current > 1 ? (
-              <Link href={`/hadith/${collectionId ?? ""}/${current - 1}`}>
+              <Link href={hadithHref(collectionId ?? "", current - 1)}>
                 <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all group">
                   <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
                   Previous Hadith
                 </button>
               </Link>
             ) : <div />}
-            <Link href={`/hadith/${collectionId ?? ""}/${current + 1}`}>
+            <Link href={hadithHref(collectionId ?? "", current + 1)}>
               <button className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm text-muted-foreground hover:text-foreground hover:border-primary/40 transition-all group">
                 Next Hadith
                 <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />

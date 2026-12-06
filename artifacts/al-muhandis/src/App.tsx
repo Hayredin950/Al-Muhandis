@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Switch, Route, Router as WouterRouter, Link } from "wouter";
+import { Switch, Route, Router as WouterRouter, Link, useLocation, useParams } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/auth";
 import { useClerkAppearance } from "@/lib/clerk-appearance";
 import { publishableKeyFromHost } from "@clerk/react/internal";
+import { parseRef, refToUrl } from "@/lib/refs";
 const Home = lazy(() => import("@/pages/home"));
 const Quran = lazy(() => import("@/pages/quran"));
 const SurahPage = lazy(() => import("@/pages/surah"));
@@ -24,8 +25,15 @@ const HadithPage = lazy(() => import("@/pages/hadith"));
 const HadithCollection = lazy(() => import("@/pages/hadith-collection"));
 const HadithChapter = lazy(() => import("@/pages/hadith-chapter"));
 const HadithDetail = lazy(() => import("@/pages/hadith-detail"));
+const HadithChains = lazy(() => import("@/pages/hadith-chains"));
 const NarratorsPage = lazy(() => import("@/pages/narrators"));
 const NarratorPage = lazy(() => import("@/pages/narrator"));
+const PeoplePage = lazy(() => import("@/pages/people"));
+const PersonPage = lazy(() => import("@/pages/person"));
+const SeerahPage = lazy(() => import("@/pages/seerah"));
+const IsrailiyyatPage = lazy(() => import("@/pages/israiliyyat"));
+const TimelinePage = lazy(() => import("@/pages/timeline"));
+const MapPage = lazy(() => import("@/pages/map"));
 const SearchPage = lazy(() => import("@/pages/search"));
 const BookmarksPage = lazy(() => import("@/pages/bookmarks"));
 const SettingsPage = lazy(() => import("@/pages/settings"));
@@ -267,6 +275,25 @@ function RouteFallback() {
   );
 }
 
+/**
+ * Legacy `/surah/...` (and `/quran/2:255`) links redirect to the one canonical
+ * scheme. Parsing lives in lib/refs.ts so every entry point agrees.
+ */
+function LegacyQuranRedirect({ surahId, ayah }: { surahId?: string; ayah?: string }) {
+  const [, setLocation] = useLocation();
+  useEffect(() => {
+    const input = ayah ? `${surahId ?? ""}:${ayah}` : (surahId ?? "");
+    const ref = parseRef(input);
+    setLocation(ref ? refToUrl(ref) : "/quran", { replace: true });
+  }, [surahId, ayah, setLocation]);
+  return <RouteFallback />;
+}
+
+function LegacySurahRoute({ withAyah = false }: { withAyah?: boolean }) {
+  const params = useParams<{ surahId?: string; ayah?: string }>();
+  return <LegacyQuranRedirect surahId={params.surahId} ayah={withAyah ? params.ayah : undefined} />;
+}
+
 function Router() {
   return (
     <Suspense fallback={<RouteFallback />}>
@@ -282,7 +309,12 @@ function Router() {
         </Layout>
       )} />
       <Route path="/quran" component={() => <Layout><AudioPlayerProvider><Quran /><AudioPlayer /></AudioPlayerProvider></Layout>} />
+      <Route path="/quran/:surahId/:range/tafsir/:source" component={() => <Layout><AudioPlayerProvider><SurahPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
+      <Route path="/quran/:surahId/:range" component={() => <Layout><AudioPlayerProvider><SurahPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/quran/:surahId" component={() => <Layout><AudioPlayerProvider><SurahPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
+      {/* Legacy links: /surah/2, /surah/2/255, /surah/2:255, /quran/2:255 */}
+      <Route path="/surah/:surahId/:ayah" component={() => <LegacySurahRoute withAyah />} />
+      <Route path="/surah/:surahId" component={() => <LegacySurahRoute />} />
       <Route path="/hadith" component={() => <Layout><AudioPlayerProvider><HadithPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hadeethenc" component={() => <Layout><HadeethEncPage /></Layout>} />
       <Route path="/hadeethenc/:categoryId" component={() => <Layout><HadeethEncCategoryPage /></Layout>} />
@@ -292,9 +324,16 @@ function Router() {
       <Route path="/journal" component={() => <Layout><HadithJournalPage /></Layout>} />
       <Route path="/hadith/:collectionId" component={() => <Layout><AudioPlayerProvider><HadithCollection /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hadith/:collectionId/chapter/:chapterId" component={() => <Layout><AudioPlayerProvider><HadithChapter /><AudioPlayer /></AudioPlayerProvider></Layout>} />
+      <Route path="/hadith/:collectionId/:hadithId/chains" component={() => <Layout><HadithChains /></Layout>} />
       <Route path="/hadith/:collectionId/:hadithId" component={() => <Layout><AudioPlayerProvider><HadithDetail /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/narrators" component={() => <Layout><NarratorsPage /></Layout>} />
       <Route path="/narrators/:narratorId" component={() => <Layout><NarratorPage /></Layout>} />
+      <Route path="/people" component={() => <Layout><PeoplePage /></Layout>} />
+      <Route path="/people/:key" component={() => <Layout><PersonPage /></Layout>} />
+      <Route path="/seerah" component={() => <Layout><SeerahPage /></Layout>} />
+      <Route path="/israiliyyat" component={() => <Layout><IsrailiyyatPage /></Layout>} />
+      <Route path="/timeline" component={() => <Layout><TimelinePage /></Layout>} />
+      <Route path="/map" component={() => <Layout><MapPage /></Layout>} />
       <Route path="/search" component={() => <Layout><SearchPage /></Layout>} />
       <Route path="/bookmarks" component={() => <Layout><BookmarksPage /></Layout>} />
       <Route path="/topics/:topicId" component={() => <Layout><TopicDetailPage /></Layout>} />
@@ -303,6 +342,7 @@ function Router() {
       <Route path="/sources" component={() => <Layout><SourcesPage /></Layout>} />
       <Route path="/ask-scholar" component={() => <Layout><AskScholar /></Layout>} />
       <Route path="/mushaf" component={() => <Layout><AudioPlayerProvider><MushafPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
+      <Route path="/mushaf/page/:pageNumber" component={() => <Layout><AudioPlayerProvider><MushafPage /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hifz" component={() => <Layout><HifzPage /></Layout>} />
       <Route path="/hifz/:surahNumber" component={() => <Layout><HifzPage /></Layout>} />
       <Route path="/khatmah" component={() => <Layout><KhatmahPage /></Layout>} />

@@ -2,7 +2,9 @@ import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
 import { ScrollText, ChevronRight, ShieldCheck, ShieldAlert, ShieldX, AlertCircle, HelpCircle, TriangleAlert, BookMarked, Shuffle } from "lucide-react";
 import { useListHadithCollections, useGetHadithSummary } from "@workspace/api-client-react";
+import { isConsensusCollection } from "@/components/grade-badge";
 import { cn } from "@/lib/utils";
+import { hadithHref, collectionHref } from "@/lib/refs";
 
 const GRADE_CONFIG = [
   {
@@ -155,6 +157,7 @@ interface GradeSummary {
   mursal?: number;
   munqati?: number;
   shadh?: number;
+  consensusSahih?: number;
 }
 
 // Map GRADE_CONFIG key → URL-safe grade string
@@ -184,7 +187,7 @@ export default function HadithPage() {
 
   const goRandom = () => {
     const r = RANDOM_POOL[Math.floor(Math.random() * RANDOM_POOL.length)];
-    navigate(`/hadith/${r.collectionId}/${r.hadithNumber}`);
+    navigate(hadithHref(r.collectionId, r.hadithNumber));
   };
 
   return (
@@ -247,6 +250,9 @@ export default function HadithPage() {
             </div>
             <p className="text-[11px] text-muted-foreground mt-2 text-center">
               Counts are taken from the {summary?.totalHadiths?.toLocaleString() ?? "imported"} narrations currently in the corpus, not from estimates. “—” means zero rows carry that grade. Ḥasan Ṣaḥīḥ and Ḍaʿīf Jiddan are derived from each narration's preserved grading text.
+              {typeof grades?.consensusSahih === "number" && grades.consensusSahih > 0 && (
+                <> Bukhari and Muslim are authentic by scholarly consensus; their {grades.consensusSahih.toLocaleString()} narrations are included in the Ṣaḥīḥ total but are not per-hadith verdicts.</>
+              )}
             </p>
           </div>
         )}
@@ -319,9 +325,10 @@ export default function HadithPage() {
                 "Sahih": "text-emerald-500 bg-emerald-500/10",
                 "Hasan": "text-blue-400 bg-blue-500/10",
                 "Mixed": "text-amber-400 bg-amber-500/10",
-                "Unknown": "text-muted-foreground bg-muted/40",
               };
-              const gc = (col as { grade?: string }).grade ?? "Unknown";
+              const gc = (col as { grade?: string }).grade ?? "";
+              const consensus = isConsensusCollection(col.id);
+              const count = summary?.collectionCounts?.[col.id] ?? col.totalHadiths;
               return (
                 <motion.div
                   key={col.id}
@@ -329,7 +336,7 @@ export default function HadithPage() {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.06, duration: 0.35 }}
                 >
-                  <Link href={`/hadith/${col.id}`}>
+                  <Link href={collectionHref(col.id)}>
                     <div className="flex items-center gap-4 p-5 rounded-xl border border-border bg-card hover:border-primary/40 hover:bg-accent/20 transition-all cursor-pointer group">
                       <div className="w-11 h-11 rounded-xl bg-amber-500/10 flex items-center justify-center shrink-0">
                         <p className="text-amber-400 font-bold text-lg" style={{ fontFamily: "'Amiri Quran', serif" }}>
@@ -340,13 +347,17 @@ export default function HadithPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="font-semibold text-sm text-foreground group-hover:text-primary transition-colors">{col.name}</p>
                           <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">{col.era}</span>
-                          {gc && (
+                          {consensus ? (
+                            <span className="text-xs px-2 py-0.5 rounded-full font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-500/10">
+                              Collection-level: authentic by scholarly consensus
+                            </span>
+                          ) : gc && gc !== "Unknown" ? (
                             <span className={cn("text-xs px-2 py-0.5 rounded-full font-medium", gradeColor[gc] ?? "text-muted-foreground bg-muted")}>
                               {gc}
                             </span>
-                          )}
+                          ) : null}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">{col.author} · {col.totalHadiths.toLocaleString()} hadiths</p>
+                        <p className="text-xs text-muted-foreground mt-0.5">{col.author} · {count.toLocaleString()} hadiths</p>
                         <p className="text-xs text-muted-foreground mt-1 truncate">{col.description}</p>
                       </div>
                       <div className="flex items-center gap-3 shrink-0">

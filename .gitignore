@@ -62,3 +62,11 @@ Thumbs.db
 .env.*
 !.env.example
 
+
+# Local test/import artifacts
+scripts/__pycache__/
+test-results/
+playwright-report/
+/tmp/
+kg-graph/
+*.tsv

@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Mic, MicOff, X, Loader2, Search } from "lucide-react";
 import { Link } from "wouter";
 import { cn } from "@/lib/utils";
+import { quranHref } from "@/lib/refs";
 import { useListSurahs } from "@workspace/api-client-react";
 
 interface MatchResult {
@@ -259,7 +260,7 @@ export function VoiceSearch({ onClose }: VoiceSearchProps) {
           {results.length > 0 && (
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-2">
               {results.map((r) => (
-                <Link key={r.surahNumber} href={`/quran/${r.surahNumber}`} onClick={onClose}>
+                <Link key={r.surahNumber} href={quranHref(r.surahNumber)} onClick={onClose}>
                   <div className="flex items-center gap-3 p-3 rounded-xl border border-border hover:border-primary/40 hover:bg-accent/20 transition-all cursor-pointer group">
                     <div className="w-9 h-9 rounded-full bg-primary/10 text-primary text-xs font-bold flex items-center justify-center shrink-0">
                       {r.surahNumber}

@@ -5,6 +5,7 @@ import { motion } from "framer-motion";
 import { ChevronLeft, ChevronRight, Search, Loader2, BookOpen, Tag, Sparkles, MessageCircle } from "lucide-react";
 import { TOPICS, type TopicDef } from "./topics";
 import { cn } from "@/lib/utils";
+import { hadithHref, collectionHref } from "@/lib/refs";
 
 const BASE_URL = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -193,7 +194,7 @@ export default function TopicDetailPage() {
               </div>
               <div className="flex flex-wrap gap-1.5 mt-3">
                 {topic.collections.map((c) => (
-                  <Link key={c} href={`/hadith/${c}`}>
+                  <Link key={c} href={collectionHref(c)}>
                     <span className="text-xs px-2 py-0.5 rounded-full bg-background/30 text-muted-foreground hover:text-foreground transition-all cursor-pointer capitalize">
                       {c.replace("-", " ")}
                     </span>
@@ -278,7 +279,7 @@ export default function TopicDetailPage() {
             {hadiths.map((hadith, i) => {
               const colId = hadith.collectionId;
               const hadithNum = hadith.hadithNumber;
-              const href = `/hadith/${colId}/${hadithNum}`;
+              const href = hadithHref(colId, hadithNum);
               const colName = hadith.collectionName ?? hadith.collectionname ?? colId;
               return (
                 <motion.div key={`${colId}-${hadithNum}-${i}`} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03 }}>

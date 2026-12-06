@@ -90,10 +90,17 @@ export interface Reciter {
   language: string;
 }
 
+export type HadithSummaryCollectionCounts = { [key: string]: number };
+
 export type HadithSummaryGradeBreakdown = {
   sahih: number;
+  consensusSahih?: number;
+  sahihPerHadith?: number;
+  consensusTotal?: number;
   hasan: number;
+  hasanSahih?: number;
   daif: number;
+  daifJiddan?: number;
   munkar?: number;
   mawdu?: number;
   unknown?: number;
@@ -103,6 +110,7 @@ export interface HadithSummary {
   totalCollections: number;
   totalHadiths: number;
   totalNarrators: number;
+  collectionCounts?: HadithSummaryCollectionCounts;
   gradeBreakdown: HadithSummaryGradeBreakdown;
 }
 

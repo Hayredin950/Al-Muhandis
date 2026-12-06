@@ -5,11 +5,13 @@
  * Al-Muhandis Islamic Intelligence Platform API
  * OpenAPI spec version: 0.1.0
  */
+import type { HadithSummaryCollectionCounts } from "./hadithSummaryCollectionCounts";
 import type { HadithSummaryGradeBreakdown } from "./hadithSummaryGradeBreakdown";
 
 export interface HadithSummary {
   totalCollections: number;
   totalHadiths: number;
   totalNarrators: number;
+  collectionCounts?: HadithSummaryCollectionCounts;
   gradeBreakdown: HadithSummaryGradeBreakdown;
 }

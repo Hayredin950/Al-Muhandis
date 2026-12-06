@@ -136,6 +136,44 @@ Documents (PDF, EPUB, Markdown), audio and video for khutbah, dawah, lectures an
 
 Clerk auth; bookmarks, notes and journal; editorial admin panel; Arabic, English and Amharic interface (RTL-first); PWA with offline Quran and saved items; accessibility checks; privacy-minimal analytics; prayer times widget.
 
+### J. Madhhabs and comparative fiqh
+
+**Why.** Fiqh questions are where people most need to see that qualified scholarship differs, and where the app is most tempted to invent an answer. A sourced madhhab module replaces the unsourced AI fiqh panel with published text. It is an editorial project measured in years, so it ships as a coverage-tracked learning path, never as “every masalah answered”.
+
+**User sees.** A learning path from foundations to masalah pages:
+
+0. **Foundations** — what a madhhab is; why scholars differ (sources, usul, transmission, region); how the schools formed.
+1. **History** — founders, students and key scholars; spread by region; relations between schools; the lost schools (Awza'i, Thawri, Laythi, Zahiri, Jariri) and why they faded.
+2. **The four schools** — Hanafi, Maliki, Shafi'i, Hanbali, each with its core texts and principles.
+3. **Fiqh tracks** — beginner (purity, prayer, fasting, zakat, hajj), intermediate (transactions, family), advanced (usul al-fiqh, qawa'id fiqhiyya, maqasid).
+4. **Masalah pages** — one per question: the question, then points of agreement, then a ruling per school side by side.
+
+**Masalah page.** The question, the agreed points, then each school's ruling. Every ruling carries its evidence (ayah, hadith with grade, Companion report, ijma', qiyas), its source (book, chapter, page), and the reason for the difference (*sabab al-ikhtilaf*). A **My madhhab** setting shows the chosen school first without hiding the others. The app never declares one view correct and links to **ask a qualified scholar**.
+
+**Built from (verify licence and edition before ingestion).**
+
+- **Bidat al-Mujtahid** (Ibn Rushd) — the skeleton, because it explains why the schools differ.
+- **Mukhtasars:** al-Quduri (Hanafi), Risalat Ibn Abi Zayd (Maliki), Minhaj al-Talibin (Shafi'i), Umdat al-Fiqh (Hanbali).
+- **Deeper comparison:** al-Mughni (Hanbali) and al-Majmu' (Shafi'i).
+- **al-Mawsu'a al-Fiqhiyya** (Kuwait) — large comparative-fiqh encyclopedia; Dorar may host a copy (verify).
+- **IslamHouse and HadeethEnc** — fiqh books and hadith explanations.
+- **Open Arabic texts:** OpenITI or Shamela for classical texts.
+- Modern English translations are usually copyrighted: link out or obtain permission.
+
+**Data model additions.** `madhhabs`, `madhhab_works`, `fiqh_tracks`, `fiqh_topics`, `masail`, `masala_positions`, `masala_evidence`, `ikhtilaf_reasons`, `masala_reviews`, `coverage_snapshots`. Every row stores source, edition, version, licence, citation and `is_ai`. An unreviewed row is labelled Demo/Unreviewed, never authoritative.
+
+**Coverage, not estimates.** Coverage per track = reviewed masail with at least two school positions and cited evidence ÷ the published target catalogue. Start at 0% and show the real number. Never publish an estimated total.
+
+**Cross-links.** Each hadith page gets “Used in these masail”; ayat al-ahkam link to their masail; chains, grades and narrators feed each masalah's evidence section.
+
+**AI role.** Retrieval and summary over fiqh text it actually retrieved, with numbered citations. It writes no new rulings. If nothing sourced matches, the answer is “No sourced answer; ask a scholar.”
+
+**School scope.** Phase 1 is the four Sunni schools. The Zaydi, Ja'fari and Ibadi schools are real traditions; if included, each gets its own sources, its own scholars and the same neutral layout in a later opt-in phase, with no correctness claim. “Ahl al-Hadith”/Salafi approaches are noted as a methodological position, presented the same way.
+
+**Review gate.** Every masalah needs a named qualified second reviewer and a review date before it moves from Demo/Unreviewed to Verified. This is the slowest and most important step.
+
+**Done when.** The foundations and history articles are reviewed and cited; the four school pages exist; the first 20 worship masail are reviewed with per-school evidence and reasons; coverage renders from data; **My madhhab** reorders without hiding; and AI returns “No sourced answer” when retrieval finds nothing.
+
 ## 7. Data model additions
 
 - narrators, narrator\_links (teacher to student), aqwal (jarh wa ta'dil), critics, tabaqat, chains, chain\_links, meaning\_groups
@@ -145,6 +183,7 @@ Clerk auth; bookmarks, notes and journal; editorial admin panel; Arabic, English
 - tts\_cache (text hash, voice, file)
 - library\_items, media\_assets, transcripts (with timestamps)
 - search\_feedback, eval\_questions
+- madhhabs, madhhab\_works, fiqh\_tracks, fiqh\_topics, masail, masala\_positions, masala\_evidence, ikhtilaf\_reasons, masala\_reviews, coverage\_snapshots
 
 Rule: every content row stores source, edition, version, licence and is\_ai.
 
@@ -205,6 +244,10 @@ Upload and moderation; viewers; transcripts; licence flags; IslamHouse content i
 ### Phase 8 — Launch and growth
 
 PWA polish, i18n review, accessibility audit, store listing decision, partner badge only after the listing is live.
+
+### Phase 9 — Madhhabs and comparative fiqh (editorial, multi-year, parallel)
+
+Start once the hadith and Quran evidence surfaces are stable. Phase 9a: foundations and history articles from reviewed sources. Phase 9b: the four school pages and the first 20 worship masail from Bidayat al-Mujtahid plus the four mukhtasars. Phase 9c: remaining worship, transactions and family. Phase 9d: usul, qawa'id and maqasid. Phase 9e: AI retrieval over the reviewed fiqh corpus only. Each masalah is Verified only after a named second reviewer signs it off; coverage is a measured percentage, never an estimate.
 
 Phases 3 and 4 can run in parallel with 1 and 2 when a second contributor joins.
 

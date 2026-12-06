@@ -27,9 +27,11 @@ import {
   BookMarked,
   ShieldAlert,
   Users,
+  MapPin,
 } from "lucide-react";
 import { useTheme } from "@/components/theme-provider";
 import { DataModeBanner } from "@/components/data-mode-banner";
+import { GlobalSearch } from "@/components/global-search";
 import { cn } from "@/lib/utils";
 import { Show, UserButton, clerkEnabled } from "@/lib/auth";
 import { useAdminStatus } from "@/lib/admin";
@@ -65,6 +67,7 @@ const NAV_SECTIONS: Array<{ id: string; label: string; items: NavItem[] }> = [
     items: [
       { href: "/hadith", label: "Hadith", icon: ScrollText },
       { href: "/narrators", label: "Narrators", icon: Users },
+      { href: "/people", label: "People", icon: Users },
       { href: "/collections", label: "Collections", icon: Library },
       { href: "/hadith/flashcards", label: "Flash Cards", icon: BookMarked },
       { href: "/hadith/weak", label: "Weak Narrations", icon: ShieldAlert },
@@ -74,8 +77,11 @@ const NAV_SECTIONS: Array<{ id: string; label: string; items: NavItem[] }> = [
     id: "discover",
     label: "Discover",
     items: [
-      { href: "/search", label: "Search", icon: Search },
+      // Search lives in the global header/omnibar (Task H), not in this group.
       { href: "/topics", label: "Topics", icon: Tag },
+      { href: "/seerah", label: "Seerah", icon: BookOpen },
+      { href: "/timeline", label: "Timeline", icon: CalendarDays },
+      { href: "/map", label: "Map", icon: MapPin },
       { href: "/ask-scholar", label: "Ask Scholar", icon: Sparkles },
     ],
   },
@@ -488,6 +494,7 @@ function UserSection({
 export function Layout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const { openId, toggle } = useAccordionState(location);
   const prevLocation = useRef("/");
 
@@ -499,6 +506,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMobileOpen(false);
+    setSearchOpen(false);
   }, [location]);
 
   return (
@@ -541,6 +549,14 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </Link>
         <div className="flex items-center gap-2">
+          <button
+            onClick={() => setSearchOpen(true)}
+            aria-label="Search"
+            data-testid="mobile-search-button"
+            className="rounded-lg p-2 transition-all hover:bg-sidebar-accent"
+          >
+            <Search className="h-4 w-4 text-sidebar-foreground" />
+          </button>
           <Show when="signed-in">
             <AccountButton />
           </Show>
@@ -585,9 +601,29 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
+      {/* Mobile full-screen search */}
+      <AnimatePresence>
+        {searchOpen && (
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 12 }}
+            className="fixed inset-0 z-[60] bg-background md:hidden"
+          >
+            <GlobalSearch mobile onClose={() => setSearchOpen(false)} />
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Main content */}
       <main className="flex-1 overflow-auto pt-14 md:ml-64 md:pt-0">
         <DataModeBanner />
+        {/* Global search on every desktop page (Task H) */}
+        <div className="sticky top-0 z-30 hidden border-b border-border bg-background/85 backdrop-blur-md md:block">
+          <div className="mx-auto max-w-6xl px-6 py-2">
+            <GlobalSearch />
+          </div>
+        </div>
         {children}
       </main>
     </div>
