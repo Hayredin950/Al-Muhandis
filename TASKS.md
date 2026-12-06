@@ -465,7 +465,7 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 
 ### T-033 — Trust and polish pass (Task C)
 
-**Status:** Done (2026-12-06, commit `42202df`)
+**Status:** Done (2026-12-06, commit `22b7ab7`)
 **Done**
 - `ayahs.footnotes` added (SQL + Drizzle), `scripts/src/backfill-quran-footnotes.ts`
   stored **1,613 notes** from the same QuranEnc edition; the seeder now writes

@@ -31,7 +31,7 @@ screen. Read that before touching code.
 
 ## 2026-12-06 (evening) — Task C complete: reader polish, sourced related verses
 
-**Status:** Task C code and tests are complete locally; commit `42202df`; live
+**Status:** Task C code and tests are complete locally; commit `22b7ab7`; live
 re-check after the Vercel deploy.
 
 **Changed**
