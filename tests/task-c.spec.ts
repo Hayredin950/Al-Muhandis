@@ -35,3 +35,53 @@ test.describe("Task C — Quran footnotes", () => {
     expect(mainText).not.toMatch(/\[\d+\]/);
   });
 });
+
+test.describe("Task C — one source of truth", () => {
+  test("home and Hadith page show the same corpus total", async ({ page, request }) => {
+    const status = await (await request.get("/api/status")).json();
+    const summary = await (await request.get("/api/hadith/summary")).json();
+    expect(summary.totalHadiths).toBe(status.content.hadiths);
+
+    const formatted = Number(status.content.hadiths).toLocaleString("en-US");
+    await page.goto("/");
+    await expect(page.getByText(formatted, { exact: false }).first()).toBeVisible();
+    await page.goto("/hadith");
+    await expect(
+      page.getByText(new RegExp(`${formatted.replace(/,/g, ",")}\\s+prophetic traditions`)),
+    ).toBeVisible();
+  });
+
+  test("consensus collections are labelled at collection level, never Unknown", async ({ page }) => {
+    await page.goto("/hadith");
+    const bukhari = page.getByRole("link", { name: /Sahih al-Bukhari/i }).first();
+    await expect(bukhari).toBeVisible();
+    await expect(bukhari.getByText(/Collection-level: authentic by scholarly consensus/i)).toBeVisible();
+    await expect(bukhari.getByText(/^Unknown$/)).toHaveCount(0);
+
+    const muslim = page.getByRole("link", { name: /Sahih Muslim/i }).first();
+    await expect(muslim.getByText(/Collection-level: authentic by scholarly consensus/i)).toBeVisible();
+  });
+
+  test("mushaf juz comes from the page and matches the surah list", async ({ page }) => {
+    await page.goto("/mushaf/page/50");
+    await expect(page.getByText(/Madani Mushaf · Page 50/i).first()).toBeVisible();
+    await expect(page.getByText(/^Juz 3$/).first()).toBeVisible();
+    await expect(page.getByText(/Ali 'Imran/i).first()).toBeVisible();
+
+    await page.goto("/mushaf/page/151");
+    await expect(page.getByText(/Madani Mushaf · Page 151/i).first()).toBeVisible();
+    await expect(page.getByText(/^Juz 8$/).first()).toBeVisible();
+    await expect(page.getByText(/Al-A'raf/i).first()).toBeVisible();
+  });
+
+  test("disputed Sunan Abu Dawud verdicts name each grader", async ({ page }) => {
+    for (const number of [10, 19]) {
+      await page.goto(`/hadith/abu-dawud/${number}`);
+      await expect(page.getByText(/Disputed/i).first()).toBeVisible();
+      await expect(page.getByRole("link", { name: "Al-Albani" })).toBeVisible();
+      await expect(page.getByText(/Muhammad Muhyi Al-Din Abdul Hamid/i).first()).toBeVisible();
+      await expect(page.getByText(/Munkar/i).first()).toBeVisible();
+      await expect(page.getByText(/Daif/i).first()).toBeVisible();
+    }
+  });
+});

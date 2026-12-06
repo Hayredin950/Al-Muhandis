@@ -32,19 +32,19 @@ const JUZ_STARTS: Record<number, string> = {
 };
 
 const SURAHS_WITH_KNOWN_JUZ: Record<number, number> = {
-  1: 1, 2: 1, 3: 4, 4: 5, 5: 7, 6: 8, 7: 9, 8: 10, 9: 11,
-  10: 11, 11: 12, 12: 12, 13: 13, 14: 13, 15: 14, 16: 14, 17: 15, 18: 15,
-  19: 16, 20: 16, 21: 17, 22: 17, 23: 18, 24: 18, 25: 19, 26: 19, 27: 20,
-  28: 20, 29: 21, 30: 21, 31: 21, 32: 21, 33: 22, 34: 22, 35: 22, 36: 23,
-  37: 23, 38: 23, 39: 24, 40: 24, 41: 25, 42: 25, 43: 25, 44: 25, 45: 26,
-  46: 26, 47: 26, 48: 26, 49: 27, 50: 27, 51: 27, 52: 27, 53: 27, 54: 27,
-  55: 27, 56: 27, 57: 28, 58: 28, 59: 28, 60: 28, 61: 28, 62: 28, 63: 28,
+  1: 1, 2: 1, 3: 3, 4: 4, 5: 6, 6: 7, 7: 8, 8: 9, 9: 10,
+  10: 11, 11: 11, 12: 12, 13: 13, 14: 13, 15: 14, 16: 14, 17: 15, 18: 15,
+  19: 16, 20: 16, 21: 17, 22: 17, 23: 18, 24: 18, 25: 18, 26: 19, 27: 19,
+  28: 20, 29: 20, 30: 21, 31: 21, 32: 21, 33: 21, 34: 22, 35: 22, 36: 22,
+  37: 23, 38: 23, 39: 23, 40: 24, 41: 24, 42: 25, 43: 25, 44: 25, 45: 25,
+  46: 26, 47: 26, 48: 26, 49: 26, 50: 26, 51: 26, 52: 27, 53: 27, 54: 27,
+  55: 27, 56: 27, 57: 27, 58: 28, 59: 28, 60: 28, 61: 28, 62: 28, 63: 28,
   64: 28, 65: 28, 66: 28, 67: 29, 68: 29, 69: 29, 70: 29, 71: 29, 72: 29,
   73: 29, 74: 29, 75: 29, 76: 29, 77: 29, 78: 30, 79: 30, 80: 30, 81: 30,
   82: 30, 83: 30, 84: 30, 85: 30, 86: 30, 87: 30, 88: 30, 89: 30, 90: 30,
   91: 30, 92: 30, 93: 30, 94: 30, 95: 30, 96: 30, 97: 30, 98: 30, 99: 30,
-  100: 30, 101: 30, 102: 30, 103: 30, 104: 30, 105: 30, 106: 30, 107: 30,
-  108: 30, 109: 30, 110: 30, 111: 30, 112: 30, 113: 30, 114: 30,
+  100: 30, 101: 30, 102: 30, 103: 30, 104: 30, 105: 30, 106: 30, 107: 30, 108: 30,
+  109: 30, 110: 30, 111: 30, 112: 30, 113: 30, 114: 30,
 };
 
 const MUSHAF_STYLES = [
@@ -158,6 +158,13 @@ export default function MushafPage() {
   const { data: ayahs, isLoading } = useListAyahs(selectedSurah);
 
   const activeSurah = surahs?.find((s) => s.number === selectedSurah);
+  // The page's first verse is the most accurate juz source; fall back to the
+  // surah's opening juz when the page payload is not loaded yet.
+  const displayJuz =
+    pageData?.verses?.[0]?.juzNumber ||
+    SURAHS_WITH_KNOWN_JUZ[activeSurah?.number ?? 0] ||
+    activeSurah?.juzNumber ||
+    1;
 
   const arabicFontFamily =
     settings.mushafFont === "scheherazade" ? "'Scheherazade New', serif" :
@@ -590,7 +597,7 @@ export default function MushafPage() {
             {activeSurah && (
               <>
                 <span className="text-xs text-muted-foreground hidden md:block px-1">
-                  Juz {SURAHS_WITH_KNOWN_JUZ[activeSurah.number] ?? activeSurah.juzNumber}
+                  Juz {displayJuz}
                 </span>
                 <button
                   onClick={handlePlaySurah}
@@ -684,7 +691,7 @@ export default function MushafPage() {
                     <span>·</span>
                     <span>{activeSurah.ayahCount} Verses</span>
                     <span>·</span>
-                    <span>Juz {SURAHS_WITH_KNOWN_JUZ[activeSurah.number] ?? activeSurah.juzNumber}</span>
+                    <span>Juz {displayJuz}</span>
                   </div>
                   <Link href={`/hifz/${activeSurah.number}`}>
                     <button className="mt-2 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-violet-500/10 text-violet-400 text-xs font-medium hover:bg-violet-500/20 transition-all border border-violet-500/20">

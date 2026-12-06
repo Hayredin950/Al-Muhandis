@@ -41,11 +41,13 @@ built and tested locally.
 - **Deploy:** live `/api/status` reports `54134bf`. Live Task K pages/APIs are
   green (`/people` 122, `/api/seerah` 15, `/api/israiliyyat`, Prophet 404,
   meeting engine).
-- **Task C (footnotes):** added `ayahs.footnotes` (`lib/db/sql/quran-footnotes.sql`
-  + Drizzle), a backfill script, and `TranslationWithFootnotes`. Backfilled
-  **1,613 notes**. The reader shows a numbered superscript with a note panel;
-  mushaf, search, related/hadith ayahs and hifz strip markers.
-  `tests/task-c.spec.ts` 2/2.
+- **Task C (footnotes, totals, juz):** added `ayahs.footnotes`
+  (`lib/db/sql/quran-footnotes.sql` + Drizzle), a backfill script, and
+  `TranslationWithFootnotes`; backfilled **1,613 notes**. Home and `/hadith`
+  show the same total; Bukhari/Muslim consensus labels and Abu Dawud #10/#19
+  disputed verdicts are tested; the mushaf juz map was off by one and now
+  derives from the page's first verse (Ali 'Imran 3, Al-A'raf 8).
+  `tests/task-c.spec.ts` 6/6.
 
 **Blocked (needs the Vercel dashboard)**
 - Live chain evidence still returns `503 graph-not-imported`: the production

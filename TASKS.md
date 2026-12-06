@@ -465,18 +465,28 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 
 ### T-033 — Trust and polish pass (Task C)
 
-**Status:** In progress — QuranEnc footnotes shipped and tested 2026-12-06; the
-rest of the audit remains
+**Status:** In progress — Quran footnotes, totals, consensus labels, mushaf juz
+and the disputed-verdict checks shipped and tested 2026-12-06; a smaller set of
+polish items remains
 **Done so far**
 - `ayahs.footnotes` added (SQL + Drizzle), `scripts/src/backfill-quran-footnotes.ts`
   stored **1,613 notes** from the same QuranEnc edition; the seeder now writes
-  footnotes on future imports.
-- The reader renders `[n]` as a numbered superscript that opens a note panel;
-  mushaf, search, related verses, hadith-related ayahs and hifz strip the
-  markers. `tests/task-c.spec.ts` 2/2 passes (no raw `[n]`, note panel opens).
-**Still open:** home/Hadith totals test, Abu Dawud #10/#19 re-check, tafsir
-drawer/no nested scroll, Sa'di unavailable state, tafsir cross-references,
-mushaf word-gloss audit, About-isnad merge, home order.
+  footnotes on future imports. The reader renders `[n]` as a numbered superscript
+  that opens a note panel; mushaf, search, related verses, hadith-related ayahs
+  and hifz strip the markers.
+- Home and `/hadith` show the same `36,472` total from `/api/status` +
+  `/api/hadith/summary`; Bukhari/Muslim are labelled "Collection-level:
+  authentic by scholarly consensus" with no "Unknown" badge; Abu Dawud #10 and
+  #19 render "Disputed" with Al-Albani, Abdul Hamid, al-Arnaut and Zubair Ali
+  Zai named.
+- Mushaf juz now comes from the page's first verse and matches the surah list
+  (page 50 / Ali 'Imran = Juz 3; page 151 / Al-A'raf = Juz 8); the old
+  `SURAHS_WITH_KNOWN_JUZ` map was off by one and is corrected.
+- `tests/task-c.spec.ts` **6/6** (footnotes, no raw `[n]`, totals, consensus,
+  juz, disputed verdicts).
+**Still open:** Amharic in a translation selector (it currently sits in the
+tafsir source strip), tafsir cross-references + embedding similarity, word-gloss
+audit, About-isnad merge confirmation on all collections, home order/screenshots.
 **Touches:** `artifacts/api-server/src/routes/*`, `artifacts/al-muhandis/src/pages/*`,
 `artifacts/al-muhandis/src/components/*`, `scripts/eval/*`, `docs/STATUS.md`
 **Acceptance criteria**

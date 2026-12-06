@@ -19,11 +19,11 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Tasks K and L are deployed (54134bf, CI green) and verified live except the chain-evidence views, which need GRAPH_DATABASE_URL in Vercel. Task C has started: QuranEnc footnotes are stored (1,613) and rendered as superscripts with a note panel, tested by tests/task-c.spec.ts 2/2. Next: add the Vercel graph env var, re-run the live chain checks, then finish Task C.",
+  "currentFocus": "Tasks K and L are deployed (54134bf, CI green) and verified live except the chain-evidence views, which need GRAPH_DATABASE_URL in Vercel. Task C is partially done: QuranEnc footnotes (1,613) with a superscript panel, home/Hadith totals, consensus labels, disputed Sunan verdicts and the mushaf juz fix are all covered by tests/task-c.spec.ts 6/6. Next: add the Vercel graph env var, re-run the live chain checks, then finish the remaining Task C polish.",
   "nextActions": [
     "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy.",
     "Re-run tests/task-l.spec.ts against the live URL once the graph DB is connected.",
-    "Continue Task C: home/Hadith totals test, Abu Dawud #10/#19 re-check, tafsir drawer, Sa'di state, About-isnad merge and home order.",
+    "Finish Task C: Amharic translation selector, tafsir cross-references + embedding similarity, word-gloss audit, home order/screenshots.",
     "Then Task D (T-034), Tasks A/E (T-035), Tasks B/F (T-036) and Task G (T-037)."
   ],
   "collaboration": {
@@ -87,7 +87,7 @@
       "Deployed 54134bf: CI green (install + typecheck + frontend build); /api/status reports the new commit",
       "Live Task K: /people 122, /api/seerah 15 sections, /api/israiliyyat, /api/narrators/prophet 404 code=prophet, Abu Hurayra->Prophet meeting window",
       "Live Task L pages render (/timeline, /map); live chain evidence is blocked: /api/hadith/bukhari/1/chains returns 503 graph-not-imported because GRAPH_DATABASE_URL is unset in Vercel",
-      "Task C footnotes: ayahs.footnotes added and backfilled with 1,613 QuranEnc notes; tests/task-c.spec.ts 2/2 (no raw [n] in reader/mushaf, note panel opens)",
+      "Task C: footnotes (1,613) + superscript panel; home/Hadith total match; consensus labels; Abu Dawud #10/#19 disputed verdicts; mushaf juz off-by-one fixed (Ali 'Imran 3, Al-A'raf 8); tests/task-c.spec.ts 6/6",
       "Full repo typecheck passes; api-server and SPA production builds pass",
       "Tasks K and L local verification: api-server typecheck, SPA typecheck, api-server build and SPA production build all pass",
       "Task K Playwright 9/9 and Task L Playwright 11/11 at 390/1440px against the local API + SPA proxy",
