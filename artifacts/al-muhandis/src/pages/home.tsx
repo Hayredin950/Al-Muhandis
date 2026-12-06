@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import { Link, useLocation } from "wouter";
 import {
   BookOpen, ScrollText, Search, Moon, Tag, Flame, CalendarDays, Zap,
-  BookMarked, Sparkles, ArrowRight, Clock,
+  Sparkles, Clock,
 } from "lucide-react";
 import { useGetQuranSummary, useGetDailyAyah, useGetHadithSummary } from "@workspace/api-client-react";
 import { useSettings } from "@/hooks/use-settings";
@@ -134,26 +134,7 @@ export default function Home() {
               compare translations, and follow every citation.
             </p>
 
-            <form onSubmit={submitSearch} className="mt-5 flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-[#0B1220]/60" />
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search or ask — try 2:255 or Bukhari 1"
-                  aria-label="Search or ask"
-                  className="w-full rounded-lg bg-[#F5F1E8] py-2.5 pl-9 pr-3 text-sm text-[#0B1220] placeholder:text-[#0B1220]/50 focus:outline-none focus:ring-2 focus:ring-[#F6C453]"
-                />
-              </div>
-              <button
-                type="submit"
-                className="rounded-lg bg-[#F6C453] px-4 py-2 text-sm font-semibold text-[#0B1220] transition-colors hover:bg-[#ffd777]"
-              >
-                Search
-              </button>
-            </form>
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="mt-5 flex flex-wrap items-center gap-2">
               <Link href="/quran">
                 <span className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[#F6C453]/40 px-4 py-2 text-sm font-semibold text-[#F5F1E8] transition-colors hover:bg-white/10">
                   <BookOpen className="h-4 w-4 text-[#F6C453]" /> Read the Quran
@@ -293,27 +274,27 @@ export default function Home() {
         )}
       </motion.div>
 
-      {/* Practice teaser (does not repeat the sidebar) */}
+      {/* Search — after Continue reading and the Daily ayah, per the task order */}
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.12, duration: 0.5 }}>
-        <div className="grid sm:grid-cols-3 gap-3">
-          {[
-            { href: "/hadith/flashcards", title: "Practice flashcards", desc: "Review 20 narrations and track your score", icon: BookMarked, tone: "text-amber-500 bg-amber-500/10 border-amber-500/20" },
-            { href: "/hifz", title: "Memorise a page", desc: "Guided hifz with peeking and progress", icon: Tag, tone: "text-violet-500 bg-violet-500/10 border-violet-500/20" },
-            { href: "/khatmah", title: "Continue your khatmah", desc: "A structured schedule to finish the Quran", icon: CalendarDays, tone: "text-rose-500 bg-rose-500/10 border-rose-500/20" },
-          ].map(({ href, title, desc, icon: Icon, tone }) => (
-            <Link key={href} href={href}>
-              <div className={`flex items-center gap-3 p-4 rounded-xl border ${tone} hover:opacity-90 transition-all cursor-pointer h-full`}>
-                <div className="w-9 h-9 rounded-xl bg-background/40 flex items-center justify-center shrink-0">
-                  <Icon className="w-4 h-4" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">{title}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{desc}</p>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+        <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide mb-3">Search</h2>
+        <form onSubmit={submitSearch} className="flex gap-2 rounded-2xl border border-border bg-card p-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search or ask — try 2:255 or Bukhari 1"
+              aria-label="Search or ask"
+              className="w-full rounded-lg border border-border bg-background py-2.5 pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/50"
+            />
+          </div>
+          <button
+            type="submit"
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+          >
+            Search
+          </button>
+        </form>
       </motion.div>
 
       {/* One source of truth: the same totals the Hadith page shows */}
@@ -503,29 +484,6 @@ export default function Home() {
         </div>
       </motion.div>
 
-      {/* Quick jump, not a duplicate tile grid */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.36, duration: 0.5 }}>
-        <div className="rounded-2xl border border-border bg-card p-5 flex flex-wrap items-center gap-3">
-          <p className="text-sm font-semibold text-foreground flex-1 min-w-[12rem]">
-            Looking for something specific?
-          </p>
-          <Link href="/search">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg bg-primary text-primary-foreground cursor-pointer hover:opacity-90">
-              <Search className="w-3.5 h-3.5" /> Unified search
-            </span>
-          </Link>
-          <Link href="/narrators">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-border text-muted-foreground hover:text-foreground cursor-pointer">
-              Narrators <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </Link>
-          <Link href="/sources">
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium px-3 py-2 rounded-lg border border-border text-muted-foreground hover:text-foreground cursor-pointer">
-              Sources &amp; credits <ArrowRight className="w-3.5 h-3.5" />
-            </span>
-          </Link>
-        </div>
-      </motion.div>
     </div>
   );
 }

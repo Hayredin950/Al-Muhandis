@@ -123,6 +123,9 @@ function buildIsnadChain(
     narrators: parsed.narrators,
     overallGrade: parsed.overallGrade,
     chainAnalysis,
+    // The chain portion only. The full matn is already rendered in the hadith
+    // header, so the isnad tab shows this text exactly once.
+    isnadText: parsed.chainText,
     defects: [...new Set([...sourceDefects, ...(parsed.defects ?? [])])],
     isnadPresent: parsed.isnadPresent,
     chainCompanionOnly: parsed.chainCompanionOnly,
@@ -675,6 +678,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
           narrators: parsed.narrators,
           overallGrade: parsed.overallGrade,
           chainAnalysis: parsed.chainAnalysis,
+          isnadText: parsed.chainText,
           defects: parsed.defects,
           isnadPresent: parsed.isnadPresent,
           chainCompanionOnly: parsed.chainCompanionOnly,

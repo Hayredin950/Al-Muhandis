@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   ChevronLeft, ChevronRight, Bookmark, X, ChevronDown, ChevronUp,
   Play, Pause, Pencil, Check, Trash2, Volume2, Palette, Target,
-  Loader2, RefreshCw, BookOpen, Maximize2, Minimize2, Link2,
+  Loader2, RefreshCw, BookOpen, Maximize2, Minimize2, Link2, Languages,
 } from "lucide-react";
 import { applyTajweed, TAJWEED_COLORS } from "@/lib/tajweed";
 import {
@@ -26,10 +26,11 @@ import { TranslationWithFootnotes, stripFootnoteMarkers } from "@/components/qur
 import {
   fetchClassicalTafsirs,
   fetchRelatedAyahs,
+  fetchSurahTranslation,
   type ClassicalTafsir,
 } from "@/lib/quran-study";
 import { useAudioPlayer } from "@/contexts/audio-player";
-import { useSettings } from "@/hooks/use-settings";
+import { useSettings, TRANSLATIONS } from "@/hooks/use-settings";
 import { useNote } from "@/hooks/use-notes";
 import { ReferenceNotFound } from "@/components/reference-not-found";
 import { parseRef, refToUrl, quranHref, hadithHref, parseAyahRange } from "@/lib/refs";
@@ -176,20 +177,6 @@ const TAFSEER_SOURCES = [
     dot: "bg-sky-400",
     isArabic: false,
   },
-  {
-    id: "am.sadiq",
-    label: "ቁርኣን አማርኛ",
-    labelAr: "الأمهرية",
-    scholar: "Muhammad Sadiq",
-    scholarAr: "محمد صادق",
-    era: "QuranEnc · v1.1.2",
-    known: "Official Amharic translation · QuranEnc",
-    color: "text-teal-400",
-    activeBg: "bg-teal-500/15",
-    border: "border-teal-400/40",
-    dot: "bg-teal-400",
-    isArabic: false,
-  },
 ] as const;
 
 type TafseerSourceId = (typeof TAFSEER_SOURCES)[number]["id"];
@@ -313,24 +300,6 @@ function ArabicTafseerContent({
         <p className={cn("text-xs font-semibold shrink-0", color)} dir="rtl" style={{ fontFamily: "'Scheherazade New', serif" }}>
           {scholarAr}
         </p>
-      </div>
-    </div>
-  );
-}
-
-// Amharic tafseer rich renderer — paragraph-based display
-function AmharicTafseerContent({ text, scholarName }: { text: string; scholarName: string }) {
-  const paragraphs = text.split(/\n\n+/).map((p) => p.trim()).filter(Boolean);
-  const display = paragraphs.length > 1 ? paragraphs : [text];
-
-  return (
-    <div className="space-y-4">
-      {display.map((p, i) => (
-        <p key={i} className="text-[14px] text-foreground/90 leading-[1.95]">{p}</p>
-      ))}
-      <div className="mt-4 pt-3 border-t border-orange-400/15 flex items-center justify-between gap-3">
-        <p className="text-[11px] text-orange-400/60">ተፍሲር ኢብን ከሢር — ወደ አማርኛ ተተርጉሟል</p>
-        <p className="text-[11px] text-muted-foreground shrink-0">{scholarName}</p>
       </div>
     </div>
   );
@@ -464,9 +433,10 @@ function ClassicalTafsirPanel({ ayahId }: { ayahId: number }) {
           <p className="text-[10px] text-muted-foreground">{active.author}</p>
         </div>
         <div
+          data-testid="classical-tafsir-body"
           dir={active.direction}
           className={cn(
-            "max-h-[26rem] overflow-y-auto whitespace-pre-line text-[14px] leading-[1.95] text-foreground/90",
+            "whitespace-pre-line text-[14px] leading-[1.95] text-foreground/90",
             active.direction === "rtl" && "text-right",
           )}
           style={
@@ -515,7 +485,7 @@ function RelatedAyahsPanel({ ayahId }: { ayahId: number }) {
       <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/20 border-b border-border">
         <Link2 className="w-3.5 h-3.5 text-primary" />
         <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-          Related verses
+          Tafsir cross-references &amp; similar verses
         </p>
       </div>
       <div className="divide-y divide-border">
@@ -526,8 +496,17 @@ function RelatedAyahsPanel({ ayahId }: { ayahId: number }) {
                 <span className="text-[10px] font-medium text-primary">
                   {ayah.surahName} {ayah.surahId}:{ayah.ayahNumber}
                 </span>
-                <span className="text-[9px] text-muted-foreground">
-                  {ayah.score} shared term{ayah.score === 1 ? "" : "s"}
+                <span className="flex items-center gap-1">
+                  {ayah.signals.includes("tafsir-cross-reference") && (
+                    <span className="rounded-full border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[9px] font-medium text-amber-400">
+                      Tafsir
+                    </span>
+                  )}
+                  {ayah.signals.includes("embedding") && typeof ayah.score === "number" && (
+                    <span className="rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-medium text-sky-400">
+                      Similar · {ayah.score.toFixed(2)}
+                    </span>
+                  )}
                 </span>
               </div>
               <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">
@@ -553,6 +532,9 @@ function AyahRow({
   onSelect,
   highlighted = false,
   presetTafsirSource,
+  translationOverride,
+  translationLabel,
+  translationPending = false,
 }: {
   ayah: { id: number; ayahNumber: number; arabicText: string; translation: string; footnotes?: string | null; surahId: number };
   surahName: string;
@@ -562,15 +544,20 @@ function AyahRow({
   onSelect: () => void;
   highlighted?: boolean;
   presetTafsirSource?: TafseerSourceId;
+  translationOverride?: { text: string; footnotes?: string | null } | null;
+  translationLabel: string;
+  translationPending?: boolean;
 }) {
   const [selectedWordPos, setSelectedWordPos] = useState<number | null>(null);
   const [showNote, setShowNote] = useState(false);
-  const [tafseerSource, setTafseerSource] = useState<TafseerSourceId>(
-    () =>
-      presetTafsirSource ??
-      (localStorage.getItem("al-muhandis-tafseer-source") as TafseerSourceId | null) ??
-      "ai-generated"
-  );
+  const [tafseerSource, setTafseerSource] = useState<TafseerSourceId>(() => {
+    if (presetTafsirSource) return presetTafsirSource;
+    const stored = localStorage.getItem("al-muhandis-tafseer-source");
+    // Older builds offered Amharic as a tafsir tab; it is now a translation.
+    return TAFSEER_SOURCES.some((source) => source.id === stored)
+      ? (stored as TafseerSourceId)
+      : "ai-generated";
+  });
 
   useEffect(() => {
     if (presetTafsirSource) setTafseerSource(presetTafsirSource);
@@ -800,16 +787,25 @@ function AyahRow({
           )}
         </AnimatePresence>
 
-        {/* Translation */}
-        <TranslationWithFootnotes
-          text={ayah.translation}
-          footnotes={ayah.footnotes}
-          className="text-muted-foreground"
-          style={{ fontSize: `${settings.translationFontSize}px` }}
-        />
-        <p className="text-[10px] text-muted-foreground/70 mt-1.5">
-          Translation: Noor International Center · QuranEnc v1.1.2
-        </p>
+        {/* Translation — the selector chooses the edition, never the tafsir. */}
+        {translationPending ? (
+          <div className="space-y-2" aria-label="Loading selected translation">
+            <div className="h-3.5 w-full animate-pulse rounded-full bg-muted/50" />
+            <div className="h-3.5 w-5/6 animate-pulse rounded-full bg-muted/50" />
+          </div>
+        ) : (
+          <TranslationWithFootnotes
+            text={translationOverride?.text ?? ayah.translation}
+            footnotes={translationOverride?.footnotes ?? ayah.footnotes}
+            className="text-foreground/85"
+            style={{ fontSize: `${settings.translationFontSize}px` }}
+          />
+        )}
+        {!translationPending && (
+          <p className="text-[10px] text-muted-foreground/70 mt-1.5">
+            Translation: {translationLabel} · QuranEnc v1.1.2
+          </p>
+        )}
 
         {/* Note display */}
         {note && !showNote && (
@@ -895,15 +891,6 @@ function AyahRow({
                           جاري تحميل التفسير…
                         </p>
                       </>
-                    ) : activeSourceMeta?.id === "am.sadiq" ? (
-                      <>
-                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-full" />
-                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-5/6" />
-                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-4/6" />
-                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-full" />
-                        <div className="h-3 rounded-full bg-teal-400/20 animate-pulse w-3/4" />
-                        <p className="text-xs text-teal-400/60 pt-1">ትርጉም ከQuranEnc እየተጫነ…</p>
-                      </>
                     ) : (
                       <>
                         <div className="h-3 rounded-full bg-muted/50 animate-pulse w-full" />
@@ -924,17 +911,36 @@ function AyahRow({
                       <BookOpen className="w-4 h-4 text-destructive/60" />
                     </div>
                     <div className="flex-1">
-                      <p className="text-sm text-foreground font-medium mb-0.5">Tafseer unavailable</p>
-                      <p className="text-xs text-muted-foreground mb-3">
-                        Could not load commentary for this verse. Please try again.
+                      <p className="text-sm text-foreground font-medium mb-0.5">
+                        {activeSourceMeta?.id === "en.saadi-ai"
+                          ? "AI-assisted English rendering unavailable"
+                          : "Tafseer unavailable"}
                       </p>
-                      <button
-                        onClick={() => refetchTafseer()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-all"
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                        Try again
-                      </button>
+                      <p className="text-xs text-muted-foreground mb-3">
+                        {activeSourceMeta?.id === "en.saadi-ai"
+                          ? "The AI translation service is not configured right now. The Arabic Sa'di edition is still available."
+                          : "Could not load commentary for this verse. Please try again."}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          onClick={() => refetchTafseer()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-primary/10 text-primary text-xs font-medium hover:bg-primary/20 transition-all"
+                        >
+                          <RefreshCw className="w-3 h-3" />
+                          Try again
+                        </button>
+                        {activeSourceMeta?.id === "en.saadi-ai" && (
+                          <button
+                            onClick={() => {
+                              setTafseerSource("ar.saadi");
+                              localStorage.setItem("al-muhandis-tafseer-source", "ar.saadi");
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-medium text-muted-foreground hover:text-foreground transition-all"
+                          >
+                            Read the Arabic Sa'di edition
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
@@ -966,13 +972,6 @@ function AyahRow({
                           <p className="text-[11px] text-sky-400/60">As-Sa'di Tafsir · AI-assisted English rendering</p>
                           <p className="text-[11px] text-muted-foreground">Arabic source: QuranEnc v1.0.0</p>
                         </div>
-                      </>
-                    ) : activeSourceMeta?.id === "am.sadiq" ? (
-                      <>
-                        <p className="text-[14px] text-foreground/90 leading-[1.9]">{tafseer.englishText}</p>
-                        <p className="mt-4 text-[11px] text-muted-foreground border-t border-teal-400/15 pt-2">
-                          ትርጉም · መሐመድ ሳዲቅ · QuranEnc v1.1.2
-                        </p>
                       </>
                     ) : (
                       <>
@@ -1055,6 +1054,32 @@ export default function SurahPage() {
   const [isFullScreen, setIsFullScreen] = useState(false);
   const { play, isPlaying, current, toggle } = useAudioPlayer();
   const { settings, updateSetting } = useSettings();
+
+  const selectedTranslation =
+    TRANSLATIONS.find((translation) => translation.id === settings.translationId) ??
+    TRANSLATIONS[0];
+  const isAmharic = selectedTranslation?.id === "amharic-sadiq";
+  const {
+    data: surahTranslation,
+    isLoading: translationLoading,
+    isError: translationError,
+    refetch: refetchTranslation,
+  } = useQuery({
+    queryKey: ["surah-translation", surah?.number, selectedTranslation?.id],
+    queryFn: () => fetchSurahTranslation(surah!.number, "amharic_sadiq"),
+    enabled: isAmharic && typeof surah?.number === "number",
+    staleTime: 1000 * 60 * 60 * 12,
+    retry: 1,
+  });
+  const translationFor = (ayahNumber: number) => {
+    if (!isAmharic) return null;
+    const row = surahTranslation?.translations[String(ayahNumber)];
+    return row?.text ? { text: row.text, footnotes: row.footnotes || null } : null;
+  };
+  // The label must follow the text actually shown. When the Amharic edition
+  // fails, the English translation is rendered and labelled as English.
+  const translationLabelFor = (ayahNumber: number) =>
+    translationFor(ayahNumber) ? "Muhammad Sadiq (QuranEnc)" : "Noor International Center";
 
   const target = useMemo(
     () => parseAyahRange(params.range) ?? parseAyahRange(queryAyah),
@@ -1229,6 +1254,23 @@ export default function SurahPage() {
                 <><Volume2 className="w-4 h-4" />Play Surah</>
               )}
             </button>
+            <label className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium text-muted-foreground transition-all hover:border-primary/30 hover:text-foreground">
+              <Languages className="w-3.5 h-3.5" />
+              <span className="sr-only">Translation edition</span>
+              <select
+                data-testid="translation-selector"
+                aria-label="Translation edition"
+                value={selectedTranslation?.id ?? "english-noor"}
+                onChange={(event) => updateSetting("translationId", event.target.value)}
+                className="cursor-pointer bg-transparent text-sm font-medium text-inherit outline-none"
+              >
+                {TRANSLATIONS.map((translation) => (
+                  <option key={translation.id} value={translation.id} className="bg-card text-foreground">
+                    {translation.language}
+                  </option>
+                ))}
+              </select>
+            </label>
             <button
               onClick={() => updateSetting("tajweedColoring", !settings.tajweedColoring)}
               className={cn(
@@ -1255,6 +1297,18 @@ export default function SurahPage() {
               Full Screen
             </button>
           </div>
+
+          {isAmharic && !translationLoading && (translationError || !surahTranslation) && (
+            <p className="mt-3 text-xs text-amber-400">
+              The Amharic edition is unavailable right now; the English translation is shown.{" "}
+              <button
+                onClick={() => refetchTranslation()}
+                className="font-medium underline underline-offset-2 hover:text-amber-300"
+              >
+                Retry
+              </button>
+            </p>
+          )}
         </div>
 
         {surah.number !== 1 && surah.number !== 9 && (
@@ -1288,6 +1342,9 @@ export default function SurahPage() {
             presetTafsirSource={
               highlight && ayah.ayahNumber === highlight.from ? presetSource : undefined
             }
+            translationOverride={translationFor(ayah.ayahNumber)}
+            translationLabel={translationLabelFor(ayah.ayahNumber)}
+            translationPending={isAmharic && translationLoading}
           />
         ))}
         {(!ayahs || ayahs.length === 0) && (
@@ -1392,9 +1449,9 @@ export default function SurahPage() {
                     </span>
                   </div>
                   <TranslationWithFootnotes
-                    text={ayah.translation}
-                    footnotes={ayah.footnotes}
-                    className="text-muted-foreground"
+                    text={translationFor(ayah.ayahNumber)?.text ?? ayah.translation}
+                    footnotes={translationFor(ayah.ayahNumber)?.footnotes ?? ayah.footnotes}
+                    className="text-foreground/85"
                     style={{ fontSize: `${settings.translationFontSize}px` }}
                   />
                 </div>

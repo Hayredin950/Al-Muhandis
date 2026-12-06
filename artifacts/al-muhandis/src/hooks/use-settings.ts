@@ -18,8 +18,8 @@ export interface AppSettings {
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
-  arabicFontSize: 28,
-  translationFontSize: 14,
+  arabicFontSize: 30,
+  translationFontSize: 15,
   showTransliteration: true,
   showWordByWord: true,
   reciterId: "mishary-rashid",

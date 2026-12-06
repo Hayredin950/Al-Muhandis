@@ -1,13 +1,19 @@
 import { Router, type IRouter } from "express";
-import { and, eq, ilike, ne, or } from "drizzle-orm";
+import { and, count, eq, ilike, ne, or } from "drizzle-orm";
 import { db, surahsTable, ayahsTable, ayahWordsTable, tafseerTable, hadithsTable, ayahHadithLinksTable } from "@workspace/db";
 import { openai } from "@workspace/integrations-openai-ai-server";
 import {
+  DEFAULT_QURAN_TRANSLATION,
   QURAN_TAFSIRS,
   QURAN_TRANSLATIONS,
   fetchQuranAyah,
+  fetchQuranSurah,
   fetchQuranTafsirAyah,
 } from "../services/islamic-content";
+import {
+  embedTextsWithFallback,
+  embeddingConfigured,
+} from "@workspace/integrations-openai-ai-server";
 import {
   GetSurahParams,
   ListAyahsParams,
@@ -115,14 +121,27 @@ router.get("/quran/summary", async (_req, res): Promise<void> => {
 });
 
 router.get("/quran/daily-ayah", async (_req, res): Promise<void> => {
-  const totalAyahs = await db.select().from(ayahsTable);
-  if (totalAyahs.length === 0) {
+  // Count + OFFSET keeps this endpoint fast. Selecting all 6,236 rows used to
+  // take ~5 seconds and could trip the pool query timeout on a cold request.
+  const [{ value: total }] = await db
+    .select({ value: count() })
+    .from(ayahsTable);
+  if (!total) {
     res.json({ id: 1, surahId: 1, surahName: "Al-Fatihah", ayahNumber: 1, arabicText: "", translation: "", transliteration: "", juzNumber: 1, pageNumber: 1, audioUrl: null });
     return;
   }
-  const dayOfYear = Math.floor(Date.now() / 86400000) % totalAyahs.length;
-  const ayah = totalAyahs[dayOfYear] ?? totalAyahs[0];
-  const surah = await db.select().from(surahsTable).where(eq(surahsTable.id, ayah!.surahId)).then((r) => r[0]);
+  const dayOfYear = Math.floor(Date.now() / 86400000) % total;
+  const [ayah] = await db
+    .select()
+    .from(ayahsTable)
+    .orderBy(ayahsTable.id)
+    .limit(1)
+    .offset(dayOfYear);
+  if (!ayah) {
+    res.status(503).json({ error: "Daily ayah unavailable" });
+    return;
+  }
+  const surah = await db.select().from(surahsTable).where(eq(surahsTable.id, ayah.surahId)).then((r) => r[0]);
   res.json({ ...ayah, surahName: surah?.nameTransliterated ?? "" });
 });
 
@@ -147,6 +166,78 @@ router.get("/quran/surahs/:surahId/ayahs", async (req, res): Promise<void> => {
   if (!surah) { res.status(404).json({ error: "Surah not found" }); return; }
   const ayahs = await db.select().from(ayahsTable).where(eq(ayahsTable.surahId, surah.id)).orderBy(ayahsTable.ayahNumber);
   res.json(ayahs.map((a) => withTranslationMeta({ ...a, surahName: surah.nameTransliterated })));
+});
+
+/**
+ * Full-surah translation for an alternate edition. The English Saheeh text is
+ * already stored on every ayah; this endpoint exists so the reader's
+ * translation selector can show the official QuranEnc Amharic edition without
+ * mixing it into the tafsir strip. Responses are cached in memory because a
+ * surah can be a few hundred rows.
+ */
+const translationSurahCache = new Map<
+  string,
+  { at: number; payload: unknown }
+>();
+const TRANSLATION_SURAH_CACHE_MS = 12 * 60 * 60 * 1000;
+
+router.get("/quran/surahs/:surahId/translation", async (req, res): Promise<void> => {
+  const surahNumber = parseInt(String(req.params.surahId), 10);
+  if (!Number.isFinite(surahNumber) || surahNumber < 1 || surahNumber > 114) {
+    res.status(400).json({ error: "Surah must be between 1 and 114" });
+    return;
+  }
+  const edition = String(req.query.edition ?? "amharic_sadiq");
+  const meta = QURAN_TRANSLATIONS[edition];
+  if (!meta) {
+    res.status(400).json({ error: "Unknown translation edition" });
+    return;
+  }
+  if (edition === DEFAULT_QURAN_TRANSLATION) {
+    res.status(400).json({
+      error: "The default English translation is already returned by /quran/surahs/:surahId/ayahs",
+    });
+    return;
+  }
+
+  const cacheKey = `${edition}:${surahNumber}`;
+  const cached = translationSurahCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < TRANSLATION_SURAH_CACHE_MS) {
+    res.setHeader("Cache-Control", "public, max-age=43200");
+    res.json(cached.payload);
+    return;
+  }
+
+  try {
+    const rows = await fetchQuranSurah(edition, surahNumber);
+    const translations: Record<
+      string,
+      { text: string; footnotes: string }
+    > = {};
+    for (const row of rows) {
+      translations[String(row.aya)] = {
+        text: row.translation,
+        footnotes: row.footnotes,
+      };
+    }
+    const payload = {
+      edition: edition,
+      surahNumber,
+      name: meta.editionTitle,
+      language: meta.language,
+      direction: meta.direction,
+      version: meta.version,
+      source: "QuranEnc",
+      sourceUrl: meta.url,
+      translations,
+    };
+    translationSurahCache.set(cacheKey, { at: Date.now(), payload });
+    res.setHeader("Cache-Control", "public, max-age=43200");
+    res.json(payload);
+  } catch (error) {
+    req.log.warn({ error, edition, surahNumber }, "QuranEnc surah translation failed");
+    res.status(503).json({ error: "Translation edition unavailable" });
+  }
 });
 
 router.get("/quran/ayahs/:ayahId", async (req, res): Promise<void> => {
@@ -488,16 +579,108 @@ const RELATED_STOPWORDS = new Set([
   "o", "oh", "ye", "thee", "thou", "thy", "lo", "behold",
 ]);
 
+const RELATED_SIMILARITY_THRESHOLD = 0.5;
+const RELATED_CACHE_MS = 6 * 60 * 60 * 1000;
+const relatedCache = new Map<string, { at: number; payload: unknown }>();
+
+type RelatedAyahRow = {
+  id: number;
+  surahId: number;
+  surahName: string;
+  ayahNumber: number;
+  arabicText: string;
+  translation: string;
+  score: number | null;
+  signals: Array<"tafsir-cross-reference" | "embedding">;
+};
+
+/** Pull the published tafsir texts we already cache, or fetch two editions. */
+async function relatedTafsirTexts(verseKey: string): Promise<string[]> {
+  const cached = TAfsirTextCache.get(verseKey);
+  if (cached) {
+    const payload = cached.payload as { tafsirs?: Array<{ text?: string }> };
+    const texts = (payload.tafsirs ?? [])
+      .map((tafsir) => tafsir.text ?? "")
+      .filter(Boolean);
+    if (texts.length > 0) return texts;
+  }
+
+  const editions = [169, 91];
+  const texts = await Promise.all(
+    editions.map(async (edition) => {
+      try {
+        const response = await fetch(
+          `${QURAN_API}/tafsirs/${edition}/by_ayah/${verseKey}`,
+          { signal: AbortSignal.timeout(6000) },
+        );
+        if (!response.ok) return "";
+        const data = (await response.json()) as { tafsir?: { text?: string } };
+        return tafsirHtmlToText(data.tafsir?.text ?? "");
+      } catch {
+        return "";
+      }
+    }),
+  );
+  return texts.filter(Boolean);
+}
+
 /**
- * Related verses by translation-token overlap. This is a transparent lexical
- * signal, not an embedding claim: the response names the method. It is the
- * first of the three related-ayah signals in the Master Plan; tafsir
- * cross-references and embeddings remain pending.
+ * Tafsir passages cite other verses as "2:255", "Quran 2:255" or "٢:٢٥٥".
+ * Extract only well-formed surah:ayah pairs and validate them against the
+ * imported surah table before resolving.
+ */
+function extractVerseReferences(
+  texts: string[],
+): Array<{ surah: number; ayah: number }> {
+  const found = new Map<string, { surah: number; ayah: number }>();
+  const reference = /(?:^|[^\d])(\d{1,3})\s*[:：]\s*(\d{1,3})(?!\d)/g;
+  for (const text of texts) {
+    reference.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = reference.exec(text)) !== null) {
+      const surah = Number(match[1]);
+      const ayah = Number(match[2]);
+      if (surah >= 1 && surah <= 114 && ayah >= 1) {
+        found.set(`${surah}:${ayah}`, { surah, ayah });
+      }
+    }
+  }
+  return [...found.values()];
+}
+
+function cosineSimilarity(a: number[], b: number[]): number {
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i += 1) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  if (normA === 0 || normB === 0) return 0;
+  return dot / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+/**
+ * Related verses are now drawn from two named signals:
+ *  1. cross-references extracted from the published tafsir editions, and
+ *  2. embedding similarity over a lexical candidate pool.
+ * The lexical overlap itself is no longer a display signal: it only builds the
+ * candidate pool, and anything below the cosine threshold is hidden.
  */
 router.get("/quran/ayahs/:ayahId/related", async (req, res): Promise<void> => {
   const resolved = await resolveAyah(String(req.params.ayahId));
   if (!resolved) {
     res.status(404).json({ error: "Ayah not found" });
+    return;
+  }
+
+  const cacheKey = `${resolved.surah.number}:${resolved.ayah.ayahNumber}`;
+  const cached = relatedCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < RELATED_CACHE_MS) {
+    res.setHeader("Cache-Control", "public, max-age=21600");
+    res.json(cached.payload);
     return;
   }
 
@@ -527,37 +710,135 @@ router.get("/quran/ayahs/:ayahId/related", async (req, res): Promise<void> => {
             .select()
             .from(ayahsTable)
             .where(and(eq(ayahsTable.surahId, resolved.ayah.surahId), ne(ayahsTable.id, resolved.ayah.id)))
-            .limit(7);
+            .limit(24);
 
     const surahRows = await db.select().from(surahsTable);
     const surahByDbId = new Map(surahRows.map((surah) => [surah.id, surah]));
+    const surahByNumber = new Map(surahRows.map((surah) => [surah.number, surah]));
 
-    const ranked = candidates
-      .map((ayah) => {
-        const haystack = ayah.translation.toLowerCase();
-        const score = tokens.reduce(
-          (total, token) => total + (haystack.includes(token) ? 1 : 0),
-          0,
-        );
-        const surah = surahByDbId.get(ayah.surahId);
-        return {
-          ...ayah,
-          surahId: surah?.number ?? ayah.surahId,
-          surahName: surah?.nameTransliterated ?? "",
-          score,
-        };
+    // Signal 1 — cross-references cited by the published tafsir.
+    const crossReferences: RelatedAyahRow[] = [];
+    try {
+      const tafsirTexts = await relatedTafsirTexts(cacheKey);
+      const references = extractVerseReferences(tafsirTexts).slice(0, 12);
+      for (const reference of references) {
+        // A tafsir often restates the verse key it is commenting on; that is
+        // not a cross-reference.
+        if (
+          reference.surah === resolved.surah.number &&
+          reference.ayah === resolved.ayah.ayahNumber
+        ) {
+          continue;
+        }
+        const surah = surahByNumber.get(reference.surah);
+        if (!surah || reference.ayah > surah.ayahCount) continue;
+        const [ayah] = await db
+          .select()
+          .from(ayahsTable)
+          .where(
+            and(
+              eq(ayahsTable.surahId, surah.id),
+              eq(ayahsTable.ayahNumber, reference.ayah),
+            ),
+          );
+        if (!ayah) continue;
+        crossReferences.push({
+          id: ayah.id,
+          surahId: surah.number,
+          surahName: surah.nameTransliterated,
+          ayahNumber: ayah.ayahNumber,
+          arabicText: ayah.arabicText,
+          translation: ayah.translation,
+          score: null,
+          signals: ["tafsir-cross-reference"],
+        });
+        if (crossReferences.length >= 4) break;
+      }
+    } catch (error) {
+      req.log.warn({ error }, "Tafsir cross-reference extraction failed");
+    }
+
+    // Signal 2 — semantic similarity over the candidate pool.
+    const embeddingMatches: RelatedAyahRow[] = [];
+    let embeddingModel: string | null = null;
+    let embeddingUnavailable = !embeddingConfigured();
+    if (!embeddingUnavailable && candidates.length > 0) {
+      try {
+        const result = await embedTextsWithFallback([
+          resolved.ayah.translation,
+          ...candidates.map((candidate) => candidate.translation),
+        ]);
+        embeddingModel = `${result.provider}/${result.model}`;
+        const target = result.vectors[0];
+        candidates.forEach((ayah, index) => {
+          const vector = result.vectors[index + 1];
+          if (!target || !vector) return;
+          const similarity = cosineSimilarity(target, vector);
+          if (similarity < RELATED_SIMILARITY_THRESHOLD) return;
+          const surah = surahByDbId.get(ayah.surahId);
+          embeddingMatches.push({
+            id: ayah.id,
+            surahId: surah?.number ?? ayah.surahId,
+            surahName: surah?.nameTransliterated ?? "",
+            ayahNumber: ayah.ayahNumber,
+            arabicText: ayah.arabicText,
+            translation: ayah.translation,
+            score: Number(similarity.toFixed(3)),
+            signals: ["embedding"],
+          });
+        });
+      } catch (error) {
+        embeddingUnavailable = true;
+        req.log.warn({ error }, "Related-ayah embedding failed");
+      }
+    }
+
+    embeddingMatches.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+    // Merge, keeping the tafsir reference first when a verse appears in both.
+    const byId = new Map<number, RelatedAyahRow>();
+    for (const row of crossReferences) byId.set(row.id, { ...row, signals: [...row.signals] });
+    for (const row of embeddingMatches) {
+      const existing = byId.get(row.id);
+      if (existing) {
+        existing.signals.push("embedding");
+        existing.score = row.score;
+      } else {
+        byId.set(row.id, row);
+      }
+    }
+
+    const related = [...byId.values()]
+      .sort((a, b) => {
+        const aCross = a.signals.includes("tafsir-cross-reference") ? 1 : 0;
+        const bCross = b.signals.includes("tafsir-cross-reference") ? 1 : 0;
+        return bCross - aCross || (b.score ?? 0) - (a.score ?? 0);
       })
-      .sort((a, b) => b.score - a.score || a.ayahNumber - b.ayahNumber)
       .slice(0, 6);
 
-    res.json({
+    const methods: string[] = [];
+    if (crossReferences.length > 0) methods.push("tafsir-cross-reference");
+    if (embeddingMatches.length > 0) methods.push("embedding");
+    const note =
+      related.length === 0
+        ? "No tafsir cross-reference or embedding above the similarity threshold was found, so this panel is hidden."
+        : embeddingUnavailable
+          ? "Verses cited in the published tafsir editions for this ayah. Embedding similarity is unavailable in this environment, so no semantic matches are shown."
+          : `Verses cited in the published tafsir editions, plus verses ranked by embedding similarity (cosine ≥ ${RELATED_SIMILARITY_THRESHOLD.toFixed(2)}, ${embeddingModel ?? "unconfigured"}). Lexical overlap only builds the candidate pool; weak matches are hidden.`;
+
+    const payload = {
       ayahId: resolved.ayah.id,
-      verseKey: `${resolved.surah.number}:${resolved.ayah.ayahNumber}`,
-      related: ranked,
-      method: "translation-token-overlap",
-      note:
-        "Related verses are ranked by shared English translation words. This is a transparent lexical signal; tafsir cross-references and embedding similarity are not yet indexed.",
-    });
+      verseKey: cacheKey,
+      related,
+      method: methods.length > 0 ? methods.join("+") : "none",
+      embeddingModel,
+      similarityThreshold: RELATED_SIMILARITY_THRESHOLD,
+      note,
+    };
+
+    relatedCache.set(cacheKey, { at: Date.now(), payload });
+    res.setHeader("Cache-Control", "public, max-age=21600");
+    res.json(payload);
   } catch (error) {
     req.log.warn({ error }, "Related-ayah query failed");
     res.status(503).json({ error: "Related verses unavailable" });

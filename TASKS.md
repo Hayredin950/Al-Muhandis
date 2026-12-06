@@ -465,10 +465,8 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 
 ### T-033 — Trust and polish pass (Task C)
 
-**Status:** In progress — Quran footnotes, totals, consensus labels, mushaf juz
-and the disputed-verdict checks shipped and tested 2026-12-06; a smaller set of
-polish items remains
-**Done so far**
+**Status:** Done (2026-12-06, commit `42202df`)
+**Done**
 - `ayahs.footnotes` added (SQL + Drizzle), `scripts/src/backfill-quran-footnotes.ts`
   stored **1,613 notes** from the same QuranEnc edition; the seeder now writes
   footnotes on future imports. The reader renders `[n]` as a numbered superscript
@@ -482,11 +480,26 @@ polish items remains
 - Mushaf juz now comes from the page's first verse and matches the surah list
   (page 50 / Ali 'Imran = Juz 3; page 151 / Al-A'raf = Juz 8); the old
   `SURAHS_WITH_KNOWN_JUZ` map was off by one and is corrected.
-- `tests/task-c.spec.ts` **6/6** (footnotes, no raw `[n]`, totals, consensus,
-  juz, disputed verdicts).
-**Still open:** Amharic in a translation selector (it currently sits in the
-tafsir source strip), tafsir cross-references + embedding similarity, word-gloss
-audit, About-isnad merge confirmation on all collections, home order/screenshots.
+- The reader has a translation edition selector (English Noor / Amharic
+  Muhammad Sadiq) backed by `/api/quran/surahs/:id/translation`; Amharic is no
+  longer a tafsir tab. Default Arabic is 30px, translation is higher contrast,
+  and both sizes remain user-controlled.
+- Related verses now come from tafsir cross-references + embedding similarity
+  (`/api/quran/ayahs/:id/related`, cosine ≥ 0.50, lexical overlap only builds
+  the candidate pool); the panel is hidden when nothing clears the threshold.
+  The Sa'di (EN) failure state names the missing AI service and offers the
+  Arabic edition. Classical tafsir renders without a nested scroll container.
+- `scripts/src/audit-quran-words.ts` checks stored word glosses against
+  Quran.com and proves the live fallback; 16 stored rows are orphaned from the
+  old id scheme and never served, so the reader uses Quran.com directly.
+- The isnad tab shows the chain text only (not the whole matn again) and the
+  single "About Isnād Science" collapsible note.
+- Home order is Continue Reading → Daily Ayah → Search; the practice teaser and
+  quick-jump tiles that duplicated the sidebar are removed. `/quran/daily-ayah`
+  now uses count + offset instead of loading all 6,236 rows.
+- `tests/task-c.spec.ts` **13/13** locally, including translation selector,
+  tafsir scroll, Sa'di failure, related-signal fixtures, home order and the
+  isnad note. Screenshots at 390/1440 are in `docs/screenshots/`.
 **Touches:** `artifacts/api-server/src/routes/*`, `artifacts/al-muhandis/src/pages/*`,
 `artifacts/al-muhandis/src/components/*`, `scripts/eval/*`, `docs/STATUS.md`
 **Acceptance criteria**

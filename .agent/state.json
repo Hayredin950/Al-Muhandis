@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-06T18:00:00Z",
+  "updatedAt": "2026-12-06T21:30:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,11 +19,11 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Tasks K and L are deployed (54134bf, CI green) and verified live except the chain-evidence views, which need GRAPH_DATABASE_URL in Vercel. Task C is partially done: QuranEnc footnotes (1,613) with a superscript panel, home/Hadith totals, consensus labels, disputed Sunan verdicts and the mushaf juz fix are all covered by tests/task-c.spec.ts 6/6. Next: add the Vercel graph env var, re-run the live chain checks, then finish the remaining Task C polish.",
+  "currentFocus": "Task C is code-complete and covered by tests/task-c.spec.ts (14 checks): footnote superscripts, one corpus total, consensus labels, disputed verdicts, mushaf juz, translation edition selector, sourced related verses, tafsir layout, Sa'di fallback, isnad note and home order. Commit pending, then verify the Vercel deploy live.",
   "nextActions": [
-    "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy.",
-    "Re-run tests/task-l.spec.ts against the live URL once the graph DB is connected.",
-    "Finish Task C: Amharic translation selector, tafsir cross-references + embedding similarity, word-gloss audit, home order/screenshots.",
+    "Push Task C and confirm the Vercel deploy commit; run tests/task-c.spec.ts live and check /api/quran/ayahs/376/related for the embedding path.",
+    "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
+    "Recapture live screenshots at 390/1440 once the deploy is green.",
     "Then Task D (T-034), Tasks A/E (T-035), Tasks B/F (T-036) and Task G (T-037)."
   ],
   "collaboration": {

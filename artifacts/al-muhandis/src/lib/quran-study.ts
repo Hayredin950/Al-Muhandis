@@ -29,7 +29,8 @@ export interface RelatedAyah {
   ayahNumber: number;
   arabicText: string;
   translation: string;
-  score: number;
+  score: number | null;
+  signals: Array<"tafsir-cross-reference" | "embedding">;
 }
 
 export interface RelatedAyahsResponse {
@@ -37,7 +38,21 @@ export interface RelatedAyahsResponse {
   verseKey: string;
   related: RelatedAyah[];
   method: string;
+  embeddingModel: string | null;
+  similarityThreshold: number;
   note: string;
+}
+
+export interface SurahTranslationResponse {
+  edition: string;
+  surahNumber: number;
+  name: string;
+  language: string;
+  direction: "ltr" | "rtl";
+  version: string;
+  source: string;
+  sourceUrl: string;
+  translations: Record<string, { text: string; footnotes: string }>;
 }
 
 async function getJson<T>(path: string): Promise<T> {
@@ -60,4 +75,13 @@ export function fetchRelatedAyahs(
   ayahId: number,
 ): Promise<RelatedAyahsResponse> {
   return getJson<RelatedAyahsResponse>(`/quran/ayahs/${ayahId}/related`);
+}
+
+export function fetchSurahTranslation(
+  surahNumber: number,
+  edition: string,
+): Promise<SurahTranslationResponse> {
+  return getJson<SurahTranslationResponse>(
+    `/quran/surahs/${surahNumber}/translation?edition=${encodeURIComponent(edition)}`,
+  );
 }

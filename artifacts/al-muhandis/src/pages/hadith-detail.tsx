@@ -447,6 +447,7 @@ export default function HadithDetail() {
   const chain = hadith.isnadChain as (typeof hadith.isnadChain & {
     isnadPresent?: boolean;
     chainCompanionOnly?: boolean;
+    isnadText?: string;
   }) | undefined;
   const kgMapping = (hadith as typeof hadith & {
     kgMapping?: {
@@ -835,7 +836,8 @@ export default function HadithDetail() {
               <IsnadMap isnad={isnadData} />
             ) : null}
 
-            {/* Arabic isnad text */}
+            {/* Arabic isnad text — the chain portion only, so the matn already
+                shown in the hadith header is not repeated here. */}
             {hadith.arabicText && (
               <div className="rounded-xl border border-border bg-card p-5">
                 <div className="flex items-center gap-2 mb-3">
@@ -848,7 +850,9 @@ export default function HadithDetail() {
                 </div>
                 <p className="text-right leading-loose text-muted-foreground" dir="rtl"
                   style={{ fontFamily: "'Amiri Quran', serif", fontSize: "1.1rem", lineHeight: 2.2 }}>
-                  {hadith.arabicText.slice(0, 400)}{hadith.arabicText.length > 400 ? "..." : ""}
+                  {isnadData?.isnadPresent === false
+                    ? hadith.arabicText
+                    : (chain?.isnadText?.trim() || hadith.arabicText.split(/(?:قال|سمعت)\s+(?:رسول|النبي)/)[0] || hadith.arabicText)}
                 </p>
               </div>
             )}
