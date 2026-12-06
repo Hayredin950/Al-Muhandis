@@ -497,9 +497,16 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 - Home order is Continue Reading → Daily Ayah → Search; the practice teaser and
   quick-jump tiles that duplicated the sidebar are removed. `/quran/daily-ayah`
   now uses count + offset instead of loading all 6,236 rows.
-- `tests/task-c.spec.ts` **13/13** locally, including translation selector,
-  tafsir scroll, Sa'di failure, related-signal fixtures, home order and the
-  isnad note. Screenshots at 390/1440 are in `docs/screenshots/`.
+- The reader's translation label follows the text actually shown: an Amharic
+  request that fails falls back to English and is labelled English.
+- `tests/task-c.spec.ts` **14/14 live** at `5019a5f`, including translation
+  selector, Amharic fallback, tafsir scroll, Sa'di failure, related-signal
+  fixtures, home order and the isnad note. Screenshots at 390/1440 were
+  recaptured from the live site into `docs/screenshots/`.
+- Live related-verse check: `/api/quran/ayahs/376/related` returns four tafsir
+  cross-references, excludes the verse itself, and names the absent embedding
+  key; production has no embedding key, so semantic matches are honestly
+  reported as unavailable.
 **Touches:** `artifacts/api-server/src/routes/*`, `artifacts/al-muhandis/src/pages/*`,
 `artifacts/al-muhandis/src/components/*`, `scripts/eval/*`, `docs/STATUS.md`
 **Acceptance criteria**

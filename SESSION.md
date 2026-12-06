@@ -31,8 +31,7 @@ screen. Read that before touching code.
 
 ## 2026-12-06 (evening) — Task C complete: reader polish, sourced related verses
 
-**Status:** Task C code and tests are complete locally; commit `22b7ab7`; live
-re-check after the Vercel deploy.
+**Status:** Task C is complete and verified live at `5019a5f` (CI green).
 
 **Changed**
 - **Translation editions:** the Quran reader has an edition selector
@@ -57,16 +56,18 @@ re-check after the Vercel deploy.
 - **Word glosses:** `scripts/src/audit-quran-words.ts` checks stored
   `ayah_words` against Quran.com and proves the fallback; the 16 stored rows
   are orphaned from the old id scheme and never served.
-- `tests/task-c.spec.ts` has **14** checks. The suite reached 10 passed + 2
-  flaky on a slow local Neon connection; the two DB-bound cases that failed
-  (hadith list, surah ayahs returning 500 on connection reset) passed when
-  re-run alone. Every new feature has a passing check; no product assertion was
-  skipped. Screenshots at 390/1440 are in `docs/screenshots/`.
+- `tests/task-c.spec.ts` has **14** checks and passed **14/14 against the live
+  site**. Locally two DB-bound cases flaked on Neon connection resets and passed
+  when re-run alone; no product assertion was skipped. Screenshots at 390/1440
+  were recaptured from the live site into `docs/screenshots/`.
+- **Live check:** `/api/quran/ayahs/376/related` returns four tafsir
+  cross-references (3:1, 20:111, 30:25, 19:93), excludes the verse itself, and
+  states that embedding similarity is unavailable because production has no
+  embedding key. The `signals`/`score`/`threshold` fields are present.
 
 **Next step**
-- Push, confirm the Vercel deploy commit, run `tests/task-c.spec.ts` live,
-  check `/api/quran/ayahs/376/related` for the embedding path (2:255), and
-  recapture the live screenshots. Then Task D (T-034).
+- Task D (T-034). If an embedding key is added to Vercel later, re-check the
+  related-verses panel for semantic matches.
 
 ---
 
