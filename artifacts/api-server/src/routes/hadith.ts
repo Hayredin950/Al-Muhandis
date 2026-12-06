@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { and, eq, sql } from "drizzle-orm";
-import { db, hadithsTable, hadithCollectionsTable, narratorsTable, hadithIsnadTable, ayahHadithLinksTable, ayahsTable, surahsTable } from "@workspace/db";
+import { assessStoredGrade, db, hadithsTable, hadithCollectionsTable, narratorsTable, hadithIsnadTable, ayahHadithLinksTable, ayahsTable, surahsTable } from "@workspace/db";
 import {
   GetHadithIsnadParams,
   GetHadithRelatedAyahsParams,
@@ -180,6 +180,20 @@ function canonicalGrade(grade: string): string {
   return map[g] ?? grade;
 }
 
+/**
+ * Add the exact per-grader verdicts and the source wording to every hadith the
+ * API returns. The canonical grade is recomputed from the preserved grader
+ * list, so a stale stored value can never leak a wrong Sahih label.
+ */
+function gradeFields(hadith: { grade: string; gradeReason?: string | null }) {
+  const assessment = assessStoredGrade(hadith.grade, hadith.gradeReason);
+  return {
+    grade: assessment.grade,
+    gradeDetail: assessment.detail,
+    graders: assessment.graders,
+  };
+}
+
 function gradeCondition(grade: string) {
   const canonical = canonicalGrade(grade);
   if (canonical === "Da'if Jiddan") {
@@ -283,6 +297,7 @@ router.get("/hadith/by-grade/:grade", async (req, res): Promise<void> => {
   res.json({
     hadiths: rows.map((h) => ({
       ...h,
+      ...gradeFields(h),
       id: String(h.id),
       collectionName: nameById.get(h.collectionId) ?? h.collectionId,
       topics: h.topics ?? [],
@@ -472,6 +487,7 @@ router.get("/hadith/collections/:collectionId/hadiths", async (req, res): Promis
   res.json({
     hadiths: paginated.map((h) => ({
       ...h,
+      ...gradeFields(h),
       collectionName: collection?.name ?? h.collectionId,
       topics: h.topics ?? [],
     })),
@@ -556,6 +572,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
       const isnadChain = buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
       res.json({
         ...seeded,
+        ...gradeFields(seeded),
         id: String(seeded.id),
         collectionName: collection?.name ?? seeded.collectionId,
         topics: seeded.topics ?? [],
@@ -591,6 +608,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
       const isnadChain = buildIsnadChain(dbHadith, collection?.name ?? dbHadith.collectionId);
       res.json({
         ...dbHadith,
+        ...gradeFields(dbHadith),
         id: String(dbHadith.id),
         collectionName: collection?.name ?? dbHadith.collectionId,
         topics: dbHadith.topics ?? [],
@@ -616,6 +634,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
         const isnadChain = buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
         res.json({
           ...seeded,
+          ...gradeFields(seeded),
           id: String(seeded.id),
           collectionName: collection?.name ?? seeded.collectionId,
           topics: seeded.topics ?? [],
@@ -669,7 +688,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
     isnadChain = {
       hadithId: String(hadith.id),
       narrators: chainNarrators,
-      overallGrade: hadith.grade,
+      overallGrade: assessStoredGrade(hadith.grade, hadith.gradeReason).grade,
       chainAnalysis: hadith.gradeReason
         ? formatGradeReason(hadith.gradeReason, hadith.grade)
         : undefined,
@@ -682,6 +701,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
 
   res.json({
     ...hadith,
+    ...gradeFields(hadith),
     id: String(hadith.id),
     collectionName: collection?.name ?? hadith.collectionId,
     topics: hadith.topics ?? [],
@@ -710,7 +730,7 @@ router.get("/hadith/:hadithId/isnad", async (req, res): Promise<void> => {
   res.json({
     hadithId: hadith.id,
     narrators: chainNarrators,
-    overallGrade: hadith.grade,
+    overallGrade: assessStoredGrade(hadith.grade, hadith.gradeReason).grade,
   });
 });
 

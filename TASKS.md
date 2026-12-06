@@ -146,6 +146,103 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ---
 
+### T-030 — Unified search quality: relevance, grades, grouping, golden tests
+
+**Status:** In progress
+**Touches:** `artifacts/api-server/src/routes/search.ts`,
+`artifacts/api-server/src/routes/hadith.ts`, seed/import scripts,
+`artifacts/al-muhandis/src/pages/search.tsx`, `scripts/eval*`, `docs/STATUS.md`
+**Acceptance criteria**
+- Golden query “Seven people whome Allah put under his throne” returns Bukhari
+  660 and Muslim 1031 in the top 3, with no irrelevant padding; numbering
+  verified against the imported DB.
+- Retrieval removes generic stop words, requires a minimum share of meaningful
+  tokens, adds phrase/proximity scoring and a relevance floor, expands
+  shade/throne and seven/sab'a, and collapses duplicate matn.
+- Grades come from the source edition with the grader named; no grade is
+  inferred from commentary. Re-check Tirmidhi #1775, #1776, #1751, #1755.
+- Results UI: best-match card, grouped Quran/Hadith, highlighted matched
+  snippet (not full commentary), honest empty state. AI summary only after
+  retrieval, with numbered citations and the exact disclaimer.
+- At least 20 golden queries (English and Arabic) are in the eval set; a live
+  run is recorded in `docs/STATUS.md` before Done.
+**Notes**
+- Real embedding similarity remains Blocked until one embedding model is
+  indexed; the API must label the method it actually used rather than claiming
+  semantic search.
+
+---
+
+### T-031 — hadith-kg narrator import and ID-resolved chains (Task A)
+
+**Status:** In progress (spike first)
+**Touches:** `scripts/src/*`, `lib/db/src/schema/*`,
+`artifacts/api-server/src/routes/narrators.ts`,
+`artifacts/api-server/src/utils/isnad-parser.ts`,
+`artifacts/al-muhandis/src/pages/narrators.tsx`
+**Acceptance criteria**
+- hadith-kg size/licence spike recorded (CC-BY-4.0, author credited).
+- Narrators imported (~49,819), plus `sanad_rawis` chain links, `aqwal`
+  (critics) and `tabaqat`; counts come from the link table.
+- Our hadiths map to hadith-kg by collection + number, then matn fallback;
+  chains resolve by narrator ID, not the 100-row name table.
+- Chain rendering has no duplicate Companion step and uses the real connector
+  to the Prophet; the Prophet is never labelled a Companion.
+- Tirmidhi 1834 renders all 7 narrators + the Prophet with no duplicates;
+  Shu'ba, Aisha and Ali show non-zero records.
+- Narrators page searches all narrators and paginates; the 100 curated bios
+  remain the featured set.
+- `docs/STATUS.md` row verified live.
+
+### T-032 — Mushaf page correctness and book feel (Task B)
+
+**Status:** In progress (licence spike first)
+**Touches:** `artifacts/api-server/src/routes/quran.ts`,
+`artifacts/al-muhandis/src/pages/*mushaf*`, `src/pages/surah.tsx`,
+router, `public/`
+**Acceptance criteria**
+- Header (surah, juz, hizb, page) derives from the page's first verse key on
+  every page change and always agrees with the page.
+- Page lives in the URL (`/mushaf/page/N`); opening a surah in page mode jumps
+  to its start page.
+- Playwright checks: page 1 Al-Fatiha, page 2 Al-Baqarah, Al-A'raf starts on
+  its verified Madani page, page 604 An-Nas.
+- 15-line Madani layout only after QUL/Quran.com line-data + font licence is
+  verified; otherwise the existing page mode is used and labelled.
+- Frame/margins, surah banner, centred bismillah, header, footer page number,
+  hizb markers, paper theme, RTL swipe/page-flip, two-page spread on wide
+  screens, last-page memory.
+- Translation and tajweed colours are toggles, off by default in page mode.
+
+### T-033 — Trust and polish pass (Task C)
+
+**Status:** In progress (logged; implementation pending)
+**Touches:** `artifacts/api-server/src/routes/*`, `artifacts/al-muhandis/src/pages/*`,
+`artifacts/al-muhandis/src/components/*`, `scripts/eval/*`, `docs/STATUS.md`
+**Acceptance criteria**
+- Home stats, grade overview and collection counts all read
+  `/api/hadith/summary` and `/api/status`; values use thousands separators;
+  a test proves home totals equal the Hadith page totals.
+- Every grade shows its grader (e.g. "Al-Albani: Daif"); the headline is never
+  derived from commentary; disagreement renders "Disputed" with each verdict;
+  Abu Dawud #10 (Munkar vs Daif) and #19 re-checked; Bukhari/Muslim shown as
+  "Collection-level: authentic by scholarly consensus" and excluded from the
+  Sahih count or footnoted; no "Unknown" badge on collection cards.
+- Quran reader: QuranEnc footnotes render as superscripts with a
+  popover/panel, no raw `[n]`; larger default Arabic, higher-contrast
+  translation, font-size control; Amharic moved to the translation selector;
+  Sa'di (EN) unavailable state fixed or hidden; related verses replaced by
+  tafsir cross-references + embedding similarity and hidden when low; tafsir
+  opens in a drawer/expanded panel with no nested scroll.
+- Mushaf juz derives from page + verse and matches the surah list (Al-A'raf Juz
+  8, Ali 'Imran Juz 3); word-by-word glosses checked against Quran.com.
+- Hadith chain tab merges the two "About isnad" blocks into one collapsible
+  note, shows the Arabic isnad once, and keeps the Task A chain tree.
+- Home order: Continue reading → Daily ayah → Search; sidebar-duplicating
+  tiles removed.
+- Playwright: totals match across pages; no `/\[\d+\]/` on the Quran reader;
+  grader names on every graded hadith. Screenshots + `docs/STATUS.md` rows.
+
 ### T-001 — Blank page on Vercel
 
 **Status:** Done (2026-12-05, commits `acef05c` + `aa87ca2` + `2cc9217`)

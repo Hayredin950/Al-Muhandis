@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { db, hadithsTable } from "@workspace/db";
+import { assessGrades, db, hadithsTable } from "@workspace/db";
 
 const CDN_BASE = "https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions";
 
@@ -15,26 +15,18 @@ interface CdnResponse {
   hadiths: CdnHadith[];
 }
 
-function mapGradeString(grade: string): string {
-  const g = grade.toLowerCase().trim();
-  if (g.includes("mawdu") || g.includes("batil") || g.includes("fabricated")) return "Mawdu'";
-  if (g.includes("very daif") || g.includes("very weak") || g.includes("extremely")) return "Da'if";
-  if (g.includes("daif") && !g.includes("hasan")) return "Da'if";
-  if (g.includes("munkar")) return "Munkar";
-  if ((g.includes("hasan") && g.includes("sahih")) || g.includes("hasan sahih")) return "Hasan";
-  if (g.includes("hasan")) return "Hasan";
-  if (g.includes("sahih") || g.includes("saheeh") || g.includes("authentic")) return "Sahih";
-  return "Unknown";
-}
-
-function normalizeGrade(grades: Array<{ name: string; grade: string }> | undefined): string {
-  if (!grades || grades.length === 0) return "Unknown";
-  const preferredScholars = ["Al-Albani", "Shuaib Al Arnaut", "Ahmad Muhammad Shakir", "Zubair Ali Zai"];
-  for (const scholar of preferredScholars) {
-    const found = grades.find((g) => g.name.toLowerCase().includes(scholar.toLowerCase()));
-    if (found) return mapGradeString(found.grade);
-  }
-  return mapGradeString(grades[0].grade);
+/**
+ * Grades are combined from every named grader, conservatively. The old rule
+ * picked the first preferred scholar, which labelled Tirmidhi 1775/1776 Sahih
+ * even though Zubair Ali Zai graded them Da'if and the commentary says the
+ * narration is "not correct". Any weak verdict now lowers the label, and the
+ * full grader list is still preserved verbatim in `grade_reason`.
+ */
+function assessSourceGrades(
+  grades: Array<{ name: string; grade: string }> | undefined,
+) {
+  const graders = (grades ?? []).map((g) => ({ name: g.name, verdict: g.grade }));
+  return assessGrades(graders);
 }
 
 function extractNarrator(text: string): string {
@@ -122,7 +114,7 @@ async function seedCollection(spec: CollectionSpec): Promise<number> {
   for (let i = 0; i < hadiths.length; i += BATCH) {
     const batch = hadiths.slice(i, i + BATCH);
     const values = batch.map((h) => {
-      const sourceGrade = normalizeGrade(h.grades);
+      const sourceGrade = assessSourceGrades(h.grades).grade;
       const usesDefault = sourceGrade === "Unknown" && Boolean(defaultGrade);
       return {
         collectionId: dbId,
@@ -151,7 +143,7 @@ async function seedCollection(spec: CollectionSpec): Promise<number> {
 
   const grades: Record<string, number> = {};
   for (const h of hadiths) {
-    const sourceGrade = normalizeGrade(h.grades);
+    const sourceGrade = assessSourceGrades(h.grades).grade;
     const g = sourceGrade === "Unknown" && defaultGrade ? defaultGrade : sourceGrade;
     grades[g] = (grades[g] ?? 0) + 1;
   }

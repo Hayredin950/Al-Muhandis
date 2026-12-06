@@ -1,6 +1,23 @@
+import dns from "node:dns";
+import net from "node:net";
 import { drizzle } from "drizzle-orm/node-postgres";
 import pg from "pg";
 import * as schema from "./schema";
+
+// Neon (and some other managed Postgres hosts) publish both A and AAAA
+// records. Node 20+ also enables Happy Eyeballs, which can stall the handshake
+// on networks where only IPv4 egress works. Prefer IPv4 and let the driver
+// connect to the resolved address directly; TLS still verifies the hostname.
+try {
+  dns.setDefaultResultOrder("ipv4first");
+} catch {
+  // Older runtimes without the helper keep their default order.
+}
+try {
+  net.setDefaultAutoSelectFamily?.(false);
+} catch {
+  // Older runtimes without Happy Eyeballs need no change.
+}
 
 const { Pool } = pg;
 
@@ -73,3 +90,4 @@ export const db: typeof realDb = hasDatabase
     });
 
 export * from "./schema";
+export * from "./grades";

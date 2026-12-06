@@ -8,6 +8,8 @@
     "seed": "tsx ./src/seed.ts",
     "seed-quran-api": "tsx ./src/seed-quran-api.ts",
     "seed-hadiths-cdn": "tsx ./src/seed-hadiths-cdn.ts",
+    "recompute-grades": "tsx ./src/recompute-grades.ts",
+    "eval:golden:local": "tsx ./src/eval-golden-local.ts",
     "seed-tafsir": "tsx ./src/seed-tafsir.ts",
     "rag-index": "tsx ./src/rag-index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
