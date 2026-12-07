@@ -31,8 +31,7 @@ screen. Read that before touching code.
 
 ## 2026-12-07 — Task D: AI safety, database quotes, sourced-only fiqh
 
-**Status:** Task D built and tested locally; commit `14ccda7`; live re-check
-after the Vercel deploy.
+**Status:** Task D is complete and verified live at `71a65b8` (CI green).
 
 **Changed**
 - New pure guard `artifacts/api-server/src/lib/ai-safety.ts` removes leaked
@@ -48,13 +47,16 @@ after the Vercel deploy.
 - The hadith page loads AI only on request, renders Markdown, shows the
   database quote and one disclaimer bar. Ask Scholar shows one bar; the RAG
   prompt no longer appends a duplicate disclaimer and forbids LaTeX.
-- `tests/task-d.spec.ts` **11/11 locally** (filter, tampered quote,
+- `tests/task-d.spec.ts` **11/11 live** at `71a65b8` (filter, tampered quote,
   request-only loading, database quote, weak-grade caution, sourced-only fiqh,
   one disclaimer, backend contract).
+- **Live check:** `/api/ai/hadith-sharh/56` (Tirmidhi #4, Da'if) generated via
+  NVIDIA with `weakGrade: true`, quote `tirmidhi:4`, and no persona, LaTeX or
+  verse-length Arabic. `/api/ai/hadith-fiqh/1` returned
+  `no-sourced-fiqh-text`; `/api/ai/hadith-fiqh/56` returned `weak-grade`.
 
 **Next step**
-- Commit/push, confirm CI and the Vercel deploy, run `tests/task-d.spec.ts`
-  live, then start Task A/E (T-035).
+- Start Task A/E (T-035).
 
 ---
 

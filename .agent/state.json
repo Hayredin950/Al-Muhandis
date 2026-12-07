@@ -19,9 +19,8 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task D is built and tested locally (tests/task-d.spec.ts 11/11): AI output is guarded against persona echo, raw LaTeX and model-typed scripture; hadith sharh returns a database quote and published commentary first; fiqh is sourced-only and blocked for weak narrations; one disclaimer bar. Commit pending, then verify live.",
+  "currentFocus": "Task D is done and verified live at 71a65b8: tests/task-d.spec.ts 11/11 live; a live weak-hadith sharh used NVIDIA with weakGrade true and no persona/LaTeX/verse text; fiqh is sourced-only and blocked for weak narrations. Next is Task A/E (T-035).",
   "nextActions": [
-    "Push Task D, confirm CI and the Vercel deploy, run tests/task-d.spec.ts live, and spot-check /api/ai/hadith-fiqh/56 and a live AI sharh.",
     "Start Task A/E (T-035) from TASKS.md with acceptance tests and STATUS rows.",
     "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
     "Then Tasks B/F (T-036) and Task G (T-037)."

@@ -235,9 +235,13 @@ router, `public/`
   extractor is gone, so the page never calls `/api/ai/chat` for fiqh.
 - Ask Scholar now shows one disclaimer bar; the RAG prompt no longer appends a
   duplicate disclaimer and forbids LaTeX.
-- `tests/task-d.spec.ts` **11/11** locally (pure filter, tampered quote,
-  request-only loading, database quote, weak-grade caution, sourced-only fiqh,
-  one disclaimer, backend contract).
+- `tests/task-d.spec.ts` **11/11 live** at `71a65b8` (pure filter, tampered
+  quote, request-only loading, database quote, weak-grade caution, sourced-only
+  fiqh, one disclaimer, backend contract).
+- **Live check:** `/api/ai/hadith-sharh/56` (Tirmidhi #4, Da'if) generated via
+  NVIDIA with `weakGrade: true`, quote `tirmidhi:4`, and no persona, LaTeX or
+  verse-length Arabic. `/api/ai/hadith-fiqh/1` returned
+  `no-sourced-fiqh-text`; `/api/ai/hadith-fiqh/56` returned `weak-grade`.
 **Touches:** `artifacts/api-server/src/lib/ai-safety.ts`, `routes/ai.ts`,
 `artifacts/al-muhandis/src/pages/hadith-detail.tsx`, `pages/ask-scholar.tsx`,
 `components/markdown-renderer.tsx`, `lib/rag/src/answer.ts`, `docs/STATUS.md`
