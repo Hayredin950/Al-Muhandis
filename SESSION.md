@@ -31,8 +31,8 @@ screen. Read that before touching code.
 
 ## 2026-12-07 — Task F: UI redesign shell, Quran modes, hadith grading table
 
-**Status:** implemented and verified locally (`tests/task-f.spec.ts` 11/11);
-live re-check after the Vercel deploy.
+**Status:** complete and verified live at `d2fa1dd` (`tests/task-f.spec.ts`
+11/11; Task B/C/E spot checks 29/29).
 
 **Changed**
 - `components/layout.tsx`: six-item desktop icon rail (`Primary`: Home, Quran,
@@ -62,9 +62,12 @@ live re-check after the Vercel deploy.
   `tests/task-l`), after scoping the duplicate Al-Albani link to `.first()`.
 - Screenshots at 390/820/1440 in `docs/screenshots/task-f/`.
 
+**Live**
+- Vercel deployed `d2fa1dd`; `tests/task-f.spec.ts` 11/11 live; `tests/task-b`,
+  `tests/task-c`, `tests/task-e` 29/29 live.
+
 **Next step**
-- Confirm the Vercel deploy of this commit, run `tests/task-f.spec.ts` live and
-  spot-check B/C/E; then mark Task F live and start Task G (T-037).
+- Start Task G (T-037).
 
 ## 2026-12-07 — Task B: page-derived mushaf header, URL page state, book feel
 

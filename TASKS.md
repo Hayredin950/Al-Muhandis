@@ -309,7 +309,7 @@ router, `public/`
 
 ### T-036 — UI redesign (Audit Task F)
 
-**Status:** Done locally; live re-check after deploy
+**Status:** Done and verified live at `d2fa1dd` (`tests/task-f.spec.ts` 11/11)
 **Touches:** `artifacts/al-muhandis/src/components/*`, `pages/*`, `index.css`
 **Acceptance**
 - F1 tokens, type scale, contrast, shared grade/citation/source/AI components.
@@ -324,7 +324,8 @@ router, `public/`
   Quran Arabic/Translation/Study modes with a docked study panel and fixed
   player; hadith sticky tab nav, grading table (Scholar/Verdict/Source) and
   source-first note; narrator chain inspector. `tests/task-f.spec.ts` **11/11
-  local**; screenshots `docs/screenshots/task-f/` at 390/820/1440.
+  live** at `d2fa1dd`; Task B/C/E spot checks 29/29 live; screenshots
+  `docs/screenshots/task-f/` at 390/820/1440.
 **Touches:** `components/layout.tsx`, `components/page-header.tsx`,
 `pages/surah.tsx`, `pages/hadith-detail.tsx`, `pages/narrator.tsx`,
 `components/audio-player.tsx`, `index.css`, `tests/task-f.spec.ts`
