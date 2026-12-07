@@ -31,7 +31,7 @@ screen. Read that before touching code.
 
 ## 2026-12-07 — Task E: narrator linkage, shared kunyas, one count
 
-**Status:** Task E built and tested locally; commit `pending`; live re-check after
+**Status:** Task E built and tested locally; commit `cc6b1ae`; live re-check after
 the Vercel deploy.
 
 **Changed**
