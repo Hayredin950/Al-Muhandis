@@ -346,3 +346,22 @@
 .cl-modalContent .cl-footerPagesLink {
   display: none !important;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Printed-mushaf artwork                                                     */
+/* ------------------------------------------------------------------------- */
+/* The page artwork is an <image> inside the overlay SVG. It must never eat a
+   click; the transparent ayah polygons sit on top and receive the taps. */
+.mushaf-artwork-image {
+  pointer-events: none;
+}
+.mushaf-ayah-polygon {
+  fill: transparent;
+  cursor: pointer;
+  transition: fill 120ms ease;
+}
+.mushaf-ayah-polygon:hover,
+.mushaf-ayah-polygon:focus-visible {
+  fill: rgba(212, 175, 55, 0.22);
+  outline: none;
+}

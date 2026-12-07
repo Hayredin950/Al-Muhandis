@@ -15,6 +15,7 @@ import {
   embeddingConfigured,
 } from "@workspace/integrations-openai-ai-server";
 import { surahStartPage } from "../data/quran-pages.js";
+import { loadMushafArtwork, MUSHAF_ARTWORK_SOURCE } from "../services/mushaf-artwork.js";
 import {
   GetSurahParams,
   ListAyahsParams,
@@ -531,6 +532,56 @@ function tafsirHtmlToText(html: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
+
+/**
+ * Printed-mushaf artwork. The page SVG and its ayah hit layer are proxied from
+ * the pinned quran-svg release so the browser talks to our origin only.
+ */
+function parseArtworkPage(raw: string): number | null {
+  const page = Number.parseInt(raw, 10);
+  return Number.isInteger(page) && page >= 1 && page <= 604 ? page : null;
+}
+
+router.get("/quran/pages/:page/artwork.svg", async (req, res): Promise<void> => {
+  const page = parseArtworkPage(String(req.params.page));
+  if (page == null) {
+    res.status(400).json({ error: "Page must be between 1 and 604" });
+    return;
+  }
+  try {
+    const artwork = await loadMushafArtwork(page);
+    res.setHeader("Content-Type", "image/svg+xml; charset=utf-8");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.send(artwork.svg);
+  } catch {
+    res.status(502).json({ error: "artwork-unavailable", page });
+  }
+});
+
+router.get("/quran/pages/:page/ayah-map", async (req, res): Promise<void> => {
+  const page = parseArtworkPage(String(req.params.page));
+  if (page == null) {
+    res.status(400).json({ error: "Page must be between 1 and 604" });
+    return;
+  }
+  try {
+    const artwork = await loadMushafArtwork(page);
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.json({
+      page: artwork.page,
+      viewBox: artwork.viewBox,
+      x: artwork.x,
+      y: artwork.y,
+      width: artwork.width,
+      height: artwork.height,
+      ink: artwork.ink,
+      polygons: artwork.polygons,
+      source: MUSHAF_ARTWORK_SOURCE,
+    });
+  } catch {
+    res.status(502).json({ error: "artwork-unavailable", page });
+  }
+});
 
 router.get("/quran/ayahs/:ayahId/tafsirs", async (req, res): Promise<void> => {
   const resolved = await resolveAyah(String(req.params.ayahId));

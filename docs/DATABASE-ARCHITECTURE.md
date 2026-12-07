@@ -1,12 +1,18 @@
 # Database architecture
 
-Status: **decided** (single-writer content DB + optional graph DB + optional vector store).
+Status: **decided and applied** (single main DB holds app content + the read-only graph; an optional second graph DB path remains available).
 All sizes below are measured on the live Neon project, not estimated.
 
-- Main database: **785 MB** used of Neon's 1,024 MB project limit.
-- Graph subset actually imported: **228 MB** (`kg_sanads` 115 + `kg_hadiths` 68 + `kg_route_paths` 45).
+- Main database: **853 MB** used of Neon's 1,024 MB project limit.
+- Graph tables now in the main DB: **251 MB** (`kg_sanads` 114 + `kg_route_paths` 70 + `kg_hadiths` 67 + `kg_books` 0.2).
 - Stored embeddings: **0** (`rag_chunks.embedding` is all NULL).
 - `rag_chunks`: 42,716 rows / 206 MB. `rag_documents`: 42,716 rows / 54 MB.
+
+> **Update (Task J/N):** the four `kg_` tables were imported into the main
+> database with their indexes, including the GIN path index. `graphPool` falls
+> back to the main pool when `GRAPH_DATABASE_URL` is unset, so production chain
+> resolution works without a second project. The second-Postgres procedure below
+> is kept for a future move if the 1 GB ceiling is reached.
 
 ## What we measured (and what it disproved)
 
@@ -19,7 +25,7 @@ no vectors yet. The space was actually held by:
 | `rag_chunks_search_trgm` (GIN trigram) | 101 MB | 0 | **Dropped** — no code references it |
 | `rag_chunks_search_tsv` (GIN tsvector) | 36 MB | 3 | Kept — used by `lib/rag/src/retrieval.ts` |
 | `hadiths` table + indexes | 133 MB | — | Keep, core content |
-| hadith-kg graph tables | 228 MB | — | Move to a second Postgres |
+| hadith-kg graph tables | 228 MB | — | Imported into the main DB; a second Postgres remains the fallback |
 | narrator tables (aliases/relations/statements) | 141 MB | — | Keep, Task I profiles |
 | `rag_documents` | 54 MB | — | Keep |
 
@@ -33,23 +39,23 @@ Neon and Supabase generally forbid creating accounts to bypass limits, accounts 
 be suspended together with their data, and you would lose joins, foreign keys and
 transactions across the shards.
 
-Instead **split by purpose**, and only where the data is genuinely separable:
+Instead **keep one writer and split only if needed**:
 
 1. **Main Postgres (Neon, current project)** — users, bookmarks, notes, Quran,
-   hadith text, search indexes, narrator profiles, RAG documents/chunks, and the
-   small mapping table `hadith_kg_map`. This is the single writer for app state.
-   Target budget: ~560 MB after the graph move, leaving headroom.
-2. **Graph Postgres (a second Neon project)** — the read-only hadith-kg route
-   graph: `kg_books`, `kg_hadiths`, `kg_sanads`, `kg_route_paths`. **228 MB**.
-   Neon's Free plan allows **100 projects with 1 GB each (20 GB total per
-   account)**, so a second project in the *same account* is the recommended
-   home; no second email or second provider is needed. Accessed through
+   hadith text, search indexes, narrator profiles, RAG documents/chunks, the
+   mapping table `hadith_kg_map`, and the read-only `kg_*` graph tables. This is
+   the single writer for app state. Current: **853 MB**, leaving ~170 MB headroom.
+2. **Graph Postgres (optional, a second Neon project)** — only if the main DB
+   approaches 1 GB: `kg_books`, `kg_hadiths`, `kg_sanads`, `kg_route_paths`
+   (**251 MB**). Neon's Free plan allows **100 projects with 1 GB each (20 GB
+   total per account)**, so a second project in the *same account* is possible;
+   no second email or second provider is needed. Accessed through
    `GRAPH_DATABASE_URL`.
 3. **Vector store (later, only when RAG embeddings are actually generated)** —
    none today. See below.
 
-This is a legitimate "split by purpose" architecture, not account-stacking: two
-databases in two roles, each replaceable, with no data mirrored across accounts.
+This is a legitimate "split by purpose" architecture, not account-stacking: each
+database has one role and is replaceable, with no data mirrored across accounts.
 
 ### Why the graph splits cleanly
 
@@ -72,7 +78,10 @@ Graph endpoints (`/api/hadith/:collection/:number/chains`, `/kg-map`) use
 `graphPool` for graph rows and `pool` for the mapping. The hadith detail endpoint
 reads `hadith_kg_map` from `pool` and the group counts from `graphPool` separately.
 
-## Loading the graph into a second Postgres
+## Loading the graph into a second Postgres (optional, future move)
+
+The graph is already in the main DB. Follow this only if the main DB approaches
+1 GB and you decide to move it out.
 
 1. Create one project (Supabase free 500 MB, or a second Neon project).
 2. Save its connection string to `/tmp/opencode/.alm-graph-db-url` (never paste it
@@ -99,9 +108,10 @@ reads `hadith_kg_map` from `pool` and the group counts from `graphPool` separate
 There are **zero embeddings**. Adding Qdrant/Zilliz/Pinecone now would be paying
 complexity for an unused index. When RAG embeddings are actually generated:
 
-- Use **768-dimension `halfvec(768)`** in the main Postgres after the graph move.
-  Rough cost for 42,716 chunks: ~66 MB of vectors + ~110 MB HNSW, ≈ 180 MB, which
-  fits in the ~410 MB left inside the 1 GB project.
+- Use **768-dimension `halfvec(768)`** in the main Postgres after either moving
+  the graph to a second Postgres or pruning. Rough cost for 42,716 chunks: ~66 MB
+  of vectors + ~110 MB HNSW, ≈ 180 MB; the main DB currently has ~170 MB
+  headroom, so the graph move (~251 MB) or pruning comes first.
 - Keep `rag_chunks` text out of the vector table if it ever grows; store vectors
   keyed by chunk id.
 - Only move to Qdrant Cloud (free 4 GB) or Zilliz (free 5 GB) if the corpus grows
@@ -111,7 +121,7 @@ complexity for an unused index. When RAG embeddings are actually generated:
 
 | Option | Free room | When to use |
 | --- | --- | --- |
-| pgvector `halfvec(768)` in Neon | ~180 MB used of ~410 MB free | **Default**, once embeddings exist |
+| pgvector `halfvec(768)` in Neon | ~180 MB needed; ~170 MB free today | **Default**, after moving the graph or pruning |
 | Qdrant Cloud | 4 GB, 0.5 vCPU / 1 GB RAM | >100k chunks or heavy filtered search |
 | Zilliz (Milvus) | 5 GB | Large experiments |
 | Pinecone Starter | 2 GB | Managed, but pauses after inactivity |

@@ -200,6 +200,7 @@ Never present a mirror as the publisher's text.
 | <https://tanzil.net> / <https://tanzil.net/download/> | Canonical Quran text project; download page reachable. Has its own attribution/usage terms. | Text verification | **Reference** |
 | <https://qul.tarteel.ai> | Quranic Universal Library: fonts, translations, tafsir, audio, mushaf layouts. Reachable. | Font/mushaf/asset source | **Enrichment** |
 | <https://qul.tarteel.ai/resources> | Resource browser. Reachable. | Asset discovery | **Enrichment** |
+| <https://github.com/quran-ws/quran-svg> | KFGQPC Madinah page artwork as vector SVG + per-ayah hit polygons, pinned at `cdn.quran.ws/svg/pages/v1.1.1/hafs-kfqc`. NOTICE: KFGQPC permits free use in websites/software worldwide; the ayah hit layer is CC BY 4.0 with attribution waived inside a product; `tools/` MIT. | Printed-page artwork | **Adopted** (Task N) |
 | <https://everyayah.com> | Ayah-by-ayah audio; reachable. | Recitation audio | **Adapter** |
 | <https://everyayah.com/data/recitations.js> | `200`; recitation catalogue (ayah counts + reciters). | Reciter catalogue | **Adapter** |
 | <https://everyayah.com/data/Alafasy_128kbps/001001.mp3> | `200`; per-ayah MP3. | Audio fallback | **Adapter** |
@@ -831,7 +832,7 @@ against the job it is supposed to do, not just for reachability.
 | --- | --- | --- |
 | `https://api.quran.com/api/v4/verses/by_page/{1..604}` | **Adopt** | Verified page 1 (7 verses) and page 2 (5 verses, lines 3–8). Words include `text_uthmani`, `transliteration`, and `translation`; CORS is `*`. Now powers `/api/quran/pages/:page` and the Mushaf **Page** mode. |
 | `https://api-docs.quran.foundation` | **Reference** | Official documentation for the same API and for OAuth-only endpoints. We use the public v4 read endpoints; no key is required for them. |
-| `https://qul.tarteel.ai` | **Evaluate** | Best source for the 604 QCF per-page fonts and line layouts. Font licensing must be confirmed before self-hosting; the current page mode uses Quran.com line data and local fonts. |
+| `https://qul.tarteel.ai` | **Evaluate** | Best source for the 604 QCF per-page fonts and line layouts. Font licensing must be confirmed before self-hosting. Decision (Task N): the default printed page uses the KFGQPC vector artwork from `quran-svg` (see §3.4); QUL line data remains the Text fallback. |
 | `https://github.com/quran/quran.com-frontend-next` | **Reference** | Open-source reference for page navigation, verse menus, and audio sync. Not vendored. |
 | `https://github.com/quran/quran_android` | **Reference** | Reference for 604 page images and offline page storage. Images are exact but heavy and not searchable; text mode remains primary. |
 | `https://github.com/Nodlik/StPageFlip` / `react-pageflip` | **Reference** | Book-turn animation. Deferred: the page layout and navigation are implemented without a new dependency, which keeps the bundle smaller and avoids touch/gesture conflicts. |

@@ -8,14 +8,17 @@ import path from "node:path";
  * Local run:
  *   PLAYWRIGHT_BASE_URL=http://127.0.0.1:4173 pnpm test:e2e tests/task-n.spec.ts
  *
- * Every geometric assertion is derived from the same page payload the reader
- * renders (`/api/quran/pages/:page`), so a change in the source line breaks or
- * in the sheet layout fails the test instead of silently drifting.
+ * Printed mode (the default) renders the pinned KFGQPC Madinah page artwork,
+ * so the page geometry is the printed page's own. Text mode is the fallback
+ * renderer: it typesets the QUL page line data and is asserted against the
+ * same page payload the reader fetches, so a change in the source line breaks
+ * fails the test instead of silently drifting.
  */
 
 const SCREENSHOT_DIR = path.join(process.cwd(), "docs", "screenshots", "task-n");
 
-const PAGES = [1, 2, 582, 602, 604] as const;
+const ARTWORK_PAGES = [1, 2, 106, 604] as const;
+const TEXT_PAGES = [1, 2, 106, 604] as const;
 const VIEWPORTS = [
   { width: 390, height: 1000, label: "390" },
   { width: 1440, height: 1000, label: "1440" },
@@ -48,10 +51,28 @@ interface PagePayload {
   };
 }
 
+interface ArtworkMap {
+  page: number;
+  viewBox: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  ink: { x: number; y: number; width: number; height: number } | null;
+  polygons: Array<{ surahNumber: number; ayahNumber: number; path: string }>;
+  source: { name: string; edition: string; licence: string; url: string };
+}
+
 async function fetchPage(request: APIRequestContext, page: number): Promise<PagePayload> {
   const response = await request.get(`/api/quran/pages/${page}`);
   expect(response.ok(), `page ${page} payload`).toBeTruthy();
   return (await response.json()) as PagePayload;
+}
+
+async function fetchArtworkMap(request: APIRequestContext, page: number): Promise<ArtworkMap> {
+  const response = await request.get(`/api/quran/pages/${page}/ayah-map`);
+  expect(response.ok(), `page ${page} ayah map`).toBeTruthy();
+  return (await response.json()) as ArtworkMap;
 }
 
 function expectedGeometry(data: PagePayload) {
@@ -63,11 +84,14 @@ function expectedGeometry(data: PagePayload) {
       if ((word.textUthmani || word.text || "").trim()) lines.add(word.lineNumber);
     }
   }
+  // Only a surah whose first verse on this page is ayah 1 begins here.
+  const starts = [...surahs.values()].filter((verse) => verse.ayahNumber === 1);
   return {
     lines: [...lines].sort((a, b) => a - b),
-    surahCount: surahs.size,
+    surahCount: starts.length,
     // A bismillah line is printed for every surah except Al-Fatihah and At-Tawbah.
-    bismillahCount: [...surahs.keys()].filter((n) => n !== 1 && n !== 9).length,
+    bismillahCount: starts.filter((verse) => verse.surahNumber !== 1 && verse.surahNumber !== 9)
+      .length,
     firstSurah: data.pageMeta?.surahNameArabic ?? data.verses[0]?.surahNameArabic ?? "",
   };
 }
@@ -80,97 +104,169 @@ test.beforeAll(() => {
 });
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`Task N — page geometry at ${viewport.label}px`, () => {
-    for (const pageNumber of PAGES) {
-      test(`page ${pageNumber} matches the source line breaks`, async ({ page, request }) => {
-        const data = await fetchPage(request, pageNumber);
-        const expected = expectedGeometry(data);
+  test.describe(`Task N — printed artwork at ${viewport.label}px`, () => {
+    for (const pageNumber of ARTWORK_PAGES) {
+      test(`page ${pageNumber} renders the KFGQPC artwork and its ayah hit layer`, async ({
+        page,
+        request,
+      }) => {
+        const map = await fetchArtworkMap(request, pageNumber);
 
         await page.setViewportSize({ width: viewport.width, height: viewport.height });
         await page.goto(`/mushaf/page/${pageNumber}`);
         const sheet = page.getByTestId(`mushaf-sheet-${pageNumber}`);
         await expect(sheet).toBeVisible({ timeout: 60_000 });
+        const artwork = sheet.getByTestId(`mushaf-artwork-${pageNumber}`);
+        await expect(artwork).toBeVisible({ timeout: 60_000 });
 
-        const geometry = await sheet.evaluate((root) => {
-          const lineNodes = [...root.querySelectorAll<HTMLElement>("[data-testid^='mushaf-line-']")];
-          const banners = root.querySelectorAll("[data-testid='surah-banner']").length;
-          const bismillah = root.querySelectorAll("[data-testid='bismillah-line']").length;
-          const blanks = root.querySelectorAll(".mushaf-blank-line").length;
+        const rendered = await artwork.evaluate((root) => {
+          const svg = root.querySelector("svg");
+          const image = root.querySelector("image");
+          const polygons = [...root.querySelectorAll(".mushaf-ayah-polygon")];
           return {
-            lines: lineNodes.map((node) => Number(node.dataset.line)),
-            banners,
-            bismillah,
-            blanks,
-            singleWord: lineNodes.filter((node) => node.querySelectorAll(".mushaf-word").length <= 1)
-              .length,
-            overflow: lineNodes.filter((node) => node.scrollWidth > node.clientWidth + 2).length,
-            header: root.querySelector(".border-b")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+            viewBox: svg?.getAttribute("viewBox") ?? "",
+            preserve: svg?.getAttribute("preserveAspectRatio") ?? "",
+            href: image?.getAttribute("href") ?? "",
+            polygons: polygons.map((node) => node.getAttribute("data-testid")),
+            lines: root.querySelectorAll("[data-testid^='mushaf-line-']").length,
           };
         });
 
-        // The rendered lines are exactly the source lines, in order.
-        expect(geometry.lines, `page ${pageNumber} line numbers`).toEqual(expected.lines);
-        expect(geometry.lines.length).toBe(expected.lines.length);
+        // Printed mode shows the page artwork, never a browser typeset line grid.
+        expect(rendered.lines, `page ${pageNumber} line nodes in printed mode`).toBe(0);
+        expect(rendered.href).toContain(`/api/quran/pages/${pageNumber}/artwork.svg`);
 
-        // A banner sits at every surah start, and a bismillah line at every
-        // surah except Al-Fatihah and At-Tawbah.
-        expect(geometry.banners, `page ${pageNumber} banners`).toBe(expected.surahCount);
-        expect(geometry.bismillah, `page ${pageNumber} bismillah lines`).toBe(
-          expected.bismillahCount,
+        // Every ayah in the hit layer is present, in the same order.
+        expect(rendered.polygons).toEqual(
+          map.polygons.map((row) => `mushaf-ayah-${row.surahNumber}-${row.ayahNumber}`),
         );
+        expect(rendered.polygons.length).toBeGreaterThan(0);
 
-        // The 15-line Madani grid is fully reserved: the 15 slots are either a
-        // text line or a blank slot that can host a surah banner/bismillah.
-        expect(
-          geometry.lines.length + geometry.blanks,
-          `page ${pageNumber} 15-line grid`,
-        ).toBe(15);
+        // Pages 3–604 use the declared page box. The opening spread (1–2)
+        // declares 345×550 but fills about a fifth of it, so it is reframed
+        // to its measured ink and fitted without distortion.
+        if (pageNumber <= 2) {
+          expect(map.ink, `page ${pageNumber} ink`).not.toBeNull();
+          expect(rendered.viewBox).not.toBe(map.viewBox);
+          expect(rendered.preserve).toContain("meet");
+        } else {
+          expect(rendered.viewBox).toBe(map.viewBox);
+          expect(rendered.preserve).toBe("none");
+        }
 
-        // No line is a lone orphan and no line is clipped.
-        expect(geometry.singleWord, `page ${pageNumber} single-word lines`).toBe(0);
-        expect(geometry.overflow, `page ${pageNumber} overflowing lines`).toBe(0);
-
-        // The running header names the page's first surah and its juz/hizb.
-        expect(geometry.header).toContain("Juz");
-        expect(geometry.header).toContain("Hizb");
-        if (expected.firstSurah) expect(geometry.header).toContain(expected.firstSurah);
+        // The footer names the printed source and the page number.
+        await expect(sheet.getByTestId("mushaf-page-number")).toBeVisible();
+        await expect(sheet).toContainText("KFGQPC Madinah");
 
         await sheet.screenshot({
-          path: path.join(SCREENSHOT_DIR, `${viewport.label}-page-${pageNumber}.png`),
+          path: path.join(SCREENSHOT_DIR, `${viewport.label}-artwork-${pageNumber}.png`),
         });
       });
     }
   });
 }
 
+test.describe("Task N — text fallback", () => {
+  for (const pageNumber of TEXT_PAGES) {
+    test(`page ${pageNumber} matches the source line breaks in text mode`, async ({
+      page,
+      request,
+    }) => {
+      const data = await fetchPage(request, pageNumber);
+      const expected = expectedGeometry(data);
+
+      await page.setViewportSize({ width: 1440, height: 1000 });
+      await page.goto(`/mushaf/page/${pageNumber}`);
+      const sheet = page.getByTestId(`mushaf-sheet-${pageNumber}`);
+      await expect(sheet).toBeVisible({ timeout: 60_000 });
+
+      // Switch the page from the default printed artwork to the text renderer.
+      await page.getByRole("button", { name: "Text", exact: true }).click();
+      await expect(page.getByTestId(`mushaf-artwork-${pageNumber}`)).toHaveCount(0);
+      await expect(sheet.locator("[data-testid^='mushaf-line-']").first()).toBeVisible();
+
+      const geometry = await sheet.evaluate((root) => {
+        const lineNodes = [...root.querySelectorAll<HTMLElement>("[data-testid^='mushaf-line-']")];
+        return {
+          lines: lineNodes.map((node) => Number(node.dataset.line)),
+          banners: root.querySelectorAll("[data-testid='surah-banner']").length,
+          bismillah: root.querySelectorAll("[data-testid='bismillah-line']").length,
+          blanks: root.querySelectorAll(".mushaf-blank-line").length,
+          singleWord: lineNodes.filter(
+            (node) => node.querySelectorAll(".mushaf-word").length <= 1,
+          ).length,
+          overflow: lineNodes.filter((node) => node.scrollWidth > node.clientWidth + 2).length,
+          header: root.querySelector(".border-b")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
+        };
+      });
+
+      // The rendered lines are exactly the source lines, in order.
+      expect(geometry.lines, `page ${pageNumber} line numbers`).toEqual(expected.lines);
+
+      // A banner sits at every surah start, and a bismillah line at every
+      // surah except Al-Fatihah and At-Tawbah.
+      expect(geometry.banners, `page ${pageNumber} banners`).toBe(expected.surahCount);
+      expect(geometry.bismillah, `page ${pageNumber} bismillah lines`).toBe(
+        expected.bismillahCount,
+      );
+
+      // The 15-line Madani grid is fully reserved.
+      expect(
+        geometry.lines.length + geometry.blanks,
+        `page ${pageNumber} 15-line grid`,
+      ).toBe(15);
+
+      // No line is a lone orphan and no line is clipped.
+      expect(geometry.singleWord, `page ${pageNumber} single-word lines`).toBe(0);
+      expect(geometry.overflow, `page ${pageNumber} overflowing lines`).toBe(0);
+
+      // The running header names the page's first surah and its juz/hizb.
+      expect(geometry.header).toContain("Juz");
+      expect(geometry.header).toContain("Hizb");
+      if (expected.firstSurah) expect(geometry.header).toContain(expected.firstSurah);
+
+      await sheet.screenshot({
+        path: path.join(SCREENSHOT_DIR, `1440-text-${pageNumber}.png`),
+      });
+    });
+  }
+});
+
 test.describe("Task N — page furniture", () => {
-  test("page 1 carries the tajweed legend, an ornament frame and a footer page number", async ({
+  test("page 1 has the printed frame, footer page number and no text-only legend", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/mushaf/page/1");
     const sheet = page.getByTestId("mushaf-sheet-1");
     await expect(sheet).toBeVisible({ timeout: 60_000 });
+    await expect(sheet.getByTestId("mushaf-artwork-1")).toBeVisible({ timeout: 60_000 });
 
-    await expect(sheet.getByText("Tajweed", { exact: true })).toBeVisible();
     await expect(sheet.getByTestId("mushaf-page-number")).toContainText("١");
     // The ornate frame is an outline on the first two pages.
     const outline = await sheet.evaluate((node) => getComputedStyle(node).outlineStyle);
     expect(outline).not.toBe("none");
+    // The tajweed legend is a text-mode affordance only.
+    expect(await sheet.getByText("Tajweed", { exact: true }).count()).toBe(0);
   });
 
-  test("the page has paper, sepia and night themes and recolours the sheet", async ({ page }) => {
+  test("the page has paper, sepia and night themes and recolours the artwork", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/mushaf/page/604");
     const sheet = page.getByTestId("mushaf-sheet-604");
     await expect(sheet).toBeVisible({ timeout: 60_000 });
     await expect(sheet).toHaveAttribute("data-paper-theme", "paper");
+    const svg = sheet.getByTestId("mushaf-artwork-604").locator("svg");
 
     await page.getByRole("button", { name: "Night", exact: true }).click();
     await expect(sheet).toHaveAttribute("data-paper-theme", "night");
+    await expect(svg).toHaveAttribute("style", /invert/);
 
     await page.getByRole("button", { name: "Sepia", exact: true }).click();
     await expect(sheet).toHaveAttribute("data-paper-theme", "sepia");
+    await expect(svg).toHaveAttribute("style", /sepia/);
   });
 
   test("the controls stay on one row and are never covered by the header", async ({ page }) => {
@@ -189,12 +285,23 @@ test.describe("Task N — page furniture", () => {
     });
     expect(covered).toBe(false);
 
-    // The old layout banner is gone; attribution lives in the info popover.
+    // Printed is the default renderer; Text is the fallback toggle.
+    await expect(page.getByRole("button", { name: "Printed", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(page.getByRole("button", { name: "Text", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "false",
+    );
+
+    // The old layout banner is gone; attribution and licence live in the popover.
     await expect(page.getByText(/QURAN\.COM PAGE LAYOUT/i)).toHaveCount(0);
     await page.getByRole("button", { name: "Page layout source" }).click();
-    await expect(page.getByRole("dialog", { name: "Page layout details" })).toContainText(
-      /Line breaks come from the source page data/i,
-    );
+    const dialog = page.getByRole("dialog", { name: "Page layout details" });
+    await expect(dialog).toContainText(/King Fahd Glorious Qur'an Printing Complex/i);
+    await expect(dialog).toContainText(/KFGQPC permits free use/i);
+    await expect(dialog).toContainText(/Printed mode shows the KFGQPC vector page artwork/i);
   });
 
   test("a wide screen opens a real two-page spread", async ({ page }) => {
@@ -209,27 +316,33 @@ test.describe("Task N — page furniture", () => {
     await expect(page.getByTestId("mushaf-sheet-604")).toBeVisible();
   });
 
-  test("an ayah opens in the docked study panel, not between the lines", async ({ page }) => {
+  test("tapping a printed ayah opens the docked study panel, not a line injection", async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.goto("/mushaf/page/1");
-    await expect(page.getByTestId("mushaf-sheet-1")).toBeVisible({ timeout: 60_000 });
-    const linesBefore = await page
-      .getByTestId("mushaf-sheet-1")
-      .locator("[data-testid^='mushaf-line-']")
+    await expect(page.getByTestId("mushaf-artwork-1")).toBeVisible({ timeout: 60_000 });
+    const polygonsBefore = await page
+      .getByTestId("mushaf-artwork-1")
+      .locator(".mushaf-ayah-polygon")
       .count();
 
-    await page.getByTestId("mushaf-line-2").locator(".mushaf-word").first().click();
+    await page.getByTestId("mushaf-ayah-1-1").click();
     const panel = page.getByTestId("ayah-study-panel");
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThan(300);
     // The panel is a fixed right-hand drawer: flush with the viewport edge.
     expect(Math.round((box!.x ?? 0) + (box!.width ?? 0))).toBe(1440);
-    // Opening it never injects translation between the printed lines.
-    const linesAfter = await page
-      .getByTestId("mushaf-sheet-1")
-      .locator("[data-testid^='mushaf-line-']")
+
+    // Opening it never re-typesets the page or injects translation lines.
+    const polygonsAfter = await page
+      .getByTestId("mushaf-artwork-1")
+      .locator(".mushaf-ayah-polygon")
       .count();
-    expect(linesAfter).toBe(linesBefore);
+    expect(polygonsAfter).toBe(polygonsBefore);
+    expect(
+      await page.getByTestId("mushaf-sheet-1").locator("[data-testid^='mushaf-line-']").count(),
+    ).toBe(0);
   });
 });

@@ -232,9 +232,8 @@ router, `public/`
   number and paper theme; translation/tajweed are off by default; a ≥1280px
   screen opens a real two-page spread (facing page fetched); RTL swipe turns
   pages; last page/mode persist in `localStorage`.
-- No 15-line Madani font is bundled: the sheet is labelled "Quran.com page
-  layout · Page N" and the source note says line breaks follow Quran.com, so it
-  is not presented as a printed edition.
+- No 15-line Madani font is bundled. (Superseded by Task N: the default is now
+  the KFGQPC printed-page artwork; this QUL line sheet remains the Text fallback.)
 - Fixed a clamp bug where an absent URL page (`/mushaf`) became page 1 and
   overwrote the saved page, and a desktop backdrop that intercepted page
   controls; the index now offsets the reader on desktop instead of covering it.
@@ -506,7 +505,7 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 
 ### T-042 — Split the hadith-kg graph into a second Postgres (storage)
 
-**Status:** In progress (code + docs ready; waiting for a second database URL)
+**Status:** Done — the graph was imported into the main DB instead (853 MB, under the 1 GB ceiling)
 **Touches:** `lib/db/src/index.ts`, `artifacts/api-server/src/routes/chains.ts`,
 `artifacts/api-server/src/routes/hadith.ts`,
 `scripts/import-hadith-kg-graph.py`, `lib/db/sql/narrator-graph.sql`,
@@ -519,9 +518,11 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 - Importer prefers `--graph`, `GRAPH_DATABASE_URL`, then the main DB; it copies
   `kg_books`, `kg_hadiths`, `kg_sanads` and `kg_route_paths` (no 4.4M-row table).
 - Measured sizes and the vector plan recorded in `docs/DATABASE-ARCHITECTURE.md`.
-- After a second Postgres is provided: counts `425 / 715,790 / 577,024` and the
-  mapped route paths load; `GRAPH_DATABASE_URL` is set in deployment; the kg
-  tables are dropped from the main project, reclaiming ~228 MB.
+- Done: the four `kg_` tables (`425 / 715,790 / 577,024 / 577,024`) and their
+  indexes, including the GIN path index, now live in the main DB. Production
+  `/api/hadith/bukhari/1/chains` resolves group 319 / 557 narrators / 356 routes
+  with no `GRAPH_DATABASE_URL`. The second-pool code path remains for a future
+  move if the 1 GB ceiling is reached.
 
 ### T-040 — Narrator completeness, chain resolution and mobile profile (Task I)
 
@@ -1101,7 +1102,7 @@ evidence + two lifespan bars, chain root banner). Tables applied:
 
 ### T-046 — Navigation, search page, People and chain resolution (Task M)
 
-**Status:** In progress
+**Status:** Done (verified locally, 15/15 Playwright at 390/1440px)
 **Touches:** `components/layout.tsx`, `components/global-search.tsx`,
 `pages/search.tsx`, `pages/people.tsx`, `pages/narrators.tsx`,
 `pages/narrator.tsx`, `components/chain-graph.tsx`, `lib/narrators.ts`,
@@ -1136,27 +1137,24 @@ evidence + two lifespan bars, chain root banner). Tables applied:
 
 ### T-047 — Printed-mushaf rendering (Task N)
 
-**Status:** In progress
-**Touches:** `pages/mushaf.tsx`, `components/mushaf-*`, `public/fonts`,
+**Status:** Done (verified locally, 17/17 Playwright at 390/1440px)
+**Touches:** `pages/mushaf.tsx`, `api-server/src/services/mushaf-artwork.ts`,
 `api-server/src/routes/quran.ts`, `data/*`, `tests/task-n.spec.ts`
 **Acceptance**
-- Fixed pages: line count and breaks from QUL's 15-line Madani layout (first two
-  pages special); licensed per-page QPC fonts (V2 or V4 tajweed) or the QPC Hafs
-  fallback with each line set to full width; the page scales from its container
-  width so breaks never change.
-- Original green/gold surah banners (SVG, night variant) with the calligraphic
-  name centred and verse-count/surah-number badges; bismillah on its own centred
-  line except where absent; two surahs on a page clearly separated.
-- Paper default with dark ink; Paper/Sepia/Night themes; verse-end ornaments with
-  Arabic numerals; waqf and sajdah marks; juz/hizb/ruku margin markers; ornate
-  frame on pages 1–2; page-1 tajweed legend; slim header and footer page number;
-  Tajweed toggle recolours the text.
-- One toolbar row with an overflow menu; no "QURAN.COM PAGE LAYOUT" label above
-  the page (attribution in a footer "i" popover); sticky header never covers
-  controls; sidebar collapses in reading mode; translation/tafsir in the docked
-  Study panel; RTL swipe/page-flip; two-page spread on wide screens.
-- Playwright for pages 1, 2, 582, 602 and 604: line count equals the layout
-  data; a banner at each surah start; no orphaned single-word line; header
-  matches the page; 390/1440 screenshots kept as baselines.
-- Acceptance: a side-by-side of our page 604 and a printed Madani page shows the
-  same lines in the same order; banners are visible at a glance.
+- Printed mode (default) renders the KFGQPC Madinah (Ḥafṣ, 1441 AH) vector page
+  artwork from the pinned `quran-svg` release, proxied through our API; line
+  breaks are the printed page's own, not a browser reflow.
+- Pages 1–2 (the ornate opening spread, whose ink fills only ~20% of the declared
+  box) are reframed to the measured ink and fitted without distortion.
+- A transparent per-ayah hit layer sits on top and opens the docked Study panel;
+  the artwork image is `pointer-events:none`; themes recolour the artwork.
+- Text fallback keeps the QUL 15-line sheet: line count/order equals the page
+  payload, a banner at each surah start, bismillah except Al-Fatihah/At-Tawbah,
+  no orphaned line, 15-slot grid.
+- One toolbar row with Printed/Text, themes, Tajweed, Spread and translation;
+  attribution and the KFGQPC/quran-svg licence in the footer "i" popover; sticky
+  header never covers controls; sidebar collapses in reading mode;
+  translation/tafsir in the docked Study panel; RTL swipe; two-page spread on
+  wide screens.
+- Playwright for pages 1, 2, 106 and 604 at 390/1440px; screenshots kept as
+  baselines.

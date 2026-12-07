@@ -235,12 +235,165 @@ function SurahBanner({ verse, theme }: { verse: PageVerse; theme: PaperTheme }) 
   );
 }
 
+interface ArtworkMap {
+  page: number;
+  viewBox: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  ink: { x: number; y: number; width: number; height: number } | null;
+  polygons: Array<{ surahNumber: number; ayahNumber: number; path: string }>;
+  source: { name: string; edition: string; licence: string; url: string };
+}
+
 /**
- * One printed mushaf page. Line breaks come from the Quran.com/QUL page data
- * (`line_number`). Each line is a single, non-wrapping, full-width row so a
- * word can never fall onto a line of its own through browser wrapping. The
- * page scales from its container width; the 15-line Madani page is the
- * reference, and the source is labelled honestly in the footer.
+ * The printed page itself: KFGQPC Madinah vector artwork with the ayah hit
+ * layer on top. The artwork is not re-typeset in the browser, so its line
+ * breaks are exactly the printed page's. Tapping an ayah polygon opens the
+ * same study panel as the text renderer.
+ */
+function MushafArtwork({
+  page,
+  data,
+  paperTheme,
+  onAyahClick,
+  onUnavailable,
+}: {
+  page: number;
+  data: PageData;
+  paperTheme: PaperTheme;
+  onAyahClick: (verse: PageVerse) => void;
+  onUnavailable: () => void;
+}) {
+  const [map, setMap] = useState<ArtworkMap | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    setMap(null);
+    setFailed(false);
+    fetch(`${BASE_URL}/api/quran/pages/${page}/ayah-map`)
+      .then((response) => {
+        if (!response.ok) throw new Error(`artwork map ${response.status}`);
+        return response.json() as Promise<ArtworkMap>;
+      })
+      .then((json) => {
+        if (alive) setMap(json);
+      })
+      .catch(() => {
+        if (!alive) return;
+        setFailed(true);
+        onUnavailable();
+      });
+    return () => {
+      alive = false;
+    };
+  }, [page, onUnavailable]);
+
+  const verses = useMemo(() => {
+    const byKey = new Map<string, PageVerse>();
+    for (const verse of data.verses) {
+      byKey.set(`${verse.surahNumber}:${verse.ayahNumber}`, verse);
+    }
+    return byKey;
+  }, [data]);
+
+  /**
+   * The ornate opening spread (pages 1–2) declares the full 345×550 box but
+   * its ink fills only about a fifth of it. quran-svg documents this and says
+   * to measure the ink rather than trust the box. Reframe the page to the ink
+   * (plus room for the surah title and basmala, which sit above the ayah
+   * polygons) and fit it without distortion. Pages 3–604 already fill their
+   * box and keep the exact printed geometry.
+   */
+  const framing = useMemo(() => {
+    if (!map?.ink || map.ink.width <= 0 || map.ink.height <= 0) {
+      return { viewBox: map?.viewBox ?? "0 0 345 550", fit: "none" as const };
+    }
+    const coverage = (map.ink.width * map.ink.height) / (map.width * map.height);
+    if (coverage >= 0.5) {
+      return { viewBox: map.viewBox, fit: "none" as const };
+    }
+    // The opening pages carry the surah title and basmala above the first
+    // ayah, outside the ayah hit polygons.
+    const side = 30;
+    const top = 112;
+    const bottom = 18;
+    const x = map.ink.x - side;
+    const y = map.ink.y - top;
+    const width = map.ink.width + side * 2;
+    const height = map.ink.height + top + bottom;
+    return { viewBox: `${x} ${y} ${width} ${height}`, fit: "meet" as const };
+  }, [map]);
+
+  if (failed) return null;
+
+  const filter =
+    paperTheme === "night"
+      ? "invert(1) hue-rotate(180deg) brightness(0.92)"
+      : paperTheme === "sepia"
+        ? "sepia(0.35) saturate(1.05)"
+        : undefined;
+
+  return (
+    <div
+      className="relative mx-auto w-full"
+      style={{ aspectRatio: map ? `${map.width} / ${map.height}` : "345 / 550" }}
+      data-testid={`mushaf-artwork-${page}`}
+    >
+      {!map ? (
+        <div
+          className="absolute inset-0 animate-pulse rounded-lg bg-current/5"
+          aria-busy="true"
+          data-testid="mushaf-artwork-loading"
+        />
+      ) : (
+        <svg
+          viewBox={framing.viewBox}
+          preserveAspectRatio={framing.fit === "meet" ? "xMidYMid meet" : "none"}
+          className="absolute inset-0 h-full w-full"
+          style={{ filter }}
+          role="img"
+          aria-label={`Madinah mushaf page ${page}`}
+        >
+          <g>
+            <image
+              className="mushaf-artwork-image"
+              href={`${BASE_URL}/api/quran/pages/${page}/artwork.svg`}
+              x={map.x}
+              y={map.y}
+              width={map.width}
+              height={map.height}
+              preserveAspectRatio="none"
+            />
+            {map.polygons.map((polygon) => {
+              const verse = verses.get(`${polygon.surahNumber}:${polygon.ayahNumber}`);
+              return (
+                <path
+                  key={`${polygon.surahNumber}:${polygon.ayahNumber}`}
+                  d={polygon.path}
+                  className="mushaf-ayah-polygon"
+                  data-testid={`mushaf-ayah-${polygon.surahNumber}-${polygon.ayahNumber}`}
+                  onClick={() => verse && onAyahClick(verse)}
+                >
+                  <title>{`${polygon.surahNumber}:${polygon.ayahNumber}`}</title>
+                </path>
+              );
+            })}
+          </g>
+        </svg>
+      )}
+    </div>
+  );
+}
+
+/**
+ * One printed mushaf page. In printed mode the KFGQPC artwork supplies the
+ * exact line breaks; in text mode line breaks come from the QUL page data
+ * (`line_number`) and each line is a single, non-wrapping, full-width row.
+ * The page scales from its container width, and the source is labelled in the
+ * footer and the info popover.
  */
 function MushafSheet({
   page,
@@ -249,6 +402,7 @@ function MushafSheet({
   pageTajweed,
   paperTheme,
   onAyahClick,
+  artwork = false,
   compact = false,
 }: {
   page: number;
@@ -257,10 +411,14 @@ function MushafSheet({
   pageTajweed: boolean;
   paperTheme: PaperTheme;
   onAyahClick: (verse: PageVerse) => void;
+  artwork?: boolean;
   compact?: boolean;
 }) {
   const palette = PAPER_THEMES[paperTheme];
   const night = paperTheme === "night";
+  const [artworkFailed, setArtworkFailed] = useState(false);
+  const handleArtworkUnavailable = useCallback(() => setArtworkFailed(true), []);
+  const showArtwork = artwork && !artworkFailed;
   type LineToken = {
     key: string;
     text: string;
@@ -316,6 +474,8 @@ function MushafSheet({
     for (const verse of data.verses) {
       if (seen.has(verse.surahNumber)) continue;
       seen.add(verse.surahNumber);
+      // A surah that began on an earlier page has no banner or basmala here.
+      if (verse.ayahNumber !== 1) continue;
       const startLine = firstLineBySurah.get(verse.surahNumber) ?? 1;
       const wantsBismillah = verse.surahNumber !== 1 && verse.surahNumber !== 9;
       const empties: number[] = [];
@@ -397,7 +557,23 @@ function MushafSheet({
         )}
       </div>
 
-      <div className={cn("mushaf-page-body px-4 pb-2 pt-2 md:px-6", compact && "px-3")} style={{ containerType: "inline-size" }}>
+      <div
+        className={cn(
+          "mushaf-page-body",
+          showArtwork ? "px-1 py-1" : "px-4 pb-2 pt-2 md:px-6",
+          compact && !showArtwork && "px-3",
+        )}
+        style={{ containerType: "inline-size" }}
+      >
+        {showArtwork ? (
+          <MushafArtwork
+            page={page}
+            data={data}
+            paperTheme={paperTheme}
+            onAyahClick={onAyahClick}
+            onUnavailable={handleArtworkUnavailable}
+          />
+        ) : (
         <div className="space-y-0.5">
           {Array.from({ length: layout.maxLine }, (_, index) => index + 1).map((line) => {
             const tokens = layout.lineMap.get(line);
@@ -521,10 +697,11 @@ function MushafSheet({
             );
           })}
         </div>
+        )}
       </div>
 
-      {/* Page-1 tajweed legend at the foot of the page. */}
-      {page === 1 && (
+      {/* Page-1 tajweed legend at the foot of the page (text mode only). */}
+      {page === 1 && !showArtwork && (
         <div
           className="mx-4 mb-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md border px-2 py-1 text-[8px]"
           style={{ borderColor: palette.rule, color: palette.muted }}
@@ -552,7 +729,9 @@ function MushafSheet({
         >
           {toArabicNumeral(page)}
         </span>
-        <span className="truncate">{night ? "Night" : "Madani page"} · {page}/604</span>
+        <span className="truncate">
+          {showArtwork ? "KFGQPC Madinah" : night ? "Night" : "Madani page"} · {page}/604
+        </span>
       </div>
     </div>
   );
@@ -598,6 +777,8 @@ export default function MushafPage() {
   // the reader-wide settings.
   const [pageTranslation, setPageTranslation] = useState(false);
   const [pageTajweed, setPageTajweed] = useState(false);
+  // Printed mode is the default: the KFGQPC artwork supplies the exact page.
+  const [renderMode, setRenderMode] = useState<"artwork" | "text">("artwork");
   const [paperTheme, setPaperTheme] = useState<PaperTheme>("paper");
   const [showPageInfo, setShowPageInfo] = useState(false);
   const [spread, setSpread] = useState(
@@ -1312,6 +1493,30 @@ export default function MushafPage() {
                         </button>
                       ))}
                     </div>
+                    <div
+                      className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5"
+                      role="group"
+                      aria-label="Page rendering"
+                    >
+                      {([
+                        ["artwork", "Printed"],
+                        ["text", "Text"],
+                      ] as const).map(([id, label]) => (
+                        <button
+                          key={id}
+                          onClick={() => setRenderMode(id)}
+                          aria-pressed={renderMode === id}
+                          className={cn(
+                            "rounded-md px-2 py-1 text-[11px] font-medium transition-all",
+                            renderMode === id
+                              ? "bg-card text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                     <button
                       onClick={() => setPageTranslation((value) => !value)}
                       className={cn(
@@ -1324,10 +1529,15 @@ export default function MushafPage() {
                       Translation
                     </button>
                     <button
-                      onClick={() => setPageTajweed((value) => !value)}
+                      onClick={() => {
+                        // Tajweed colours only exist in the text renderer.
+                        setRenderMode("text");
+                        setPageTajweed((value) => !value);
+                      }}
+                      aria-pressed={renderMode === "text" && pageTajweed}
                       className={cn(
                         "rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-all",
-                        pageTajweed
+                        renderMode === "text" && pageTajweed
                           ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
                           : "border-border text-muted-foreground hover:text-foreground",
                       )}
@@ -1364,21 +1574,38 @@ export default function MushafPage() {
                             role="dialog"
                             aria-label="Page layout details"
                           >
-                            <p className="mb-1 font-semibold text-foreground">{pageData?.source.name}</p>
-                            <p className="text-muted-foreground">{pageData?.source.note}</p>
+                            <p className="mb-1 font-semibold text-foreground">
+                              King Fahd Glorious Qur'an Printing Complex
+                            </p>
+                            <p className="text-muted-foreground">
+                              Madinah muṣḥaf, Ḥafṣ, 1441 AH. Printed mode shows the
+                              KFGQPC vector page artwork, so its line breaks are the
+                              printed page's own.
+                            </p>
                             <p className="mt-2 text-muted-foreground">
-                              Line breaks come from the source page data. This is the 604-page
-                              Madani arrangement, not a facsimile of a specific printed
-                              15-line edition, and no QPC page font is bundled.
+                              KFGQPC permits free use in websites and software
+                              worldwide. The ayah hit layer is CC BY 4.0 with
+                              attribution waived inside a product. Text mode uses the
+                              QUL page line data and the selected Naskh font.
                             </p>
                             <a
-                              href={pageData?.source.url}
+                              href="https://github.com/quran-ws/quran-svg"
                               target="_blank"
                               rel="noreferrer"
                               className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
                             >
-                              Source <ExternalLink className="h-3 w-3" />
+                              Page artwork source <ExternalLink className="h-3 w-3" />
                             </a>
+                            {pageData?.source.url && (
+                              <a
+                                href={pageData.source.url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="mt-1 flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                              >
+                                Page line data <ExternalLink className="h-3 w-3" />
+                              </a>
+                            )}
                           </motion.div>
                         )}
                       </AnimatePresence>
@@ -1419,6 +1646,7 @@ export default function MushafPage() {
                             pageTajweed={pageTajweed}
                             paperTheme={paperTheme}
                             onAyahClick={handlePageAyahClick}
+                            artwork={renderMode === "artwork"}
                             compact={spreadPages.length > 1}
                           />
                         );
