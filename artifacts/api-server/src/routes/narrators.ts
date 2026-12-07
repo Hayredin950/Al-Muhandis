@@ -12,7 +12,6 @@ import {
   narratorAliasesTable,
   narratorRelationsTable,
   narratorStatementsTable,
-  hadithIsnadTable,
 } from "@workspace/db";
 import {
   NARRATOR_DB,
@@ -293,7 +292,18 @@ async function resolveEntry(narratorId: string): Promise<{
 }> {
   const curated = findNarratorById(narratorId);
   if (curated) {
-    const corpus = await loadCorpusByCuratedId(curated.id);
+    // A transient graph/database failure must not take the curated profile
+    // down: the stored count and the biography still answer the page.
+    let corpus: CorpusEntry | null = null;
+    try {
+      corpus = await loadCorpusByCuratedId(curated.id);
+    } catch (error) {
+      console.error(
+        "[narrators] corpus lookup failed; serving curated profile",
+        curated.id,
+        error instanceof Error ? error.message : error,
+      );
+    }
     return { entry: curated, corpus };
   }
   if (!/^\d+$/.test(narratorId)) return { entry: null, corpus: null };
@@ -850,12 +860,32 @@ async function mapLimit<T, R>(
   return results;
 }
 
+/**
+ * A kunya is a nickname ("Abu Musa"), not an identifier. Two different men in
+ * this study set share it, so the UI must say which one the page is about and
+ * link to the other. Without this the explorer invites a false merge.
+ */
+function sharedKunyaWith(entry: NarratorEntry) {
+  const key = norm(entry.kunya ?? "");
+  if (!key) return [];
+  return NARRATOR_DB.filter(
+    (other) => other.id !== entry.id && norm(other.kunya ?? "") === key,
+  ).map((other) => ({
+    id: other.id,
+    name: other.name,
+    generation: other.generation,
+    diedAH: other.diedAH ?? null,
+    region: other.region,
+  }));
+}
+
 function publicEntry(entry: NarratorEntry, hadithCount: number) {
   return {
     id: entry.id,
     name: entry.name,
     nameArabic: entry.nameArabic,
     kunya: entry.kunya,
+    kunyaSharedWith: sharedKunyaWith(entry),
     laqab: entry.laqab,
     generation: entry.generation,
     bornAH: entry.bornAH,
@@ -1016,26 +1046,16 @@ router.get("/narrators/:narratorId", async (req, res): Promise<void> => {
     ? (await corpusRelations(Number(corpus.id))).students
     : resolvePeople(entry.students ?? []);
 
-  // The relational isnad table is an additional, verified source. It is never
-  // added to the headline count: the list and the hadith section must agree.
-  let linkedHadiths = 0;
-  try {
-    const [row] = await db
-      .select({ count: sql<number>`cast(count(*) as int)` })
-      .from(hadithIsnadTable)
-      .innerJoin(narratorsTable, sql`${narratorsTable.id} = ${hadithIsnadTable.narratorId}`)
-      .where(sql`lower(${narratorsTable.name}) = ${entry.name.toLowerCase()}`);
-    linkedHadiths = row?.count ?? 0;
-  } catch {
-    linkedHadiths = 0;
-  }
+  // Verified links come from the imported chain graph only. The graph count is
+  // keyed by narrator ID; a name string is never treated as a link.
+  const verifiedChainLinks = breakdown.graph;
 
   res.json({
     ...publicEntry(entry, hadithCount),
     hadithCountBreakdown: breakdown,
     teachersResolved: teachers,
     studentsResolved: students,
-    verifiedChainLinks: linkedHadiths,
+    verifiedChainLinks,
     statementsRecorded: corpus?.statementsRecorded ?? 0,
     statementsNote: corpus
       ? "Critic statements are counted but not shown as sourced verdicts: the hadith-kg dataset carries no book or page fields."

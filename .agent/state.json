@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-07T07:20:00Z",
+  "updatedAt": "2026-12-07T09:05:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,11 +19,12 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task D is done and verified live at 71a65b8: tests/task-d.spec.ts 11/11 live; a live weak-hadith sharh used NVIDIA with weakGrade true and no persona/LaTeX/verse text; fiqh is sourced-only and blocked for weak narrations. Next is Task A/E (T-035).",
+  "currentFocus": "Task E is built and tested locally (tests/task-e.spec.ts 6/6): explorer/profile/list share one stored count; shared kunyas are disambiguated in the API and UI; verified chain links are the ID-keyed graph count; Isa ibn Maymun (32) and Abu Musa al-Ash'ari (587) have disjoint hadith lists. Commit pending, then verify live.",
   "nextActions": [
-    "Start Task A/E (T-035) from TASKS.md with acceptance tests and STATUS rows.",
+    "Push Task E, confirm CI and the Vercel deploy, run tests/task-e.spec.ts live.",
+    "Start Task B/F (T-036) from TASKS.md with acceptance tests and STATUS rows.",
     "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
-    "Then Tasks B/F (T-036) and Task G (T-037)."
+    "Then Task G (T-037)."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",
@@ -106,7 +107,7 @@
       "/api/status reports mode=database, schemaReady=true, reachable=true, and live content counts",
       "Live local API: /api/hadith/collections returns real row totals; bukhari page 1 returns hadith numbers 1,2,3,4 with grade Sahih; /api/hadith/bukhari:1 returns the record with isnad",
       "Live NVIDIA chat on production 4ab8491: POST /api/ai/chat returned {\"content\":\"ready\"} with provider nvidia, model nvidia/nemotron-3.5-lightning-30b-a3b, disclaimer, 3.275 s",
-      "/api/search?q=mercy returns 15 ayahs + 20 hadiths; Arabic search now folds harakat and alef variants so \"\u0627\u0644\u0631\u062d\u0645\u0629\" matches the vowelised text",
+      "/api/search?q=mercy returns 15 ayahs + 20 hadiths; Arabic search now folds harakat and alef variants so \"الرحمة\" matches the vowelised text",
       "Demo fallback still verified: when the schema was absent the API served the attributed snapshot with x-al-muhandis-data-mode=demo instead of 500",
       "T-024: docs/SOURCES-CATALOG.md evaluates all 173 supplied URLs (160 unique) plus the follow-up source list in §16.1",
       "T-021: 8 mocked provider-fallback checks pass",

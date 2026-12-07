@@ -195,7 +195,7 @@ export default function NarratorPage() {
         { label: "Narrator field", value: breakdown.field },
         { label: "Translation", value: breakdown.translation },
         { label: "Arabic chain", value: breakdown.arabic },
-        { label: "Chain graph", value: breakdown.graph },
+        { label: "Chain graph (ID)", value: breakdown.graph },
       ]
     : [];
 
@@ -222,7 +222,33 @@ export default function NarratorPage() {
               {data.nameArabic}
             </p>
             {data.kunya && (
-              <p className="mt-1 text-xs text-muted-foreground">Kunya: {data.kunya}</p>
+              <div className="mt-1 text-xs text-muted-foreground">
+                <span>Kunya: {data.kunya}</span>
+                {data.kunyaSharedWith && data.kunyaSharedWith.length > 0 && (
+                  <div
+                    className="mt-1 rounded-lg border border-amber-500/25 bg-amber-500/5 px-2.5 py-1.5 text-[11px] leading-snug text-amber-500/90"
+                    data-testid="kunya-shared"
+                  >
+                    <span className="font-semibold">Shared kunya — not an identifier. </span>
+                    This page is {data.name}
+                    {data.diedAH != null ? ` (d. ${data.diedAH} AH)` : ""}. The same kunya is
+                    also used by{" "}
+                    {data.kunyaSharedWith.map((other, index) => (
+                      <span key={other.id}>
+                        {index > 0 && (index === data.kunyaSharedWith!.length - 1 ? " and " : ", ")}
+                        <Link
+                          href={narratorHref(other.id)}
+                          className="font-medium text-primary hover:underline"
+                        >
+                          {other.name}
+                        </Link>
+                        {other.diedAH != null ? ` (d. ${other.diedAH} AH)` : ""}
+                      </span>
+                    ))}
+                    .
+                  </div>
+                )}
+              </div>
             )}
           </div>
           <div className="flex flex-col items-end gap-1.5">
@@ -286,7 +312,9 @@ export default function NarratorPage() {
             </div>
             <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/80">
               The signals overlap, so they do not add up to the linked total. The same
-              union is used by the profile header, the index and the hadith list.
+              union is used by the profile header, the index and the hadith list. Only
+              the chain graph is an ID-based link; the other signals are attribution
+              matches, not a verified narrator-to-hadith edge.
             </p>
           </div>
         )}

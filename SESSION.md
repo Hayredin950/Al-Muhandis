@@ -29,6 +29,34 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-07 — Task E: narrator linkage, shared kunyas, one count
+
+**Status:** Task E built and tested locally; commit `pending`; live re-check after
+the Vercel deploy.
+
+**Changed**
+- `GET /api/narrators/:id` returns `kunyaSharedWith`, listing every other
+  curated narrator with the same kunya. The profile shows a "Shared kunya — not
+  an identifier" note naming the person and linking to the namesake; explorer
+  cards mark the kunya "shared".
+- `verifiedChainLinks` is now the imported chain-graph count keyed by narrator
+  ID (`hadithCountBreakdown.graph`). The old name-string join against the
+  relational isnad table was removed. The profile labels the signal
+  "Chain graph (ID)" and states that the other signals are attribution.
+- A transient corpus lookup failure falls back to the curated biography and the
+  stored count instead of returning 500.
+- Acceptance data: Isa ibn Maymun = 32 records, Abu Musa al-Ash'ari = 587;
+  both share the kunya Abu Musa; their hadith ID sets overlap by 0.
+- `tests/task-e.spec.ts` **6/6 locally**: disjoint lists, explorer/profile/list
+  count parity, shared-kunya API, both profiles render and link the note,
+  header/list parity, explorer badge and card count.
+
+**Next step**
+- Commit/push, confirm CI and the Vercel deploy, run `tests/task-e.spec.ts`
+  live, then start Task B/F (T-036).
+
+---
+
 ## 2026-12-07 — Task D: AI safety, database quotes, sourced-only fiqh
 
 **Status:** Task D is complete and verified live at `71a65b8` (CI green).

@@ -14,11 +14,21 @@ export interface NarratorCountBreakdown {
   graph: number;
 }
 
+export interface SharedKunya {
+  id: string;
+  name: string;
+  generation: string;
+  diedAH: number | null;
+  region: string;
+}
+
 export interface NarratorSummary {
   id: string;
   name: string;
   nameArabic: string;
   kunya?: string;
+  /** Other curated narrators who use the same kunya. */
+  kunyaSharedWith?: SharedKunya[];
   laqab?: string;
   generation: string;
   bornAH?: number;

@@ -256,13 +256,29 @@ router, `public/`
 
 ### T-035 — Narrator and hadith linkage (Audit Task E)
 
-**Status:** In progress (depends on T-031 import)
-**Touches:** `routes/narrators.ts`, `routes/hadith.ts`, `pages/narrators.tsx`, `pages/narrator.tsx`
-**Acceptance**
-- Hadith↔narrator links come from chain-table narrator IDs only.
-- Shared kunyas are disambiguated in the UI.
-- Explorer, profile and hadith-list counts come from the same query.
-- Isa ibn Maymun lists none of Abu Musa al-Ash'ari's hadith.
+**Status:** Done (2026-12-07, tests `tests/task-e.spec.ts` 6/6 locally; live re-check after deploy)
+**Done**
+- `GET /api/narrators/:id` returns `kunyaSharedWith` — every other curated
+  narrator who uses the same kunya, with name, generation, death year and
+  region. The explorer card marks the kunya "shared"; the profile shows a
+  "Shared kunya — not an identifier" note naming the person and linking to the
+  namesake.
+- `verifiedChainLinks` now comes from the imported chain graph count
+  (`hadithCountBreakdown.graph`), keyed by narrator ID. The old name-string
+  join against the relational isnad table was removed, so a name can never be
+  presented as a verified link. The profile labels the signal "Chain graph (ID)"
+  and says the other three signals are attribution, not a verified edge.
+- A transient corpus lookup failure no longer takes the curated profile down:
+  the route serves the curated biography and the stored count.
+- Acceptance data: Isa ibn Maymun (`isa-ibn-maymun`, kunya Abu Musa) = 32
+  records; Abu Musa al-Ash'ari (`abu-musa-ashari`, same kunya) = 587 records;
+  the two link sets have **0** overlapping hadith IDs.
+- `tests/task-e.spec.ts` **6/6 locally**: disjoint lists, explorer/profile/list
+  count parity, shared-kunya API disambiguation, both profiles render and link
+  the note, header/list count parity in the UI, explorer "shared" badge and
+  card count.
+**Touches:** `routes/narrators.ts`, `pages/narrator.tsx`, `pages/narrators.tsx`,
+`lib/narrators.ts`, `tests/task-e.spec.ts`, `docs/STATUS.md`
 
 ### T-036 — UI redesign (Audit Task F)
 

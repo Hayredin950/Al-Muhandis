@@ -50,6 +50,16 @@ function NarratorCard({ narrator, index }: { narrator: NarratorSummary; index: n
               >
                 {narrator.nameArabic}
               </p>
+              {narrator.kunya && (
+                <p className="mt-0.5 text-[10px] text-muted-foreground">
+                  Kunya: {narrator.kunya}
+                  {narrator.kunyaSharedWith && narrator.kunyaSharedWith.length > 0 && (
+                    <span className="ml-1 rounded border border-amber-500/30 bg-amber-500/10 px-1 py-0.5 text-[9px] text-amber-500">
+                      shared
+                    </span>
+                  )}
+                </p>
+              )}
             </div>
             <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
           </div>
