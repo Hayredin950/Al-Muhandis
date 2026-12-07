@@ -31,7 +31,7 @@ screen. Read that before touching code.
 
 ## 2026-12-07 — Task D: AI safety, database quotes, sourced-only fiqh
 
-**Status:** Task D built and tested locally; commit `pending`; live re-check
+**Status:** Task D built and tested locally; commit `14ccda7`; live re-check
 after the Vercel deploy.
 
 **Changed**

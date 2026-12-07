@@ -216,7 +216,7 @@ router, `public/`
 
 ### T-034 — AI safety and sharh rules (Audit Task D)
 
-**Status:** Done (2026-12-07, commit `pending`)
+**Status:** Done (2026-12-07, commit `14ccda7`)
 **Done**
 - New pure guard `artifacts/api-server/src/lib/ai-safety.ts`: strips leaked
   persona/system-prompt blocks, removes raw LaTeX delimiters and commands, and
