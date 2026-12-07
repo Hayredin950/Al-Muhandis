@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-07T09:50:00Z",
+  "updatedAt": "2026-12-07T10:05:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,10 +19,9 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task B (T-032) is built and passes 9/9 Playwright locally; commit pending. Task E is live at 0a46f8d. Next: verify Task B live, then Task F (T-036).",
+  "currentFocus": "Task B (T-032) is complete and verified live at d96b742: tests/task-b.spec.ts 9/9 live. Next is Task F (T-036) in phases F1-F7.",
   "nextActions": [
-    "Commit/push Task B, confirm CI + Vercel deploy, run tests/task-b.spec.ts live and update docs/STATUS.md to live.",
-    "Start Task F (T-036) in phases F1-F7 with 390/820/1440 screenshots and Playwright checks.",
+    "Start Task F (T-036): F1 tokens/type/contrast/shared components, F2 six-item rail + mobile tabs + omnibar, F3 Quran modes + docked panel + sticky player, F4 hadith one-page nav + grading table + source-first sharh, F5 narrator explorer/profile + chain inspector, F6 search/ask, F7 home/settings; screenshots at 390/820/1440 and Playwright checks.",
     "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
     "Then Task G (T-037)."
   ],

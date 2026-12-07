@@ -196,7 +196,7 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ### T-032 — Mushaf page correctness and book feel (Task B)
 
-**Status:** Done (2026-12-07, `tests/task-b.spec.ts` 9/9 locally; live re-check after deploy)
+**Status:** Done (2026-12-07, commit `d96b742`; `tests/task-b.spec.ts` 9/9 live)
 **Touches:** `artifacts/api-server/src/routes/quran.ts`,
 `artifacts/al-muhandis/src/pages/*mushaf*`, `src/pages/surah.tsx`,
 router, `public/`
@@ -238,7 +238,7 @@ router, `public/`
 - Fixed a clamp bug where an absent URL page (`/mushaf`) became page 1 and
   overwrote the saved page, and a desktop backdrop that intercepted page
   controls; the index now offsets the reader on desktop instead of covering it.
-- `tests/task-b.spec.ts` **9/9 locally**; screenshots
+- `tests/task-b.spec.ts` **9/9 live** at `d96b742`; screenshots
   `docs/screenshots/task-b/page-{1,604}-{390,1440}.png`.
 
 ### T-034 — AI safety and sharh rules (Audit Task D)

@@ -31,7 +31,7 @@ screen. Read that before touching code.
 
 ## 2026-12-07 — Task B: page-derived mushaf header, URL page state, book feel
 
-**Status:** built and **9/9 Playwright locally**; live re-check after deploy.
+**Status:** complete and verified live at `d96b742` (`tests/task-b.spec.ts` 9/9).
 
 **Changed**
 - `artifacts/api-server/src/data/quran-pages.ts`: first page of all 114 surahs,
@@ -52,12 +52,11 @@ screen. Read that before touching code.
 **Verified**
 - page 1 = 1:1 Al-Fatihah Juz 1; page 2 = 2:1 Al-Baqarah; page 151 = 7:1
   Al-A'raf Juz 8 / Hizb 16; page 604 = 112:1–114:6 Juz 30.
-- `tests/task-b.spec.ts` 9/9 local; screenshots
+- `tests/task-b.spec.ts` 9/9 live; screenshots
   `docs/screenshots/task-b/page-{1,604}-{390,1440}.png`.
 
 **Next step**
-- Commit/push, confirm CI + Vercel, run `tests/task-b.spec.ts` live, then start
-  Task F (T-036).
+- Start Task F (T-036).
 
 ---
 
