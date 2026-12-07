@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-07T09:05:00Z",
+  "updatedAt": "2026-12-07T09:20:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,10 +19,10 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task E is built and tested locally (tests/task-e.spec.ts 6/6): explorer/profile/list share one stored count; shared kunyas are disambiguated in the API and UI; verified chain links are the ID-keyed graph count; Isa ibn Maymun (32) and Abu Musa al-Ash'ari (587) have disjoint hadith lists. Commit pending, then verify live.",
+  "currentFocus": "Task E is done and verified live at 0a46f8d: tests/task-e.spec.ts 6/6 live. Explorer/profile/list share one count; shared kunyas are disambiguated; Isa ibn Maymun and Abu Musa al-Ash'ari have disjoint lists. Next is Task B (T-032, mushaf page correctness).",
   "nextActions": [
-    "Push Task E, confirm CI and the Vercel deploy, run tests/task-e.spec.ts live.",
-    "Start Task B/F (T-036) from TASKS.md with acceptance tests and STATUS rows.",
+    "Start Task B (T-032): page-derived header, URL page state, Playwright checks for pages 1/2/Al-A'raf/604, licence gate, page furniture.",
+    "Then Task F (T-036) in phases F1-F7 with 390/820/1440 screenshots and Playwright checks.",
     "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
     "Then Task G (T-037)."
   ],

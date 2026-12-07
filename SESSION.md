@@ -31,8 +31,7 @@ screen. Read that before touching code.
 
 ## 2026-12-07 — Task E: narrator linkage, shared kunyas, one count
 
-**Status:** Task E built and tested locally; commit `cc6b1ae`; live re-check after
-the Vercel deploy.
+**Status:** Task E is complete and verified live at `0a46f8d` (CI green).
 
 **Changed**
 - `GET /api/narrators/:id` returns `kunyaSharedWith`, listing every other
@@ -47,13 +46,12 @@ the Vercel deploy.
   stored count instead of returning 500.
 - Acceptance data: Isa ibn Maymun = 32 records, Abu Musa al-Ash'ari = 587;
   both share the kunya Abu Musa; their hadith ID sets overlap by 0.
-- `tests/task-e.spec.ts` **6/6 locally**: disjoint lists, explorer/profile/list
-  count parity, shared-kunya API, both profiles render and link the note,
-  header/list parity, explorer badge and card count.
+- `tests/task-e.spec.ts` **6/6 live** at `0a46f8d`: disjoint lists,
+  explorer/profile/list count parity, shared-kunya API, both profiles render
+  and link the note, header/list parity, explorer badge and card count.
 
 **Next step**
-- Commit/push, confirm CI and the Vercel deploy, run `tests/task-e.spec.ts`
-  live, then start Task B/F (T-036).
+- Start Task B (T-032, mushaf page correctness) and then Task F (T-036).
 
 ---
 

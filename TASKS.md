@@ -256,7 +256,7 @@ router, `public/`
 
 ### T-035 — Narrator and hadith linkage (Audit Task E)
 
-**Status:** Done (2026-12-07, tests `tests/task-e.spec.ts` 6/6 locally; live re-check after deploy)
+**Status:** Done (2026-12-07, commit `cc6b1ae`; `tests/task-e.spec.ts` 6/6 live at `0a46f8d`)
 **Done**
 - `GET /api/narrators/:id` returns `kunyaSharedWith` — every other curated
   narrator who uses the same kunya, with name, generation, death year and
@@ -273,7 +273,7 @@ router, `public/`
 - Acceptance data: Isa ibn Maymun (`isa-ibn-maymun`, kunya Abu Musa) = 32
   records; Abu Musa al-Ash'ari (`abu-musa-ashari`, same kunya) = 587 records;
   the two link sets have **0** overlapping hadith IDs.
-- `tests/task-e.spec.ts` **6/6 locally**: disjoint lists, explorer/profile/list
+- `tests/task-e.spec.ts` **6/6 live** at `0a46f8d`: disjoint lists, explorer/profile/list
   count parity, shared-kunya API disambiguation, both profiles render and link
   the note, header/list count parity in the UI, explorer "shared" badge and
   card count.
