@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { Switch, Route, Router as WouterRouter, Link, useLocation, useParams } from "wouter";
+import { Switch, Route, Router as WouterRouter, Link, Redirect, useLocation, useParams } from "wouter";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -26,7 +26,6 @@ const HadithCollection = lazy(() => import("@/pages/hadith-collection"));
 const HadithChapter = lazy(() => import("@/pages/hadith-chapter"));
 const HadithDetail = lazy(() => import("@/pages/hadith-detail"));
 const HadithChains = lazy(() => import("@/pages/hadith-chains"));
-const NarratorsPage = lazy(() => import("@/pages/narrators"));
 const NarratorPage = lazy(() => import("@/pages/narrator"));
 const PeoplePage = lazy(() => import("@/pages/people"));
 const PersonPage = lazy(() => import("@/pages/person"));
@@ -326,9 +325,11 @@ function Router() {
       <Route path="/hadith/:collectionId/chapter/:chapterId" component={() => <Layout><AudioPlayerProvider><HadithChapter /><AudioPlayer /></AudioPlayerProvider></Layout>} />
       <Route path="/hadith/:collectionId/:hadithId/chains" component={() => <Layout><HadithChains /></Layout>} />
       <Route path="/hadith/:collectionId/:hadithId" component={() => <Layout><AudioPlayerProvider><HadithDetail /><AudioPlayer /></AudioPlayerProvider></Layout>} />
-      <Route path="/narrators" component={() => <Layout><NarratorsPage /></Layout>} />
+      {/* Task M: one People hub. The old narrator index redirects to its tab. */}
+      <Route path="/narrators" component={() => <Redirect to="/people/narrators" />} />
       <Route path="/narrators/:narratorId" component={() => <Layout><NarratorPage /></Layout>} />
       <Route path="/people" component={() => <Layout><PeoplePage /></Layout>} />
+      <Route path="/people/narrators" component={() => <Layout><PeoplePage /></Layout>} />
       <Route path="/people/:key" component={() => <Layout><PersonPage /></Layout>} />
       <Route path="/seerah" component={() => <Layout><SeerahPage /></Layout>} />
       <Route path="/israiliyyat" component={() => <Layout><IsrailiyyatPage /></Layout>} />

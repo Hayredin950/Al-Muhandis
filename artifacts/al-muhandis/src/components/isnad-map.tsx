@@ -6,12 +6,23 @@ import { getReliabilityInfo, type HadithGrade } from "@/lib/hadith-grades";
 import { cn } from "@/lib/utils";
 import { narratorHref } from "@/lib/refs";
 
+export interface IsnadCandidate {
+  id: string;
+  name: string;
+  nameArabic: string;
+  diedAH?: number;
+  generation: string;
+  reliability: string;
+  reason: string;
+}
+
 export interface IsnadNarrator {
   rawName: string;
   rawNameArabic?: string;
   position: number;
   transmissionVerb?: string;
   role?: string;
+  candidates?: IsnadCandidate[];
   entry?: {
     id: string;
     name: string;
@@ -97,14 +108,17 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
   isWeakest: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [pickedCandidate, setPickedCandidate] = useState("");
   const entry = narrator.entry;
+  const candidateList = narrator.candidates ?? [];
+  const chosen = candidateList.find((candidate) => candidate.id === pickedCandidate);
   const isStub = Boolean(entry?.isStub || entry?.id.startsWith("stub-"));
   const isCompanion =
     narrator.role === "companion" ||
     entry?.reliability === "Companion" ||
     entry?.tier === "companion";
   const isProphet = narrator.role === "prophet" || entry?.tier === "prophet";
-  const reliability = entry?.reliability ?? (isProphet ? "Prophet" : isCompanion ? "Companion" : "Unknown");
+  const reliability = entry?.reliability ?? (isProphet ? "Prophet" : isCompanion ? "Companion" : "Chain data only");
   const reliabilityInfo = getReliabilityInfo(reliability);
   const { icon: ReliabilityIcon, color: iconColor } = getReliabilityIcon(reliability);
   const verbTranslation = narrator.transmissionVerb
@@ -169,16 +183,16 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
               <div className="flex items-center gap-2 flex-wrap">
                 <p className="font-semibold text-sm text-foreground">
                   {entry?.name ?? narrator.rawName}
-                  {entry?.honorific ? (
-                    <span
-                      className="ml-1 text-xs font-normal text-muted-foreground"
-                      dir="rtl"
-                      style={{ fontFamily: "'Amiri Quran', serif" }}
-                    >
-                      {entry.honorific}
-                    </span>
-                  ) : null}
                 </p>
+                {entry?.honorific ? (
+                  <span
+                    className="rounded-full border border-border/70 bg-muted/30 px-1.5 py-0.5 text-[10px] font-normal text-muted-foreground"
+                    dir="rtl"
+                    style={{ fontFamily: "'Amiri Quran', serif" }}
+                  >
+                    {entry.honorific}
+                  </span>
+                ) : null}
                 {isWeakest && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 font-medium">
                     Weakest Link
@@ -190,15 +204,13 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                     ? "bg-muted/40 text-muted-foreground border-border"
                     : cn(reliabilityInfo.bg, reliabilityInfo.color, "border-current/20"),
                 )}>
-                  {isStub
-                    ? "No biography yet"
+                  {isStub || !entry
+                    ? "Chain data only"
                     : isProphet
                       ? "Prophet ﷺ"
                       : isCompanion
                         ? "Companion"
-                        : entry
-                          ? entry.reliability
-                          : "Unidentified"}
+                        : entry.reliability}
                 </span>
               </div>
               {entry && (
@@ -211,14 +223,15 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                 </p>
               )}
               <div className="flex items-center gap-3 mt-1 text-[11px] text-muted-foreground flex-wrap">
-                {entry?.generation && <span className="opacity-70">{entry.generation}</span>}
-                {entry?.diedAH && <span>d. {entry.diedAH} AH</span>}
-                {entry?.region && <span>{entry.region}</span>}
-                {!entry && narrator.rawName && (
-                  <span className="text-muted-foreground/50 italic">narrator not in database</span>
+                {entry?.generation && entry.generation !== "Unknown" && (
+                  <span className="opacity-70">{entry.generation}</span>
                 )}
-                {isStub && (
-                  <span className="text-muted-foreground/60 italic">no biography yet — chain data only</span>
+                {entry?.diedAH && <span>d. {entry.diedAH} AH</span>}
+                {entry?.region && entry.region !== "Unknown" && <span>{entry.region}</span>}
+                {(isStub || !entry) && (
+                  <span className="text-muted-foreground/60 italic">
+                    name only in the chain text — no sourced biography yet
+                  </span>
                 )}
               </div>
             </div>
@@ -253,6 +266,38 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
             </div>
           )}
         </button>
+
+        {candidateList.length > 0 && (
+          <div
+            className="mt-2 rounded-lg border border-sky-500/25 bg-sky-500/5 px-3 py-2"
+            data-testid="chain-candidate-picker"
+          >
+            <p className="text-[11px] font-medium text-sky-300">
+              Ambiguous name: {candidateList.length} candidate
+              {candidateList.length === 1 ? "" : "s"} — not auto-picked
+            </p>
+            <select
+              value={pickedCandidate}
+              onChange={(event) => setPickedCandidate(event.target.value)}
+              className="mt-1.5 w-full rounded-md border border-border bg-background px-2 py-1 text-[11px] text-foreground"
+              aria-label={`Choose a candidate for ${narrator.rawName}`}
+            >
+              <option value="">Keep unresolved (chain data only)</option>
+              {candidateList.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.name}
+                  {candidate.diedAH != null ? ` (d. ${candidate.diedAH} AH)` : ""}
+                </option>
+              ))}
+            </select>
+            {chosen && (
+              <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
+                {chosen.reason}. This is a suggestion; the chain is not re-graded
+                until a sourced teacher/student link confirms it.
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Expanded details */}
         <AnimatePresence>
@@ -360,11 +405,17 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
   }
 
   const hasWeakness = (defects?.length ?? 0) > 0;
-  const resolvedCount = narrators.filter(
+  // The Messenger ﷺ is the root banner, never a numbered narrator node. The
+  // numbered list therefore contains only the human transmitters.
+  const prophet = narrators.find(
+    (n) => n.role === "prophet" || n.entry?.tier === "prophet",
+  );
+  const chainNarrators = narrators.filter((n) => n !== prophet);
+  const resolvedCount = chainNarrators.filter(
     (n) => n.entry && !n.entry.isStub && !n.entry.id.startsWith("stub-"),
   ).length;
   const companionOnly = isnad.chainCompanionOnly === true;
-  const weakestNarrator = narrators.find((n) => {
+  const weakestNarrator = chainNarrators.find((n) => {
     const r = n.entry?.reliability ?? "";
     return r === "Da'if" || r === "Da'if Jiddan" || r === "Matruk" || r === "Kadhdhab";
   });
@@ -382,7 +433,7 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted-foreground">
-              Narrators resolved in this chain: {resolvedCount} of {narrators.length}
+              Narrators resolved in this chain: {resolvedCount} of {chainNarrators.length}
             </span>
           </div>
         </div>
@@ -396,7 +447,7 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
 
         {/* Chain analysis */}
         {chainAnalysis && (() => {
-          const hasUnresolved = resolvedCount < narrators.length;
+          const hasUnresolved = resolvedCount < chainNarrators.length;
           const allReliableClaim = !hasWeakness && chainAnalysis.toLowerCase().includes("reliable");
           const showCaveat = allReliableClaim && hasUnresolved;
           return (
@@ -415,7 +466,7 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
                 }
                 <span>
                   {showCaveat
-                    ? `Graded ${overallGrade} by scholars — ${narrators.length - resolvedCount} narrator(s) not yet resolved to a biography, but the grading is based on classical scholarship.`
+                    ? `Graded ${overallGrade} by scholars — ${chainNarrators.length - resolvedCount} narrator(s) not yet resolved to a biography, but the grading is based on classical scholarship.`
                     : chainAnalysis}
                 </span>
               </div>
@@ -468,7 +519,7 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
             { label: "Thiqa", color: "text-emerald-400 bg-emerald-500/15" },
             { label: "Saduq", color: "text-blue-400 bg-blue-500/15" },
             { label: "Da'if", color: "text-amber-500 bg-amber-500/15" },
-            { label: "Unknown", color: "text-muted-foreground bg-muted" },
+            { label: "Chain data only", color: "text-muted-foreground bg-muted" },
           ].map((l) => (
             <span key={l.label} className={cn("text-[10px] px-2 py-0.5 rounded-full font-medium", l.color)}>
               {l.label}
@@ -476,14 +527,38 @@ export function IsnadMap({ isnad, className }: IsnadMapProps) {
           ))}
         </div>
 
+        {/* Root banner: the Messenger ﷺ is not a numbered narrator and has no
+            invented connector. */}
+        {prophet && (
+          <div
+            className="mb-4 rounded-xl border border-amber-400/30 bg-gradient-to-r from-amber-500/10 via-amber-400/5 to-transparent px-4 py-3 text-center"
+            data-testid="prophet-root-banner"
+          >
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-500/80">
+              Root of the chain
+            </p>
+            <p
+              className="mt-1 text-lg font-semibold text-amber-200"
+              dir="rtl"
+              style={{ fontFamily: "'Amiri Quran', serif" }}
+            >
+              رَسُولُ اللَّهِ ﷺ
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {prophet.rawName.includes("ﷺ") ? prophet.rawName : "Messenger of Allah ﷺ"}
+              {" · "}not a narrator and never counted as one
+            </p>
+          </div>
+        )}
+
         {/* Narrator nodes */}
         <div className="space-y-0">
-          {narrators.map((narrator, i) => (
+          {chainNarrators.map((narrator, i) => (
             <NarratorNode
               key={`${narrator.rawName}-${i}`}
               narrator={narrator}
               index={i}
-              total={narrators.length}
+              total={chainNarrators.length}
               isWeakest={!!(weakestNarrator && weakestNarrator.rawName === narrator.rawName)}
             />
           ))}

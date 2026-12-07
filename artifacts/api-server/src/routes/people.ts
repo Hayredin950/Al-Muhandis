@@ -9,6 +9,7 @@ import {
   PEOPLE_META,
   EXTRA_PEOPLE,
   COMPANION_GROUPS,
+  SUCCESSOR_GROUPS,
   COMPANION_REPORTS,
   HEARING_DISPUTES,
   EDGE_EVIDENCE,
@@ -141,9 +142,13 @@ function peopleByTier(): Array<{
 }> {
   const people = allPeople();
   return TIER_ORDER.map((tier) => {
-    const group = people
-      .filter((person) => person.tier === tier)
-      .sort((a, b) => (a.diedAH ?? 9999) - (b.diedAH ?? 9999) || a.name.localeCompare(b.name));
+    // The "Narrators" tab is a complete view of the curated narrator corpus,
+    // not the three directory-only people whose primary tier happens to be
+    // `narrator`. Its count therefore equals the real list length.
+    const group = (tier === "narrator"
+      ? NARRATOR_DB.map(summarizeEntry)
+      : people.filter((person) => person.tier === tier)
+    ).sort((a, b) => (a.diedAH ?? 9999) - (b.diedAH ?? 9999) || a.name.localeCompare(b.name));
     return {
       key: tier,
       label: TIER_LABELS[tier],
@@ -480,7 +485,9 @@ router.get("/people", async (_req, res): Promise<void> => {
   res.json({
     tiers,
     total: tiers.reduce((sum, tier) => sum + tier.count, 0),
+    uniqueTotal: allPeople().length,
     companionGroups: COMPANION_GROUPS,
+    successorGroups: SUCCESSOR_GROUPS,
     seerah: {
       title: "The Seerah of the Messenger ﷺ",
       href: "/seerah",

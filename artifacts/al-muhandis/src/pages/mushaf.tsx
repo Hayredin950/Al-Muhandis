@@ -4,7 +4,7 @@ import { Link, useParams, useLocation } from "wouter";
 import {
   ChevronLeft, ChevronRight, Search, BookOpen, Volume2,
   X, Play, ExternalLink, Palette, Share2, Copy, Repeat,
-  ChevronsUp, Target, BookText, FileText, Loader2,
+  ChevronsUp, Target, BookText, FileText, Loader2, Info,
 } from "lucide-react";
 import { useListSurahs, useListAyahs, useGetAyahWords, getGetAyahWordsQueryKey } from "@workspace/api-client-react";
 import { cn } from "@/lib/utils";
@@ -83,10 +83,13 @@ interface PageVerse {
   ayahNumber: number;
   surahName: string;
   surahNameArabic?: string;
+  surahAyahCount?: number;
   translation: string;
   juzNumber: number;
   pageNumber: number;
   hizbNumber: number;
+  rukuNumber?: number;
+  rubElHizbNumber?: number;
   sajdahNumber?: number | null;
   words: PageWord[];
 }
@@ -142,17 +145,109 @@ function toArabicNumeral(n: number): string {
   return String(n).split("").map((d) => arabicDigits[parseInt(d)] ?? d).join("");
 }
 
+const PAPER_THEMES = {
+  paper: {
+    bg: "#fbf6e7",
+    ink: "#2b2417",
+    muted: "#7a6a4f",
+    rule: "#c9b98f",
+    accent: "#8a6d1f",
+    green: "#1f5c45",
+    gold: "#b08a2e",
+  },
+  sepia: {
+    bg: "#f3e5cc",
+    ink: "#3a2a18",
+    muted: "#7d6549",
+    rule: "#c6ab7d",
+    accent: "#7a4b16",
+    green: "#3d5a3a",
+    gold: "#a9762a",
+  },
+  night: {
+    bg: "#12130f",
+    ink: "#efe7d2",
+    muted: "#9b937f",
+    rule: "#3c3a2d",
+    accent: "#d9b45a",
+    green: "#7fbfa0",
+    gold: "#d9b45a",
+  },
+} as const;
+
+type PaperTheme = keyof typeof PAPER_THEMES;
+
+const BISMILLAH = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
+
+/** Original green-and-gold surah banner, drawn as inline SVG. */
+function SurahBanner({ verse, theme }: { verse: PageVerse; theme: PaperTheme }) {
+  const palette = PAPER_THEMES[theme];
+  const night = theme === "night";
+  return (
+    <div className="relative my-1 h-12 w-full" data-testid="surah-banner">
+      <svg
+        viewBox="0 0 800 58"
+        preserveAspectRatio="none"
+        className="absolute inset-0 h-full w-full"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id={`banner-${theme}`} x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stopColor={night ? "#1d2b24" : "#e8f0e6"} />
+            <stop offset="50%" stopColor={night ? "#16211c" : "#f7fbf3"} />
+            <stop offset="100%" stopColor={night ? "#1d2b24" : "#e8f0e6"} />
+          </linearGradient>
+        </defs>
+        <rect x="1" y="1" width="798" height="56" rx="10" fill={`url(#banner-${theme})`} stroke={palette.green} strokeWidth="2" />
+        <rect x="6" y="6" width="788" height="46" rx="7" fill="none" stroke={palette.gold} strokeWidth="1" />
+        <path d="M18 29h54M728 29h54" stroke={palette.gold} strokeWidth="1.5" />
+        <path d="M30 22c10 0 14 7 14 7s-4 7-14 7-14-7-14-7 4-7 14-7Z" fill="none" stroke={palette.gold} strokeWidth="1.2" />
+        <path d="M770 22c10 0 14 7 14 7s-4 7-14 7-14-7-14-7 4-7 14-7Z" fill="none" stroke={palette.gold} strokeWidth="1.2" />
+        <circle cx="30" cy="29" r="2.5" fill={palette.gold} />
+        <circle cx="770" cy="29" r="2.5" fill={palette.gold} />
+      </svg>
+      <div className="relative flex h-full items-center justify-between gap-2 px-4" dir="rtl">
+        <span
+          className="rounded-full border px-2 py-0.5 text-[10px] font-semibold"
+          style={{ borderColor: palette.gold, color: palette.accent }}
+        >
+          {verse.surahAyahCount ? `${toArabicNumeral(verse.surahAyahCount)} آيات` : "سورة"}
+        </span>
+        <span className="min-w-0 text-center">
+          <span
+            className="block truncate text-xl leading-none"
+            style={{ fontFamily: "'Amiri Quran', serif", color: palette.green }}
+          >
+            {verse.surahNameArabic || verse.surahName}
+          </span>
+          <span className="mt-0.5 block truncate text-[9px] uppercase tracking-[0.2em]" style={{ color: palette.muted }}>
+            {verse.surahName}
+          </span>
+        </span>
+        <span
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold"
+          style={{ borderColor: palette.gold, color: palette.accent }}
+        >
+          {toArabicNumeral(verse.surahNumber)}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 /**
- * One printed mushaf page. Line breaks come from Quran.com's `line_number`
- * field; the paper, surah banner, bismillah, hizb markers and page footer are
- * presentation only. The 15-line Madani typesetting is not bundled — the
- * source line is printed at the top so the reader is not misled.
+ * One printed mushaf page. Line breaks come from the Quran.com/QUL page data
+ * (`line_number`). Each line is a single, non-wrapping, full-width row so a
+ * word can never fall onto a line of its own through browser wrapping. The
+ * page scales from its container width; the 15-line Madani page is the
+ * reference, and the source is labelled honestly in the footer.
  */
 function MushafSheet({
   page,
   data,
   arabicFontFamily,
   pageTajweed,
+  paperTheme,
   onAyahClick,
   compact = false,
 }: {
@@ -160,19 +255,41 @@ function MushafSheet({
   data: PageData;
   arabicFontFamily: string;
   pageTajweed: boolean;
+  paperTheme: PaperTheme;
   onAyahClick: (verse: PageVerse) => void;
   compact?: boolean;
 }) {
-  const lines = useMemo(() => {
-    const grouped = new Map<
-      number,
-      Array<{ key: string; text: string; translation: string; verse: PageVerse; isEnd?: boolean }>
-    >();
+  const palette = PAPER_THEMES[paperTheme];
+  const night = paperTheme === "night";
+  type LineToken = {
+    key: string;
+    text: string;
+    translation: string;
+    verse: PageVerse;
+    isEnd?: boolean;
+  };
+  const lineFont = compact
+    ? "clamp(0.70rem, 2.1cqw, 1.1rem)"
+    : "clamp(0.80rem, 2.4cqw, 1.42rem)";
+
+  /**
+   * Build the printed page: group words by their source line number, then
+   * reserve the blank lines around a new surah for its banner and bismillah.
+   * A Madani page is 15 lines; every slot is rendered so the page keeps the
+   * printed rhythm and a surah header never pushes the text out of position.
+   */
+  const layout = useMemo(() => {
+    const lineMap = new Map<number, LineToken[]>();
+    const firstLineBySurah = new Map<number, number>();
     for (const verse of data.verses) {
       const words = [...verse.words].sort((a, b) => a.position - b.position);
+      if (words.length === 0) continue;
+      if (!firstLineBySurah.has(verse.surahNumber)) {
+        firstLineBySurah.set(verse.surahNumber, words[0].lineNumber || 1);
+      }
       words.forEach((word, index) => {
         const line = word.lineNumber || 1;
-        const tokens = grouped.get(line) ?? [];
+        const tokens = lineMap.get(line) ?? [];
         tokens.push({
           key: `${verse.verseKey}-${word.position}-${index}`,
           text: word.textUthmani || word.text,
@@ -182,113 +299,260 @@ function MushafSheet({
         if (index === words.length - 1) {
           tokens.push({
             key: `end-${verse.verseKey}`,
-            text: `۝${toArabicNumeral(verse.ayahNumber)}`,
+            text: `\u06dd${toArabicNumeral(verse.ayahNumber)}`,
             translation: "",
             verse,
             isEnd: true,
           });
         }
-        grouped.set(line, tokens);
+        lineMap.set(line, tokens);
       });
     }
-    return [...grouped.entries()].sort((a, b) => a[0] - b[0]);
+
+    const bannerSlots = new Map<number, PageVerse>();
+    const bismillahSlots = new Map<number, PageVerse>();
+    const inlineBanners = new Map<number, PageVerse>();
+    const seen = new Set<number>();
+    for (const verse of data.verses) {
+      if (seen.has(verse.surahNumber)) continue;
+      seen.add(verse.surahNumber);
+      const startLine = firstLineBySurah.get(verse.surahNumber) ?? 1;
+      const wantsBismillah = verse.surahNumber !== 1 && verse.surahNumber !== 9;
+      const empties: number[] = [];
+      for (let slot = startLine - 1; slot >= 1 && !lineMap.has(slot) && empties.length < 2; slot -= 1) {
+        empties.push(slot);
+      }
+      if (wantsBismillah && empties.length >= 2) {
+        bismillahSlots.set(empties[0]!, verse);
+        bannerSlots.set(empties[1]!, verse);
+      } else if (empties.length >= 1) {
+        bannerSlots.set(empties[empties.length - 1]!, verse);
+        if (wantsBismillah) inlineBanners.set(startLine, verse);
+      } else {
+        inlineBanners.set(startLine, verse);
+      }
+    }
+
+    const wordLines = [...lineMap.keys()].sort((a, b) => a - b);
+    const maxLine = Math.max(15, ...wordLines);
+    return { lineMap, bannerSlots, bismillahSlots, inlineBanners, wordLines, maxLine };
   }, [data]);
 
-  let previousSurah = -1;
+  const juz = data.pageMeta?.juzNumber || data.verses[0]?.juzNumber || 0;
+  const hizb = data.pageMeta?.hizbNumber || data.verses[0]?.hizbNumber || 0;
+  const ruku = data.verses[0]?.rukuNumber || 0;
   let previousHizb = -1;
 
   return (
     <div
       className={cn(
-        "rounded-2xl border border-amber-900/20 bg-[#fbf7ea] shadow-inner dark:border-amber-200/10 dark:bg-[#171510]",
-        compact ? "px-3 py-4 md:px-5" : "px-3 py-5 md:px-8",
+        "relative mx-auto w-full overflow-hidden shadow-[0_18px_50px_-24px_rgba(0,0,0,0.55)]",
+        compact ? "max-w-[560px] rounded-xl" : "max-w-[720px] rounded-2xl",
+        page <= 2 && "ring-2 ring-offset-2",
       )}
+      style={{
+        backgroundColor: palette.bg,
+        color: palette.ink,
+        border: `1px solid ${palette.rule}`,
+        ...(page <= 2 ? { outline: `1px solid ${palette.gold}`, outlineOffset: "-6px" } : {}),
+      }}
       data-testid={`mushaf-sheet-${page}`}
+      data-paper-theme={paperTheme}
     >
-      <p className="mb-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-800/60 dark:text-amber-200/40">
-        Quran.com page layout · Page {page}
-      </p>
+      {/* Ornate double frame on the first two pages. */}
+      {page <= 2 && (
+        <div className="pointer-events-none absolute inset-1.5 rounded-lg border" style={{ borderColor: palette.gold }} />
+      )}
 
-      <div className="space-y-1">
-        {lines.map(([line, tokens]) => {
-          const firstVerse = tokens[0]?.verse;
-          const surahChanged =
-            firstVerse != null && firstVerse.surahNumber !== previousSurah;
-          const hizbChanged =
-            firstVerse != null && previousHizb !== -1 && firstVerse.hizbNumber !== previousHizb;
-          if (firstVerse) {
-            previousSurah = firstVerse.surahNumber;
-            previousHizb = firstVerse.hizbNumber;
-          }
-          return (
-            <Fragment key={line}>
-              {hizbChanged && (
-                <div className="my-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-amber-800/70 dark:text-amber-200/50">
-                  <span className="h-px flex-1 bg-amber-900/15 dark:bg-amber-200/10" />
-                  Hizb {firstVerse?.hizbNumber}
-                  <span className="h-px flex-1 bg-amber-900/15 dark:bg-amber-200/10" />
-                </div>
-              )}
-              {surahChanged && firstVerse && (
-                <div className="my-3 text-center">
-                  <p
-                    className="text-lg text-amber-950 dark:text-amber-50"
-                    style={{ fontFamily: arabicFontFamily }}
-                    dir="rtl"
-                  >
-                    {firstVerse.surahNameArabic || firstVerse.surahName}
-                  </p>
-                  <p className="text-[10px] font-medium uppercase tracking-widest text-amber-800/70 dark:text-amber-200/50">
-                    {firstVerse.surahName}
-                  </p>
-                  {firstVerse.ayahNumber === 1 &&
-                    firstVerse.surahNumber !== 1 &&
-                    firstVerse.surahNumber !== 9 && (
-                      <p
-                        className="mt-2 text-amber-950/80 dark:text-amber-50/80"
-                        style={{ fontFamily: arabicFontFamily, fontSize: "1.1rem" }}
-                        dir="rtl"
-                      >
-                        بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
-                      </p>
-                    )}
-                </div>
-              )}
-              <div
-                className="flex flex-wrap items-center justify-between gap-x-1 text-right"
-                dir="rtl"
-                style={{
-                  fontFamily: arabicFontFamily,
-                  fontSize: compact ? "clamp(1rem, 1.8vw, 1.35rem)" : "clamp(1.15rem, 2.4vw, 1.65rem)",
-                  lineHeight: 2.15,
-                }}
-              >
-                {tokens.map((token) =>
-                  token.isEnd ? (
-                    <span key={token.key} className="mx-0.5 text-primary" style={{ fontSize: "0.85em" }}>
-                      {token.text}
-                    </span>
-                  ) : (
-                    <button
-                      key={token.key}
-                      onClick={() => onAyahClick(token.verse)}
-                      title={token.translation || `${token.verse.verseKey}`}
-                      className="rounded px-0.5 text-amber-950 transition-colors hover:bg-amber-500/15 hover:text-amber-700 dark:text-amber-50 dark:hover:text-amber-300"
-                    >
-                      {pageTajweed ? <TajweedText text={token.text} /> : token.text}
-                    </button>
-                  ),
-                )}
-              </div>
-            </Fragment>
-          );
-        })}
+      {/* Slim running header: surah + juz, exactly matching this page. */}
+      <div
+        className="flex items-center justify-between gap-2 border-b px-4 py-1.5 text-[10px]"
+        style={{ borderColor: palette.rule, color: palette.muted }}
+      >
+        <span className="truncate font-medium" style={{ color: palette.ink }}>
+          {data.pageMeta?.surahNameArabic || data.pageMeta?.surahName || ""}
+        </span>
+        <span>Juz {toArabicNumeral(juz)} · Hizb {toArabicNumeral(hizb)}</span>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-amber-900/10 pt-2 text-[10px] text-amber-800/60 dark:border-amber-200/10 dark:text-amber-200/40">
-        <span>{data.pageMeta?.surahName || ""}</span>
-        <span className="font-mono">{toArabicNumeral(page)}</span>
-        <span>Page {page} of 604</span>
+      {/* Margin markers sit in the page's left padding, never over the text. */}
+      <div
+        className="pointer-events-none absolute bottom-16 left-0.5 top-16 flex flex-col items-center justify-center gap-2 text-[7px] opacity-70"
+        style={{ color: palette.muted, writingMode: "vertical-rl" }}
+      >
+        {juz > 0 && (
+          <span className="rounded-sm border px-0.5 py-1" style={{ borderColor: palette.rule }}>
+            Juz {juz}
+          </span>
+        )}
+        {hizb > 0 && (
+          <span className="rounded-sm border px-0.5 py-1" style={{ borderColor: palette.rule }}>
+            Hizb {hizb}
+          </span>
+        )}
+        {ruku > 0 && (
+          <span className="rounded-sm border px-0.5 py-1" style={{ borderColor: palette.rule }}>
+            Ruku {ruku}
+          </span>
+        )}
+      </div>
+
+      <div className={cn("mushaf-page-body px-4 pb-2 pt-2 md:px-6", compact && "px-3")} style={{ containerType: "inline-size" }}>
+        <div className="space-y-0.5">
+          {Array.from({ length: layout.maxLine }, (_, index) => index + 1).map((line) => {
+            const tokens = layout.lineMap.get(line);
+            const bannerVerse = layout.bannerSlots.get(line);
+            const bismillahVerse = layout.bismillahSlots.get(line);
+            const inlineVerse = layout.inlineBanners.get(line);
+            const firstVerse = tokens?.[0]?.verse;
+            const hizbChanged =
+              firstVerse != null && previousHizb !== -1 && firstVerse.hizbNumber !== previousHizb;
+            if (firstVerse) previousHizb = firstVerse.hizbNumber;
+            return (
+              <Fragment key={line}>
+                {bannerVerse && <SurahBanner verse={bannerVerse} theme={paperTheme} />}
+                {bismillahVerse && (
+                  <p
+                    className="flex items-center justify-center"
+                    dir="rtl"
+                    style={{
+                      fontFamily: arabicFontFamily,
+                      fontSize: lineFont,
+                      minHeight: `calc(${lineFont} * 1.95)`,
+                      color: palette.ink,
+                    }}
+                    data-testid="bismillah-line"
+                  >
+                    {BISMILLAH}
+                  </p>
+                )}
+                {inlineVerse && (
+                  <>
+                    <SurahBanner verse={inlineVerse} theme={paperTheme} />
+                    {inlineVerse.ayahNumber === 1 &&
+                      inlineVerse.surahNumber !== 1 &&
+                      inlineVerse.surahNumber !== 9 && (
+                        <p
+                          className="flex items-center justify-center"
+                          dir="rtl"
+                          style={{
+                            fontFamily: arabicFontFamily,
+                            fontSize: lineFont,
+                            minHeight: `calc(${lineFont} * 1.95)`,
+                            color: palette.ink,
+                          }}
+                          data-testid="bismillah-line"
+                        >
+                          {BISMILLAH}
+                        </p>
+                      )}
+                  </>
+                )}
+                {hizbChanged && (
+                  <div
+                    className="flex items-center gap-2 text-[8px] font-semibold uppercase tracking-wide"
+                    style={{ color: palette.muted }}
+                  >
+                    <span className="h-px flex-1" style={{ backgroundColor: palette.rule }} />
+                    Hizb {firstVerse?.hizbNumber}
+                    <span className="h-px flex-1" style={{ backgroundColor: palette.rule }} />
+                  </div>
+                )}
+                {tokens ? (
+                  <div
+                    className="mushaf-line w-full whitespace-nowrap"
+                    dir="rtl"
+                    data-line={line}
+                    data-testid={`mushaf-line-${line}`}
+                    style={{
+                      fontFamily: arabicFontFamily,
+                      fontSize: lineFont,
+                      lineHeight: 1.95,
+                      color: palette.ink,
+                      textAlign: "justify",
+                      textAlignLast: "justify",
+                    }}
+                  >
+                    {tokens.map((token, tokenIndex) => (
+                      <Fragment key={token.key}>
+                        {tokenIndex > 0 && !token.isEnd ? " " : null}
+                        {token.isEnd ? (
+                          <span
+                            className="mushaf-ayah-end"
+                            style={{ color: palette.accent, whiteSpace: "nowrap" }}
+                          >
+                            <span
+                              className="inline-flex h-[1.35em] min-w-[1.35em] items-center justify-center rounded-full border px-0.5 text-[0.62em]"
+                              style={{ borderColor: palette.gold }}
+                            >
+                              {token.text}
+                            </span>
+                            {token.verse.sajdahNumber ? (
+                              <span
+                                className="ml-0.5 align-super text-[0.7em]"
+                                title="Sajdah verse"
+                                style={{ color: palette.green }}
+                              >
+                                \u06e9
+                              </span>
+                            ) : null}
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => onAyahClick(token.verse)}
+                            title={token.translation || `${token.verse.verseKey}`}
+                            className="mushaf-word rounded px-0.5 transition-colors hover:bg-amber-500/15"
+                            style={{ color: palette.ink }}
+                          >
+                            {pageTajweed ? <TajweedText text={token.text} /> : token.text}
+                          </button>
+                        )}
+                      </Fragment>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    className="mushaf-blank-line"
+                    style={{ height: `calc(${lineFont} * 1.95)` }}
+                  />
+                )}
+              </Fragment>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Page-1 tajweed legend at the foot of the page. */}
+      {page === 1 && (
+        <div
+          className="mx-4 mb-1 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-md border px-2 py-1 text-[8px]"
+          style={{ borderColor: palette.rule, color: palette.muted }}
+        >
+          <span className="font-semibold">Tajweed</span>
+          {(["qalqalah", "ghunna", "madd", "ikhfa", "idgham", "iqlab"] as TajweedCategory[]).map((cat) => (
+            <span key={cat} className="inline-flex items-center gap-1">
+              <span className="inline-block h-1.5 w-1.5 rounded-full" style={{ backgroundColor: TAJWEED_COLORS[cat] }} />
+              {TAJWEED_LABELS[cat]}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Footer page number inside an ornament, plus honest attribution. */}
+      <div
+        className="flex items-center justify-between gap-2 border-t px-4 py-1.5 text-[9px]"
+        style={{ borderColor: palette.rule, color: palette.muted }}
+      >
+        <span className="truncate">{data.pageMeta?.surahName || ""}</span>
+        <span
+          className="inline-flex h-7 w-10 items-center justify-center rounded-full border text-[11px] font-semibold"
+          style={{ borderColor: palette.gold, color: palette.accent }}
+          data-testid="mushaf-page-number"
+        >
+          {toArabicNumeral(page)}
+        </span>
+        <span className="truncate">{night ? "Night" : "Madani page"} · {page}/604</span>
       </div>
     </div>
   );
@@ -334,11 +598,19 @@ export default function MushafPage() {
   // the reader-wide settings.
   const [pageTranslation, setPageTranslation] = useState(false);
   const [pageTajweed, setPageTajweed] = useState(false);
+  const [paperTheme, setPaperTheme] = useState<PaperTheme>("paper");
+  const [showPageInfo, setShowPageInfo] = useState(false);
   const [spread, setSpread] = useState(
     () => typeof window !== "undefined" && window.innerWidth >= 1280,
   );
   const [facingData, setFacingData] = useState<PageData | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  // Reading mode is immersive: the surah index starts collapsed so the page
+  // controls are never pushed off-screen.
+  useEffect(() => {
+    if (viewMode === "page") setShowSidebar(false);
+  }, [viewMode]);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const ayahRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
@@ -647,7 +919,7 @@ export default function MushafPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-7rem)] md:h-screen overflow-hidden relative">
+    <div className="relative flex h-[calc(100dvh-7rem)] overflow-hidden md:h-[calc(100dvh-3.5rem)]">
       {/* Sidebar overlay backdrop */}
       <AnimatePresence>
         {showSidebar && (
@@ -986,17 +1258,16 @@ export default function MushafPage() {
 
             {viewMode === "page" ? (
               <div className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
-                  <div className="flex items-center gap-1.5">
+                <div className="flex flex-nowrap items-center justify-between gap-2 overflow-x-auto rounded-xl border border-border bg-card px-3 py-2 premium-scroll">
+                  <div className="flex shrink-0 items-center gap-1.5">
                     <button
                       onClick={() => goToPage(page - (spread ? 2 : 1))}
                       disabled={page <= 1}
-                      className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
+                      className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
                     >
-                      <ChevronLeft className="w-3.5 h-3.5" /> {spread ? "Previous spread" : "Previous page"}
+                      <ChevronLeft className="w-3.5 h-3.5" /> <span className="hidden sm:inline">{spread ? "Previous spread" : "Previous page"}</span>
                     </button>
-                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                      <span>Page</span>
+                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                       <input
                         value={pageJump}
                         onChange={(e) => setPageJump(e.target.value.replace(/[^0-9]/g, ""))}
@@ -1004,20 +1275,43 @@ export default function MushafPage() {
                           if (e.key === "Enter") goToPage(parseInt(pageJump, 10) || page);
                         }}
                         inputMode="numeric"
+                        aria-label="Mushaf page number"
                         className="w-14 rounded-lg border border-border bg-background px-2 py-1 text-center text-sm font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
                       />
-                      <span>of 604</span>
+                      <span className="whitespace-nowrap">/ 604</span>
                     </div>
                     <button
                       onClick={() => goToPage(page + (spread ? 2 : 1))}
                       disabled={page >= 604}
-                      className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
+                      className="flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
                     >
-                      Next page <ChevronRight className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">Next page</span> <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex items-center gap-0.5 rounded-lg border border-border bg-muted/40 p-0.5" role="group" aria-label="Paper theme">
+                      {([
+                        ["paper", "Paper", "#fbf6e7"],
+                        ["sepia", "Sepia", "#f3e5cc"],
+                        ["night", "Night", "#12130f"],
+                      ] as const).map(([id, label, swatch]) => (
+                        <button
+                          key={id}
+                          onClick={() => setPaperTheme(id)}
+                          aria-pressed={paperTheme === id}
+                          className={cn(
+                            "flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-medium transition-all",
+                            paperTheme === id
+                              ? "bg-card text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground",
+                          )}
+                        >
+                          <span className="h-2.5 w-2.5 rounded-full border border-border" style={{ backgroundColor: swatch }} />
+                          <span className="hidden md:inline">{label}</span>
+                        </button>
+                      ))}
+                    </div>
                     <button
                       onClick={() => setPageTranslation((value) => !value)}
                       className={cn(
@@ -1051,6 +1345,44 @@ export default function MushafPage() {
                     >
                       Spread
                     </button>
+                    <div className="relative">
+                      <button
+                        onClick={() => setShowPageInfo((value) => !value)}
+                        aria-label="Page layout source"
+                        aria-expanded={showPageInfo}
+                        className="rounded-lg border border-border px-2 py-1.5 text-muted-foreground hover:text-foreground"
+                      >
+                        <Info className="h-3.5 w-3.5" />
+                      </button>
+                      <AnimatePresence>
+                        {showPageInfo && (
+                          <motion.div
+                            initial={{ opacity: 0, y: -4 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0, y: -4 }}
+                            className="absolute right-0 top-full z-50 mt-1 w-72 rounded-xl border border-border bg-popover p-3 text-[11px] leading-relaxed text-popover-foreground shadow-xl"
+                            role="dialog"
+                            aria-label="Page layout details"
+                          >
+                            <p className="mb-1 font-semibold text-foreground">{pageData?.source.name}</p>
+                            <p className="text-muted-foreground">{pageData?.source.note}</p>
+                            <p className="mt-2 text-muted-foreground">
+                              Line breaks come from the source page data. This is the 604-page
+                              Madani arrangement, not a facsimile of a specific printed
+                              15-line edition, and no QPC page font is bundled.
+                            </p>
+                            <a
+                              href={pageData?.source.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="mt-2 inline-flex items-center gap-1 text-primary hover:underline"
+                            >
+                              Source <ExternalLink className="h-3 w-3" />
+                            </a>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
                   </div>
                 </div>
 
@@ -1085,6 +1417,7 @@ export default function MushafPage() {
                             data={sheetData}
                             arabicFontFamily={arabicFontFamily}
                             pageTajweed={pageTajweed}
+                            paperTheme={paperTheme}
                             onAyahClick={handlePageAyahClick}
                             compact={spreadPages.length > 1}
                           />
@@ -1119,10 +1452,8 @@ export default function MushafPage() {
                       </div>
                     )}
 
-                    <p className="text-[10px] leading-relaxed text-muted-foreground">
-                      {pageData.source.note} Line breaks follow Quran.com&apos;s page
-                      data; a bundled 15-line Madani typeface is not shipped, so the
-                      page is labelled by its source rather than as a printed edition.
+                    <p className="text-center text-[10px] text-muted-foreground">
+                      Layout source and licence: see the “i” button above the page.
                     </p>
                   </>
                 ) : null}
@@ -1230,14 +1561,15 @@ export default function MushafPage() {
               animate={{ y: 0 }}
               exit={{ y: "100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="fixed bottom-0 left-0 right-0 z-50 bg-card border-t border-border rounded-t-2xl shadow-2xl max-h-[80vh] overflow-y-auto"
+              className="fixed bottom-0 left-0 right-0 z-50 max-h-[80vh] overflow-y-auto rounded-t-2xl border-t border-border bg-card shadow-2xl md:bottom-0 md:left-auto md:right-0 md:top-0 md:max-h-none md:w-[420px] md:rounded-none md:border-l md:border-t-0"
+              data-testid="ayah-study-panel"
             >
               <div className="px-5 py-4">
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-semibold text-primary uppercase tracking-wide">{activeSurah?.nameTransliterated}</span>
+                    <span className="text-xs font-semibold uppercase tracking-wide text-primary">{selectedAyah.surahName || activeSurah?.nameTransliterated}</span>
                     <span className="text-xs text-muted-foreground">·</span>
-                    <span className="text-xs text-muted-foreground font-mono">Verse {selectedAyah.ayahNumber}</span>
+                    <span className="font-mono text-xs text-muted-foreground">{selectedAyah.surahNumber}:{selectedAyah.ayahNumber}</span>
                   </div>
                   <button onClick={() => setSelectedAyah(null)} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-accent/30 transition-all">
                     <X className="w-4 h-4" />

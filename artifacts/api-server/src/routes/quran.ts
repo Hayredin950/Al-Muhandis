@@ -331,6 +331,8 @@ type QuranComPageVerse = {
   juz_number?: number;
   page_number?: number;
   hizb_number?: number;
+  ruku_number?: number;
+  rub_el_hizb_number?: number;
   sajdah_number?: number | null;
   words?: QuranComWord[];
 };
@@ -381,11 +383,14 @@ router.get("/quran/pages/:page", async (req, res): Promise<void> => {
         ayahNumber: Number.isFinite(ayahNumber) ? ayahNumber : verse.verse_number ?? 0,
         surahName: metaRow?.surahName ?? "",
         surahNameArabic: metaRow?.surahNameArabic ?? "",
+        surahAyahCount: metaRow?.surahAyahCount ?? 0,
         translation: metaRow?.translation ?? "",
         footnotes: metaRow?.footnotes ?? "",
         juzNumber: verse.juz_number ?? 0,
         pageNumber: verse.page_number ?? page,
         hizbNumber: verse.hizb_number ?? 0,
+        rukuNumber: verse.ruku_number ?? 0,
+        rubElHizbNumber: verse.rub_el_hizb_number ?? 0,
         sajdahNumber: verse.sajdah_number ?? null,
         words: (verse.words ?? [])
           .filter((w) => (w.char_type_name ?? "word") === "word")

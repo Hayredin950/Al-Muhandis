@@ -1,6 +1,22 @@
-import { findNarratorByName, stripTashkeel, stubNarrator, type NarratorEntry } from "../data/narrators.js";
+import {
+  findNarratorByName,
+  findNarratorCandidates,
+  stripTashkeel,
+  stubNarrator,
+  type NarratorEntry,
+} from "../data/narrators.js";
 
 export type NarratorRole = "prophet" | "companion" | "narrator" | "unknown";
+
+export interface ParsedCandidate {
+  id: string;
+  name: string;
+  nameArabic: string;
+  diedAH?: number;
+  generation: string;
+  reliability: string;
+  reason: string;
+}
 
 export interface ParsedNarrator {
   rawName: string;
@@ -9,6 +25,8 @@ export interface ParsedNarrator {
   position: number;
   transmissionVerb: string;
   role: NarratorRole;
+  /** Shown instead of an automatic guess when the name has more than one owner. */
+  candidates?: ParsedCandidate[];
 }
 
 export interface ParsedIsnad {
@@ -319,6 +337,22 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
     const key = entry.id;
     if (seen.has(key)) continue;
     seen.add(key);
+    const candidates = !resolved
+      ? findNarratorCandidates(item.name).map((candidate) => ({
+          id: candidate.id,
+          name: candidate.name,
+          nameArabic: candidate.nameArabic,
+          diedAH: candidate.diedAH,
+          generation: candidate.generation,
+          reliability: candidate.reliability,
+          reason: [
+            candidate.diedAH != null ? `d. ${candidate.diedAH} AH` : "death year not curated",
+            candidate.generation,
+            candidate.reliability,
+            "no exact alias match — confirm against the teacher/student context",
+          ].join(" · "),
+        }))
+      : undefined;
     parsed.push({
       rawName: entry.name,
       rawNameArabic: entry.nameArabic || item.name,
@@ -326,6 +360,7 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
       position: parsed.length + 1,
       transmissionVerb: item.verb,
       role: resolved ? roleFor(resolved) : "unknown",
+      candidates: candidates && candidates.length > 0 ? candidates : undefined,
     });
   }
 
@@ -371,11 +406,14 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
   if (shouldAppendProphet) {
     const prophetEntry = findNarratorByName("النبي");
     parsed.push({
-      rawName: "Prophet Muhammad ﷺ",
-      rawNameArabic: "النَّبِيُّ صَلَّى اللَّهُ عَلَيْهِ وَسَلَّمَ",
+      rawName: "Messenger of Allah ﷺ",
+      rawNameArabic: "رَسُولُ اللَّهِ ﷺ",
       entry: prophetEntry,
       position: parsed.length + 1,
-      transmissionVerb: "سمعت",
+      // The Messenger ﷺ is the root of the chain, not a numbered narrator. The
+      // source text's connector (if any) belongs to the Companion above him;
+      // this parser never invents a "he heard" link for the root.
+      transmissionVerb: "",
       role: "prophet",
     });
   }

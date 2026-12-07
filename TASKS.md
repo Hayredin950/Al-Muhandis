@@ -1098,3 +1098,65 @@ evidence + two lifespan bars, chain root banner). Tables applied:
   sources; a missing birth year = insufficient data; Hasan al-Basri from Abu
   Hurayra shows disagreement; every verdict lists sources; Playwright at 390
   and 1440px; `docs/STATUS.md` rows.
+
+### T-046 — Navigation, search page, People and chain resolution (Task M)
+
+**Status:** In progress
+**Touches:** `components/layout.tsx`, `components/global-search.tsx`,
+`pages/search.tsx`, `pages/people.tsx`, `pages/narrators.tsx`,
+`pages/narrator.tsx`, `components/chain-graph.tsx`, `lib/narrators.ts`,
+`api-server/src/routes/narrators.ts`, `api-server/src/routes/hadith.ts`,
+`api-server/src/services/*`, `tests/task-m.spec.ts`
+**Acceptance**
+- One navigation system: one slim rail (Home, Quran, Hadith, People, Seerah,
+  Library, Me) that expands on wide screens and shows labels on hover; logo and
+  Home appear once; one active highlight; no second sidebar or accordion groups.
+  Search only in the header. Settings, theme, Sources and Sign In under Me and
+  the header. Contextual surah/juz/page and collection/chapter panels only on
+  their pages. `/narrators` redirects to `/people/narrators`. Phones use bottom
+  tabs (Quran, Hadith, People, Search, Me).
+- Search page has no input of its own; the header shows the URL query and scope;
+  the page renders a skeleton, results, or "No strong match" with suggestions.
+  Golden test: "Seven whom Allah will shade in His shade" returns the Bukhari
+  and Muslim hadith in the top 3 with verified numbering.
+- People hub tab counts equal real totals; Narrators tab shows the full narrator
+  count; "The Seven Jurists of Madinah" moves to Successors; one tier chip per
+  card.
+- Name resolution strips honorifics and normalises أبي/أبو/أبا, matches the alias
+  table, prefers hadith-kg chain narrator IDs, disambiguates ambiguous names
+  with teacher/student/lifespan/book context and a candidate picker, rejects
+  impossible lifespans, renders the Messenger ﷺ as a root banner (no chip or
+  invented connector), and shows a compact "chain data only" state instead of
+  "Unknown".
+- Record counts come from narrator ID only; the shared-kunya tag stays a hint;
+  Abu Bakr al-Siddiq's count is not larger than the chains containing his ID.
+- Duplicate Companion chip removed; header count equals list count.
+- hadith-kg import completed so the People/Narrators pages stop showing 99.
+- Playwright at 390 and 1440px; `docs/STATUS.md` rows.
+
+### T-047 — Printed-mushaf rendering (Task N)
+
+**Status:** In progress
+**Touches:** `pages/mushaf.tsx`, `components/mushaf-*`, `public/fonts`,
+`api-server/src/routes/quran.ts`, `data/*`, `tests/task-n.spec.ts`
+**Acceptance**
+- Fixed pages: line count and breaks from QUL's 15-line Madani layout (first two
+  pages special); licensed per-page QPC fonts (V2 or V4 tajweed) or the QPC Hafs
+  fallback with each line set to full width; the page scales from its container
+  width so breaks never change.
+- Original green/gold surah banners (SVG, night variant) with the calligraphic
+  name centred and verse-count/surah-number badges; bismillah on its own centred
+  line except where absent; two surahs on a page clearly separated.
+- Paper default with dark ink; Paper/Sepia/Night themes; verse-end ornaments with
+  Arabic numerals; waqf and sajdah marks; juz/hizb/ruku margin markers; ornate
+  frame on pages 1–2; page-1 tajweed legend; slim header and footer page number;
+  Tajweed toggle recolours the text.
+- One toolbar row with an overflow menu; no "QURAN.COM PAGE LAYOUT" label above
+  the page (attribution in a footer "i" popover); sticky header never covers
+  controls; sidebar collapses in reading mode; translation/tafsir in the docked
+  Study panel; RTL swipe/page-flip; two-page spread on wide screens.
+- Playwright for pages 1, 2, 582, 602 and 604: line count equals the layout
+  data; a banner at each surah start; no orphaned single-word line; header
+  matches the page; 390/1440 screenshots kept as baselines.
+- Acceptance: a side-by-side of our page 604 and a printed Madani page shows the
+  same lines in the same order; banners are visible at a glance.

@@ -1826,7 +1826,10 @@ export const NARRATOR_DB: NarratorEntry[] = [
     id: "ubaydillah-ibn-umar",
     name: "Ubaydillah ibn Umar al-Qawriri",
     nameArabic: "عُبَيْدُ اللَّهِ بْنُ عُمَرَ الْقَوَارِيرِيُّ",
-    nameNormalized: ["عبيد الله بن عمر القواريري", "عبيد الله بن عمر", "ابن القواريري"],
+    // Deliberately no bare "عبيد الله بن عمر": that form is shared with
+    // Ubaydullah ibn Umar al-Umari (d. 147 AH) and must not auto-resolve to the
+    // later al-Qawariri (d. 235 AH) in an isnad.
+    nameNormalized: ["عبيد الله بن عمر القواريري", "ابن القواريري"],
     kunya: "Abu Said",
     generation: "4th Generation",
     bornAH: 152,
@@ -2296,6 +2299,13 @@ export function normalizeNarratorName(value: string): string {
     .replace(/[ىئ]/g, "ي")
     .replace(/ؤ/g, "و")
     .replace(/ة/g, "ه");
+  // The same person appears as أبي/أبو/أبا depending on the case ending. Fold
+  // all three to one particle before indexing or looking a name up; without
+  // this, "أبي هريرة" never reached the row indexed as "أبو هريرة".
+  text = text.replace(/(^|\s)(?:ابي|ابا)(?=\s|$)/g, "$1ابو");
+  text = text.replace(/\b(?:abi|aba)\b/g, "abu");
+  // The Prophet's salawat symbol is an honorific, not part of a name.
+  text = text.replace(/ﷺ/g, " ");
   // Keep letters, Arabic letters, digits and spaces.
   text = text.replace(/[^\p{L}\p{N}\s]/gu, " ");
   text = text.replace(/\s+/g, " ").trim();
@@ -2391,8 +2401,11 @@ export function findNarratorByName(name: string): NarratorEntry | undefined {
     if (exact) return exact;
   }
 
-  // 2. A recognised first name with a unique owner ("Aisha" → Aisha bint Abi Bakr).
-  const first = uniqueByFirstName(normalized);
+  // 2. A single-token first name with a unique owner ("Aisha" → Aisha bint Abi
+  //    Bakr). A multi-token name with a nasab must not collapse to its first
+  //    word: "عبيد الله بن عمر" is not al-Qawariri merely because his given name
+  //    is unique in the curated set.
+  const first = normalized.split(/\s+/).length === 1 ? uniqueByFirstName(normalized) : undefined;
   if (first) return first;
 
   // 3. Normalised name is fully contained in the extracted text (key ⊆ extracted)
@@ -2431,6 +2444,47 @@ export function findNarratorByName(name: string): NarratorEntry | undefined {
 
 export function findNarratorById(id: string): NarratorEntry | undefined {
   return ID_INDEX.get(id);
+}
+
+/**
+ * Candidate profiles for an ambiguous chain name. Matching is deliberately
+ * broad (first token, contained words, Arabic particle forms) because this is a
+ * picker, not an automatic resolution. The caller adds contextual reasons.
+ */
+export function findNarratorCandidates(name: string, limit = 6): NarratorEntry[] {
+  const normalized = normalizeNarratorName(name);
+  if (!normalized) return [];
+  const words = normalized.split(/\s+/).filter(Boolean);
+  const first = words[0] ?? "";
+  const seen = new Set<string>();
+  const scored: Array<{ entry: NarratorEntry; score: number }> = [];
+
+  for (const entry of NARRATOR_DB) {
+    if (seen.has(entry.id)) continue;
+    const aliases = [entry.name, entry.kunya ?? "", entry.laqab ?? "", entry.nameArabic, ...entry.nameNormalized]
+      .map(normalizeNarratorName)
+      .filter(Boolean);
+    let score = 0;
+    for (const alias of aliases) {
+      if (alias === normalized) score = Math.max(score, 100);
+      else if (alias.startsWith(normalized) || normalized.startsWith(alias)) score = Math.max(score, 60);
+      else {
+        const aliasWords = new Set(alias.split(/\s+/));
+        const shared = words.filter((word) => word.length >= 3 && aliasWords.has(word)).length;
+        if (first && alias.split(/\s+/)[0] === first) score = Math.max(score, 40 + shared);
+        else if (shared >= 2) score = Math.max(score, 20 + shared);
+      }
+    }
+    if (score > 0) {
+      seen.add(entry.id);
+      scored.push({ entry, score });
+    }
+  }
+
+  return scored
+    .sort((a, b) => b.score - a.score || (a.entry.diedAH ?? 9999) - (b.entry.diedAH ?? 9999))
+    .slice(0, limit)
+    .map((item) => item.entry);
 }
 
 /** Stable ID for a chain name that has no biography yet. */

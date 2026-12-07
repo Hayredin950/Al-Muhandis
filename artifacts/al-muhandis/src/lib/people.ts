@@ -47,7 +47,9 @@ export interface PersonGroup {
 export interface PeopleResponse {
   tiers: TierGroup[];
   total: number;
+  uniqueTotal?: number;
   companionGroups: PersonGroup[];
+  successorGroups?: PersonGroup[];
   seerah: { title: string; href: string; note: string };
   source: { id: string; name: string; description: string };
 }

@@ -28,8 +28,7 @@ const router: IRouter = Router();
 const NARRATOR_SOURCE = {
   id: "al-muhandis-curated-rijal",
   name: "Al-Muhandis curated narrator database",
-  description:
-    "100 narrators with biographies, generation, death year, reliability, jarh wa ta'dil statements, teachers and students. Entries name the critic who gave each verdict. This is a curated study set, not the full 49,819-entry rijāl corpus; the larger graph is on the roadmap.",
+  description: `${NARRATOR_DB.length} narrators with biographies, generation, death year, reliability, jarh wa ta'dil statements, teachers and students. Entries name the critic who gave each verdict. This is a curated study set, not the full 49,819-entry rijāl corpus; the larger graph is on the roadmap.`,
   url: "/sources",
   count: NARRATOR_DB.length,
 };
@@ -463,6 +462,21 @@ async function graphHadithIds(narratorId: number, rootOnly: boolean): Promise<nu
   }
 }
 
+/**
+ * Task M: the canonical record count is the set of hadiths whose imported chain
+ * contains this narrator's ID. Name/kunya text matches are attribution hints,
+ * not verified edges, so they never inflate the headline count.
+ */
+async function idOnlyHadithIds(
+  entry: NarratorEntry | null,
+  corpus: CorpusEntry | null,
+): Promise<number[]> {
+  if (!corpus) return [];
+  const rootOnly =
+    entry?.generation === "Companion" || corpus.generation === "Companion";
+  return graphHadithIds(Number(corpus.id), rootOnly);
+}
+
 interface NarratorMatch {
   field: SQL[];
   translation: SQL[];
@@ -879,8 +893,13 @@ function sharedKunyaWith(entry: NarratorEntry) {
   }));
 }
 
-function publicEntry(entry: NarratorEntry, hadithCount: number) {
+function publicEntry(
+  entry: NarratorEntry,
+  hadithCount: number,
+  countBasis: "chain-id" | "attribution" = "chain-id",
+) {
   return {
+    countBasis,
     id: entry.id,
     name: entry.name,
     nameArabic: entry.nameArabic,
@@ -937,9 +956,14 @@ router.get("/narrators", async (req, res): Promise<void> => {
   const stored = await getStoredCounts(NARRATOR_DB.map((entry) => entry.id));
   let entries = await mapLimit(NARRATOR_DB, 6, async (entry) => {
     const known = stored.get(entry.id);
-    if (known) return publicEntry(entry, known.total);
+    if (known) {
+      const chainLinked = known.graph > 0;
+      return publicEntry(entry, chainLinked ? known.graph : known.total, chainLinked ? "chain-id" : "attribution");
+    }
     const corpus = await loadCorpusByCuratedId(entry.id);
-    return publicEntry(entry, await countNarratorHadiths(entry, corpus));
+    const counts = await narratorCount(entry, corpus, `id:${entry.id}`);
+    const chainLinked = counts.graph > 0;
+    return publicEntry(entry, chainLinked ? counts.graph : counts.total, chainLinked ? "chain-id" : "attribution");
   });
 
   if (query) {
@@ -1038,7 +1062,8 @@ router.get("/narrators/:narratorId", async (req, res): Promise<void> => {
   const statKey = corpus?.curatedId ?? entry.id;
   const stored = statKey ? (await getStoredCounts([statKey])).get(statKey) : undefined;
   const breakdown = stored ?? (await narratorCount(entry, corpus, `id:${statKey}`));
-  const hadithCount = breakdown.total;
+  const chainLinked = breakdown.graph > 0;
+  const hadithCount = chainLinked ? breakdown.graph : breakdown.total;
   const teachers = corpus
     ? (await corpusRelations(Number(corpus.id))).teachers
     : resolvePeople(entry.teachers ?? []);
@@ -1051,7 +1076,7 @@ router.get("/narrators/:narratorId", async (req, res): Promise<void> => {
   const verifiedChainLinks = breakdown.graph;
 
   res.json({
-    ...publicEntry(entry, hadithCount),
+    ...publicEntry(entry, hadithCount, chainLinked ? "chain-id" : "attribution"),
     hadithCountBreakdown: breakdown,
     teachersResolved: teachers,
     studentsResolved: students,
@@ -1092,15 +1117,21 @@ router.get("/narrators/:narratorId/hadiths", async (req, res): Promise<void> => 
   const statKey = corpus?.curatedId ?? entry?.id ?? null;
   const storedCounts = statKey ? await getStoredCounts([statKey]) : new Map();
   const knownTotal = statKey ? storedCounts.get(statKey)?.total : undefined;
-  const storedLinks = statKey ? await getStoredLinks(statKey) : null;
-  const match = storedLinks ? null : await buildNarratorMatch(entry, corpus, stubName);
+  const graphIds = await idOnlyHadithIds(entry, corpus);
+  const chainLinked = graphIds.length > 0;
+  const storedLinks =
+    !chainLinked && statKey ? await getStoredLinks(statKey) : null;
+  const match =
+    chainLinked || storedLinks ? null : await buildNarratorMatch(entry, corpus, stubName);
 
   try {
     const collections = await db.select().from(hadithCollectionsTable);
     const nameById = new Map(collections.map((collection) => [collection.id, collection.name]));
 
     let baseWhere: SQL = sql`false`;
-    if (storedLinks) {
+    if (chainLinked) {
+      baseWhere = sql`${hadithsTable.id} = any(${sql.raw(`ARRAY[${graphIds.join(",")}]::int[]`)})`;
+    } else if (storedLinks) {
       baseWhere = storedLinks.length
         ? sql`${hadithsTable.id} = any(${sql.raw(`ARRAY[${storedLinks.join(",")}]::int[]`)})`
         : sql`false`;
@@ -1133,10 +1164,13 @@ router.get("/narrators/:narratorId/hadiths", async (req, res): Promise<void> => 
     res.json({
       narratorId: entry?.id ?? narratorId,
       narratorName: entry?.name ?? stubName ?? narratorId,
-      matchMethod: "narrator_union",
-      matchNote:
-        "Matched by any of four sources: the record's narrator field, the English translation attribution, the normalised Arabic chain text, or the imported chain graph. The profile header uses the same union, so the two numbers always agree. A translation/text match is attribution, not yet a verified narrator-to-hadith edge.",
-      totalAll: knownTotal ?? (await countNarratorHadiths(entry, corpus, stubName)),
+      matchMethod: chainLinked ? "chain_id" : "attribution_fallback",
+      matchNote: chainLinked
+        ? "Every record here contains this narrator's ID in the imported chain graph. The profile header uses the same ID-only set, so the two numbers agree; kunya and name-text matches are shown only as hints and never inflate this count."
+        : "No chain-ID link was found for this narrator, so the list falls back to attribution matches (narrator field, translation or Arabic text). This is labelled as attribution, not a verified narrator-to-hadith edge.",
+      totalAll: chainLinked
+        ? graphIds.length
+        : knownTotal ?? (await countNarratorHadiths(entry, corpus, stubName)),
       total,
       page,
       limit,

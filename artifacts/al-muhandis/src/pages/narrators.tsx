@@ -160,7 +160,7 @@ export default function NarratorsPage() {
       <PageHeader
         eyebrow="Hadith science"
         title="Narrator Web"
-        description="100 curated narrators with biographies, generation, death year, reliability, critic statements, teachers and students."
+        description={`${data?.total ?? 0} curated narrators with biographies, generation, death year, reliability, critic statements, teachers and students.`}
         icon={<Users className="h-4 w-4" />}
       >
         <p className="text-xs text-muted-foreground/80">

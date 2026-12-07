@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLocation } from "wouter";
+import { useLocation, useSearch as useWouterSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
 import {
   Search,
@@ -92,6 +92,7 @@ export function GlobalSearch({
   onClose?: () => void;
 }) {
   const [location, navigate] = useLocation();
+  const search = useWouterSearch();
   const [query, setQuery] = useState("");
   const [debounced, setDebounced] = useState("");
   const [open, setOpen] = useState(false);
@@ -109,9 +110,22 @@ export function GlobalSearch({
   const scope = scopeOverride ?? pageScope;
 
   useEffect(() => {
-    setScopeOverride(null);
     setOpen(false);
-  }, [location]);
+    // On the search page the header box mirrors the URL, so the reader always
+    // sees the query and scope the results were produced from.
+    if (location.startsWith("/search")) {
+      const params = new URLSearchParams(search);
+      const q = params.get("q") ?? "";
+      setQuery(q);
+      setDebounced(q);
+      const next = params.get("scope");
+      setScopeOverride(
+        next === "quran" || next === "hadith" || next === "narrators" ? next : null,
+      );
+      return;
+    }
+    setScopeOverride(null);
+  }, [location, search]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 280);

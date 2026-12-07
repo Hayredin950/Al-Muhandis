@@ -57,11 +57,13 @@ function createPool(connectionString: string, maxDefault: number): pg.Pool {
     connectionString,
     // Serverless: never hold an invocation open on a dead database.
     // Seeding scripts can raise these with DB_CONNECT_TIMEOUT_MS /
-    // DB_QUERY_TIMEOUT_MS.
+    // DB_QUERY_TIMEOUT_MS. The default query budget covers the slowest
+    // full-text search paths (broad OR queries over the hadith corpus)
+    // without letting a dead database pin a function for long.
     connectionTimeoutMillis: envInt("DB_CONNECT_TIMEOUT_MS", 5_000, 1_000, 120_000),
     idleTimeoutMillis: 10_000,
     max: envInt("DB_POOL_MAX", maxDefault, 1, 20),
-    query_timeout: envInt("DB_QUERY_TIMEOUT_MS", 5_000, 1_000, 300_000),
+    query_timeout: envInt("DB_QUERY_TIMEOUT_MS", 15_000, 1_000, 300_000),
   });
 }
 

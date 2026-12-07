@@ -372,6 +372,13 @@ export const COMPANION_GROUPS: CompanionGroup[] = [
     description: "The household of the Prophet ﷺ as identified in Quran 33:33.",
     source: "Quran 33:33",
   },
+];
+
+/**
+ * Groups that belong to the Successors (Tabi'in), not the Companions. They are
+ * kept in a separate list so the People hub never labels them as Companions.
+ */
+export const SUCCESSOR_GROUPS: CompanionGroup[] = [
   {
     key: "seven-jurists-of-madinah",
     label: "The Seven Jurists of Madinah",

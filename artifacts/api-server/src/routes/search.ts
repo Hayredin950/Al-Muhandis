@@ -44,7 +44,18 @@ function normalizeToken(term: string): string {
 
 function arabicExpr(column: AnyColumn, term: string): SQL {
   const needle = normalizeArabic(term);
-  return sql`replace(replace(replace(replace(regexp_replace(regexp_replace(replace(${column}, 'ٰ', 'ا'), '[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640]', '', 'g'), '[أإآٱ]', 'ا', 'g'), 'ى', 'ي'), 'ة', 'ه'), 'ؤ', 'و'), 'ئ', 'ي') ILIKE ${`%${needle}%`}`;
+  // The imported corpus has a GIN index on the normalised Arabic tsvector, so
+  // use it instead of wrapping the column in replace() calls (which forces a
+  // sequential scan of every hadith).
+  if (column === hadithsTable.arabicText) {
+    return sql`to_tsvector('simple', alm_normalize(${column})) @@ plainto_tsquery('simple', alm_normalize(${needle}))`;
+  }
+  if (column === ayahsTable.arabicText) {
+    return sql`alm_normalize(${column}) ILIKE ${`%${needle}%`}`;
+  }
+  // An Arabic-script term cannot occur in an English translation or Latin
+  // transliteration. Returning false keeps the planner off a full scan.
+  return sql`false`;
 }
 
 // Function words plus words that appear in almost every narration. Leaving
@@ -227,7 +238,13 @@ function mergeInflections(groups: QueryGroup[]): QueryGroup[] {
 function tokenCondition(column: AnyColumn, term: string): SQL {
   if (hasArabic.test(term)) return arabicExpr(column, term);
   const needle = term.replace(/['’]/g, "");
-  return sql`replace(replace(${column}, '''', ''), '’', '') ILIKE ${`%${needle}%`}`;
+  // An English word cannot occur in Uthmani Arabic. Skipping that column keeps
+  // the query off a full scan of a wrapped expression and lets the translation
+  // trigram index do the work.
+  if (column === hadithsTable.arabicText || column === ayahsTable.arabicText) {
+    return sql`false`;
+  }
+  return sql`${column} ILIKE ${`%${needle}%`}`;
 }
 
 // English terms must match whole words (with common suffixes). Raw substring

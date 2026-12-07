@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link, useLocation, useSearch as useWouterSearch } from "wouter";
 import { useQuery } from "@tanstack/react-query";
@@ -8,8 +8,6 @@ import {
   ScrollText,
   Loader2,
   Sparkles,
-  Mic,
-  MicOff,
   Award,
   ChevronRight,
   ShieldCheck,
@@ -195,33 +193,33 @@ function GraderLine({ hadith }: { hadith: SearchHadith }) {
 }
 
 export default function SearchPage() {
-  const [query, setQuery] = useState("");
-  const [submitted, setSubmitted] = useState("");
-  const [scope, setScope] = useState<SearchScope>("all");
-  const [gradeFilter, setGradeFilter] = useState<GradeFilter>("all");
-  const [isListening, setIsListening] = useState(false);
-  const [voiceError, setVoiceError] = useState<string | null>(null);
-  const [searchHistory, setSearchHistory] = useState<string[]>(loadSearchHistory);
-  const recognitionRef = useRef<SpeechRecognition | null>(null);
   const wouterSearch = useWouterSearch();
   const [, setLocation] = useLocation();
+  const params = new URLSearchParams(wouterSearch);
+  const urlQuery = (params.get("q") ?? "").trim();
+  const rawScope = params.get("scope") ?? "all";
+  const urlScope: SearchScope = ["all", "quran", "hadith", "narrators"].includes(rawScope)
+    ? (rawScope as SearchScope)
+    : "all";
 
+  const [submitted, setSubmitted] = useState(urlQuery);
+  const [scope, setScope] = useState<SearchScope>(urlScope);
+  const [gradeFilter, setGradeFilter] = useState<GradeFilter>("all");
+  const [searchHistory, setSearchHistory] = useState<string[]>(loadSearchHistory);
+
+  // The URL is the only source of truth for the query and scope. The header
+  // omnibar writes `/search?q=&scope=`; this effect keeps the page in step when
+  // the reader changes it there or uses Back/Forward.
   useEffect(() => {
-    const params = new URLSearchParams(wouterSearch);
-    const initial = params.get("q")?.trim() ?? "";
-    const initialScope = params.get("scope") ?? "";
-    if (["all", "quran", "hadith", "narrators"].includes(initialScope)) {
-      setScope(initialScope as SearchScope);
-    }
-    if (initial.length >= 2) {
-      setQuery(initial);
-      setSubmitted(initial);
-      saveSearchHistory(initial);
+    setSubmitted(urlQuery);
+    setScope(urlScope);
+    if (urlQuery.length >= 2) {
+      saveSearchHistory(urlQuery);
       setSearchHistory(loadSearchHistory());
     }
-    // Only on first mount: later typing should not be overwritten by the URL.
+    resetSummary();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [urlQuery, urlScope]);
 
   const type: SearchType = scope === "narrators" ? "all" : scope;
 
@@ -251,33 +249,25 @@ export default function SearchPage() {
 
   const result = (data as unknown as SearchResponse | undefined) ?? undefined;
 
-  const changeScope = (next: SearchScope) => {
-    setScope(next);
-    resetSummary();
-    const params = new URLSearchParams(wouterSearch);
-    if (next === "all") params.delete("scope");
-    else params.set("scope", next);
-    const suffix = params.toString();
-    setLocation(`/search${suffix ? `?${suffix}` : ""}`, { replace: true });
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (query.trim().length >= 2) {
-      setSubmitted(query.trim());
-      saveSearchHistory(query.trim());
-      setSearchHistory(loadSearchHistory());
-      resetSummary();
-    }
-  };
-
-  const runSearch = (q: string) => {
-    setQuery(q);
-    setSubmitted(q);
-    saveSearchHistory(q);
+  const goSearch = (value: string, nextScope: SearchScope = scope) => {
+    const trimmed = value.trim();
+    if (trimmed.length < 2) return;
+    saveSearchHistory(trimmed);
     setSearchHistory(loadSearchHistory());
-    resetSummary();
+    const next = new URLSearchParams();
+    next.set("q", trimmed);
+    if (nextScope !== "all") next.set("scope", nextScope);
+    setLocation(`/search?${next.toString()}`);
   };
+
+  const changeScope = (next: SearchScope) => {
+    const nextParams = new URLSearchParams();
+    if (submitted) nextParams.set("q", submitted);
+    if (next !== "all") nextParams.set("scope", next);
+    setLocation(`/search${nextParams.toString() ? `?${nextParams.toString()}` : ""}`);
+  };
+
+  const runSearch = (q: string) => goSearch(q);
 
   function resetSummary() {
     setSummary(null);
@@ -319,42 +309,6 @@ export default function SearchPage() {
     }
   };
 
-  const startVoiceSearch = useCallback(() => {
-    setVoiceError(null);
-    const SpeechRecognitionClass = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognitionClass) {
-      setVoiceError("Voice search is not supported in your browser.");
-      return;
-    }
-    const rec = new SpeechRecognitionClass();
-    rec.lang = "en-US";
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    recognitionRef.current = rec;
-    setIsListening(true);
-
-    rec.onresult = (e: SpeechRecognitionEvent) => {
-      const transcript = e.results[0]?.[0]?.transcript ?? "";
-      if (transcript.trim()) {
-        setQuery(transcript.trim());
-        setSubmitted(transcript.trim());
-        resetSummary();
-      }
-      setIsListening(false);
-    };
-    rec.onerror = () => {
-      setVoiceError("Could not capture voice. Please try again.");
-      setIsListening(false);
-    };
-    rec.onend = () => setIsListening(false);
-    rec.start();
-  }, []);
-
-  const stopVoiceSearch = useCallback(() => {
-    recognitionRef.current?.stop();
-    setIsListening(false);
-  }, []);
-
   const SCOPES: { value: SearchScope; label: string }[] = [
     { value: "all", label: "All" },
     { value: "quran", label: "Quran" },
@@ -370,45 +324,24 @@ export default function SearchPage() {
       <PageHeader
         eyebrow="Search"
         title="Unified Search"
-        description="Search across the Quran and Hadith collections"
+        description="Search the Quran, hadith and narrators from the header box. This page reads the query from its URL."
         icon={<Search className="h-4 w-4" />}
       />
-      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6" data-testid="search-page">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-        <form onSubmit={handleSubmit} className="mb-4">
-          <div className="flex gap-2">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search for a word, phrase, concept..."
-                className="w-full pl-9 pr-4 py-3 rounded-xl border border-border bg-card text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={isListening ? stopVoiceSearch : startVoiceSearch}
-              title={isListening ? "Stop listening" : "Search by voice"}
-              className={cn(
-                "px-3 py-3 rounded-xl border text-sm font-medium transition-all flex items-center gap-1.5",
-                isListening
-                  ? "bg-red-500/10 border-red-500/40 text-red-400 animate-pulse"
-                  : "border-border text-muted-foreground hover:text-foreground hover:border-primary/40",
-              )}
-            >
-              {isListening ? <MicOff className="w-4 h-4" /> : <Mic className="w-4 h-4" />}
-              <span className="hidden sm:inline">{isListening ? "Listening…" : "Voice"}</span>
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-3 rounded-xl bg-primary text-primary-foreground text-sm font-medium hover:opacity-90 transition-all"
-            >
-              Search
-            </button>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card/50 px-4 py-3">
+          <div className="min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              Current search
+            </p>
+            <p className="truncate text-sm font-medium text-foreground" data-testid="search-current-query">
+              {submitted ? `“${submitted}”` : "No query yet — use the header search box"}
+            </p>
           </div>
-        </form>
+          <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wide text-primary">
+            Scope: {scope}
+          </span>
+        </div>
 
         {!submitted && searchHistory.length > 0 && (
           <div className="mb-4">
@@ -478,32 +411,6 @@ export default function SearchPage() {
           </div>
         )}
 
-        {voiceError && (
-          <div className="mb-3 px-4 py-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-xs text-destructive">
-            {voiceError}
-          </div>
-        )}
-
-        {isListening && (
-          <motion.div
-            initial={{ opacity: 0, y: -4 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="mb-4 flex items-center gap-3 px-4 py-3 rounded-xl border border-red-500/20 bg-red-500/5"
-          >
-            <div className="flex gap-0.5 items-end h-5">
-              {[1, 2, 3, 4, 5].map((i) => (
-                <motion.div
-                  key={i}
-                  className="w-1 rounded-full bg-red-400"
-                  animate={{ height: [4, 16, 4] }}
-                  transition={{ repeat: Infinity, duration: 0.8, delay: i * 0.1 }}
-                />
-              ))}
-            </div>
-            <p className="text-xs text-red-400 font-medium">Listening for your search query…</p>
-          </motion.div>
-        )}
-
         <div className="flex gap-2 mb-6" data-testid="search-scope-row">
           {SCOPES.map(({ value, label }) => (
             <button
@@ -522,15 +429,16 @@ export default function SearchPage() {
           ))}
         </div>
 
-        {isFetching && scope !== "narrators" && (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="w-6 h-6 text-primary animate-spin" />
-          </div>
-        )}
-
-        {scope === "narrators" && narratorsFetching && (
-          <div className="flex items-center justify-center py-16">
-            <Loader2 className="w-6 h-6 text-primary animate-spin" />
+        {((isFetching && scope !== "narrators") ||
+          (scope === "narrators" && narratorsFetching)) && (
+          <div className="space-y-3" data-testid="search-loading" aria-busy="true">
+            {[0, 1, 2].map((index) => (
+              <div key={index} className="rounded-xl border border-border bg-card p-4">
+                <div className="mb-2 h-3 w-1/3 animate-pulse rounded bg-muted" />
+                <div className="mb-2 h-3 w-full animate-pulse rounded bg-muted" />
+                <div className="h-3 w-4/5 animate-pulse rounded bg-muted" />
+              </div>
+            ))}
           </div>
         )}
 
@@ -576,10 +484,21 @@ export default function SearchPage() {
             ) : (
               <div className="rounded-xl border border-border bg-card/40 px-4 py-12 text-center">
                 <Users className="mx-auto mb-3 h-8 w-8 text-muted-foreground opacity-40" />
-                <p className="text-sm font-medium text-foreground">No narrator matched "{submitted}"</p>
+                <p className="text-sm font-medium text-foreground">No strong match for "{submitted}"</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Try a full name, a kunya, or switch the scope back to All.
+                  Try a full name or a kunya, or switch the scope back to All.
                 </p>
+                <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                  {["Abu Hurairah", "Aisha", "Ibn Umar", "al-Zuhri"].map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      onClick={() => runSearch(suggestion)}
+                      className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                    >
+                      {suggestion}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -774,19 +693,35 @@ export default function SearchPage() {
                 <div className="text-center py-16 px-4 rounded-xl border border-border bg-card/40">
                   <Search className="w-10 h-10 text-muted-foreground mx-auto mb-3 opacity-40" />
                   <p className="text-sm font-medium text-foreground">
-                    No result passed the relevance threshold
+                    No strong match for “{submitted}”
                   </p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
                     {result.emptyReason ??
                       "Showing raw keyword matches would be noise, so none are shown."}
                   </p>
-                  {result.suggestions && result.suggestions.length > 0 && (
-                    <ul className="text-xs text-muted-foreground mt-3 space-y-1">
-                      {result.suggestions.map((s) => (
-                        <li key={s}>• {s}</li>
-                      ))}
-                    </ul>
-                  )}
+                  <ul className="text-xs text-muted-foreground mt-3 space-y-1">
+                    {(result.suggestions && result.suggestions.length > 0
+                      ? result.suggestions
+                      : [
+                          "Use two or more distinctive words from the text.",
+                          "Try a Quran reference such as 2:255 or a collection number such as Bukhari 1.",
+                          "Switch the scope to Quran, Hadith or Narrators.",
+                        ]
+                    ).map((s) => (
+                      <li key={s}>• {s}</li>
+                    ))}
+                  </ul>
+                  <div className="mt-4 flex flex-wrap justify-center gap-1.5">
+                    {["patience", "mercy", "prayer", "Abu Hurairah"].map((suggestion) => (
+                      <button
+                        key={suggestion}
+                        onClick={() => runSearch(suggestion)}
+                        className="rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                      >
+                        {suggestion}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </motion.div>

@@ -13,16 +13,32 @@ const TIER_TABS: Array<{ key: PersonTier | "all"; label: string }> = [
   { key: "hadith_compiler", label: "Hadith imams" },
   { key: "hadith_critic", label: "Critics" },
   { key: "grader", label: "Graders" },
-  { key: "narrator", label: "All narrators" },
+  { key: "narrator", label: "Narrators" },
 ];
 
 function initialTier(): PersonTier | "all" {
   if (typeof window === "undefined") return "companion";
+  if (window.location.pathname.replace(/\/$/, "").endsWith("/people/narrators")) {
+    return "narrator";
+  }
   const value = new URLSearchParams(window.location.search).get("tier");
   return (TIER_TABS.find((tab) => tab.key === value)?.key ?? "companion") as PersonTier | "all";
 }
 
 function PersonCard({ person, index }: { person: PersonSummary; index: number }) {
+  // One chip per distinct word: the tier appears once, and a role that merely
+  // repeats the tier (in any casing or spacing) is not printed again.
+  const seen = new Set<string>();
+  const roleChips = [person.tier, ...person.roles]
+    .map((role) => role.replace(/_/g, " ").trim())
+    .filter((role) => {
+      const key = role.toLowerCase();
+      if (!key || key === "narrator" || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .slice(0, 3);
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -47,20 +63,19 @@ function PersonCard({ person, index }: { person: PersonSummary; index: number })
             <ChevronRight className="mt-1 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 text-[10px] font-medium capitalize text-primary">
-              {person.tier.replace(/_/g, " ")}
-            </span>
-            {person.roles
-              .filter((role) => role !== person.tier && role !== "narrator")
-              .slice(0, 3)
-              .map((role) => (
-                <span
-                  key={role}
-                  className="rounded-full border border-border bg-muted/30 px-2 py-0.5 text-[10px] capitalize text-muted-foreground"
-                >
-                  {role.replace(/_/g, " ")}
-                </span>
-              ))}
+            {roleChips.map((role, chipIndex) => (
+              <span
+                key={`${role}-${chipIndex}`}
+                className={cn(
+                  "rounded-full border px-2 py-0.5 text-[10px] font-medium capitalize",
+                  chipIndex === 0
+                    ? "border-primary/25 bg-primary/10 text-primary"
+                    : "border-border bg-muted/30 text-muted-foreground",
+                )}
+              >
+                {role}
+              </span>
+            ))}
             {person.diedAH != null ? (
               <span className="text-[10px] text-muted-foreground">d. {person.diedAH} AH</span>
             ) : null}
@@ -195,6 +210,25 @@ export default function PeoplePage() {
           </p>
           <div className="flex flex-wrap gap-1.5">
             {data.companionGroups.map((group) => (
+              <span
+                key={group.key}
+                title={group.source}
+                className="rounded-full border border-border bg-card px-2.5 py-1 text-[11px] text-muted-foreground"
+              >
+                {group.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {active?.key === "tabii" && (data.successorGroups?.length ?? 0) > 0 ? (
+        <div className="mb-5">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+            Successor groups
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {data.successorGroups?.map((group) => (
               <span
                 key={group.key}
                 title={group.source}

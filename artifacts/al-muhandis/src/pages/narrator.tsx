@@ -290,7 +290,9 @@ export default function NarratorPage() {
           </div>
           <div className="rounded-lg border border-primary/30 bg-primary/5 px-3 py-2">
             <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              Linked records
+              {(data as { countBasis?: string }).countBasis === "attribution"
+                ? "Attribution matches"
+                : "Chain-ID linked"}
             </p>
             <p className="mt-0.5 font-mono text-base font-semibold text-foreground" data-testid="linked-records">
               {data.hadithCount.toLocaleString()}
@@ -312,10 +314,11 @@ export default function NarratorPage() {
               ))}
             </div>
             <p className="mt-1 text-[10px] leading-relaxed text-muted-foreground/80">
-              The signals overlap, so they do not add up to the linked total. The same
-              union is used by the profile header, the index and the hadith list. Only
-              the chain graph is an ID-based link; the other signals are attribution
-              matches, not a verified narrator-to-hadith edge.
+              The headline count comes from the imported chain graph only: every record
+              contains this narrator&apos;s ID. The name, translation and Arabic-text
+              signals are attribution hints and are never added to it. A shared kunya is
+              a warning, not an identifier. The index, profile header and hadith list all
+              use the same ID-only set.
             </p>
           </div>
         )}
