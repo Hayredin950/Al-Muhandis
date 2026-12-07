@@ -8,6 +8,25 @@ interface MarkdownRendererProps {
   size?: "sm" | "base";
 }
 
+/**
+ * Last line of defence against raw LaTeX. The API sanitises AI output, but a
+ * cached row or a non-AI source can still contain \( \), \[ \] or $…$; strip
+ * the delimiters and simple commands so the reader never sees backslashes.
+ */
+export function normalizeMarkdown(content: string): string {
+  return content
+    .replace(/\\\[/g, "")
+    .replace(/\\\]/g, "")
+    .replace(/\\\(/g, "")
+    .replace(/\\\)/g, "")
+    .replace(/\$\$/g, "")
+    .replace(/\$/g, "")
+    .replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1")
+    .replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, "$1/$2")
+    .replace(/\\[a-zA-Z]+\*?(?:\{([^{}]*)\})?/g, "$1")
+    .replace(/\\\\/g, "\n");
+}
+
 export function MarkdownRenderer({ content, className, size = "sm" }: MarkdownRendererProps) {
   const textSize = size === "sm" ? "text-sm" : "text-base";
 
@@ -94,7 +113,7 @@ export function MarkdownRenderer({ content, className, size = "sm" }: MarkdownRe
         ),
         }}
       >
-        {content}
+        {normalizeMarkdown(content)}
       </ReactMarkdown>
     </div>
   );

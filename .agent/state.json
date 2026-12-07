@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-06T21:30:00Z",
+  "updatedAt": "2026-12-07T07:20:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,12 +19,12 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task C is done and verified live at 5019a5f: tests/task-c.spec.ts 14/14 live, screenshots recaptured at 390/1440, and /api/quran/ayahs/376/related returns labelled tafsir cross-references while honestly reporting that production has no embedding key. Next is Task D (T-034).",
+  "currentFocus": "Task D is built and tested locally (tests/task-d.spec.ts 11/11): AI output is guarded against persona echo, raw LaTeX and model-typed scripture; hadith sharh returns a database quote and published commentary first; fiqh is sourced-only and blocked for weak narrations; one disclaimer bar. Commit pending, then verify live.",
   "nextActions": [
-    "Start Task D (T-034) from TASKS.md and add acceptance tests plus STATUS rows.",
+    "Push Task D, confirm CI and the Vercel deploy, run tests/task-d.spec.ts live, and spot-check /api/ai/hadith-fiqh/56 and a live AI sharh.",
+    "Start Task A/E (T-035) from TASKS.md with acceptance tests and STATUS rows.",
     "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
-    "Optionally add an embedding key to Vercel and re-check the related-verses semantic path.",
-    "Then Tasks A/E (T-035), Tasks B/F (T-036) and Task G (T-037)."
+    "Then Tasks B/F (T-036) and Task G (T-037)."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",

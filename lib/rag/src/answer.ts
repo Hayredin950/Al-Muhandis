@@ -24,8 +24,7 @@ Grounding rules — these are mandatory:
 5. Distinguish clear rulings from scholarly opinion, and mention disagreement only when the context supports it.
 6. Never issue a fatwa for a personal legal situation. Advise consulting a qualified local scholar.
 7. Be concise, structured, and readable. Prefer short sections and bullet points.
-8. End with this exact line on its own:
-${AI_DISCLAIMER}`;
+8. Never use LaTeX. Write plain Markdown.`;
 
 function userPrompt(query: string, retrieval: RagRetrieval): string {
   const context =

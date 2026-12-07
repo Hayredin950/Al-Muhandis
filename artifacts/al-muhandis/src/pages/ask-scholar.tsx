@@ -698,9 +698,6 @@ export default function AskScholar() {
               <Send className="w-4 h-4" />
             </Button>
           </div>
-          <p className="text-[10px] text-muted-foreground text-center mt-2">
-            AI-assisted answer. Not a fatwa. Verify with the cited sources.
-          </p>
         </div>
       </div>
     </div>

@@ -270,6 +270,9 @@ export default function HadithDetail() {
   const [showNote, setShowNote] = useState(false);
   const [noteDraft, setNoteDraft] = useState("");
   const [aiExplanation, setAiExplanation] = useState("");
+  const [aiQuote, setAiQuote] = useState<{ kind: string; key: string; arabicText: string; translation: string; source: string; url: string } | null>(null);
+  const [aiSource, setAiSource] = useState<"ai-generated" | "database" | null>(null);
+  const [aiWeakGrade, setAiWeakGrade] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiLoaded, setAiLoaded] = useState(false);
   const [proxyHadith, setProxyHadith] = useState<HadithData | null>(null);
@@ -390,36 +393,35 @@ export default function HadithDetail() {
     setAiLoading(true);
     setAiLoaded(true);
     try {
-      const response = await fetch(`${BASE_URL}/api/ai/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: `Provide a comprehensive scholarly explanation (sharh) for this hadith from ${hadith.collectionName}, #${hadith.hadithNumber}:\n\nArabic: ${hadith.arabicText}\nTranslation: "${hadith.translation}"\nNarrator: ${hadith.narrator}\nGrade: ${hadith.grade}\n\nCover: (1) Historical context and occasion, (2) Key Arabic terms and their meanings, (3) Main scholarly commentary (mention Ibn Hajar, Nawawi, or Ibn Rajab if relevant), (4) Practical lessons for Muslims today, (5) Related Quranic verses or companion hadiths. Be scholarly but accessible.`,
-          history: [],
-        }),
-      });
-      if (!response.body) throw new Error("No stream");
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let text = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        for (const line of chunk.split("\n")) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const data = JSON.parse(line.slice(6)) as { content?: string; done?: boolean };
-            if (data.content) { text += data.content; setAiExplanation(text); }
-          } catch { /* ignore */ }
-        }
-      }
+      const response = await fetch(
+        `${BASE_URL}/api/ai/hadith-sharh/${encodeURIComponent(hadith.id)}`,
+      );
+      if (!response.ok) throw new Error(`Server error: ${response.status}`);
+      const data = (await response.json()) as {
+        body?: string;
+        quote?: typeof aiQuote;
+        source?: "ai-generated" | "database";
+        weakGrade?: boolean;
+      };
+      setAiExplanation(data.body ?? "");
+      setAiQuote(data.quote ?? null);
+      setAiSource(data.source === "database" ? "database" : "ai-generated");
+      setAiWeakGrade(Boolean(data.weakGrade));
     } catch {
       setAiExplanation("Unable to generate AI explanation at this time. Please try again.");
     } finally {
       setAiLoading(false);
     }
   };
+
+  // A new hadith must not inherit the previous one's AI answer or quote.
+  useEffect(() => {
+    setAiExplanation("");
+    setAiQuote(null);
+    setAiSource(null);
+    setAiWeakGrade(false);
+    setAiLoaded(false);
+  }, [hadith?.id]);
 
   if (isLoading) {
     return (
@@ -783,9 +785,12 @@ export default function HadithDetail() {
                 <div className="p-5">
                   <div className="flex items-center gap-2 mb-3">
                     <Sparkles className="w-4 h-4 text-violet-400" />
-                    <p className="text-xs font-semibold text-violet-400 uppercase tracking-wide">AI Sharh</p>
+                    <p className="text-xs font-semibold text-violet-400 uppercase tracking-wide">
+                      {aiSource === "database" ? "Published sharh (from the database)" : "AI Sharh"}
+                    </p>
                     {aiLoading && <Loader2 className="w-3 h-3 text-muted-foreground animate-spin" />}
                   </div>
+                  {aiQuote && <SourcedQuote quote={aiQuote} className="mb-4" />}
                   {aiLoading && !aiExplanation ? (
                     <div className="space-y-2">
                       {[80, 60, 90, 50, 70].map((w, i) => (
@@ -793,8 +798,17 @@ export default function HadithDetail() {
                       ))}
                     </div>
                   ) : (
-                    <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{aiExplanation}</div>
+                    <MarkdownRenderer content={aiExplanation} />
                   )}
+                  {aiWeakGrade && (
+                    <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-400">
+                      This narration is graded weak, rejected, or fabricated. The explanation and
+                      grading are shown; no legal ruling is derived from it.
+                    </p>
+                  )}
+                  <p className="mt-4 border-t border-border pt-3 text-[11px] text-muted-foreground">
+                    AI-assisted answer. Not a fatwa. Verify with the cited sources.
+                  </p>
                 </div>
               )}
             </div>
@@ -1059,14 +1073,29 @@ export default function HadithDetail() {
                   <Sparkles className="w-4 h-4 text-violet-400" />
                 </div>
                 <div className="flex-1">
-                  <p className="text-sm font-semibold text-foreground">AI Sharh (Scholarly Explanation)</p>
-                  <p className="text-xs text-muted-foreground">Context · Key Terms · Commentary · Lessons</p>
+                  <p className="text-sm font-semibold text-foreground">
+                    {aiSource === "database" ? "Published Sharh" : "AI Sharh (Scholarly Explanation)"}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {aiSource === "database"
+                      ? "From the stored commentary — no AI generation needed"
+                      : "Context · Key Terms · Commentary · Lessons"}
+                  </p>
                 </div>
                 {aiLoading && <Loader2 className="w-4 h-4 text-violet-400 animate-spin ml-auto shrink-0" />}
               </div>
               <div className="p-5">
+                {aiQuote && <SourcedQuote quote={aiQuote} className="mb-4" />}
                 {aiExplanation ? (
-                  <MarkdownRenderer content={aiExplanation} />
+                  <>
+                    <MarkdownRenderer content={aiExplanation} />
+                    {aiWeakGrade && (
+                      <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-400">
+                        This narration is graded weak, rejected, or fabricated. The explanation and
+                        grading are shown; no legal ruling is derived from it.
+                      </p>
+                    )}
+                  </>
                 ) : aiLoading ? (
                   <div className="space-y-2.5 py-2">
                     {[100, 80, 95, 60, 85, 70, 90, 55].map((w, i) => (
@@ -1079,23 +1108,25 @@ export default function HadithDetail() {
                     <p className="text-sm text-muted-foreground mb-3">Get a comprehensive scholarly explanation</p>
                     <button onClick={() => void loadAiExplanation()}
                       className="px-4 py-2 rounded-lg bg-violet-500/10 border border-violet-500/20 text-violet-400 text-sm font-medium hover:bg-violet-500/20 transition-all">
-                      Generate AI Sharh
+                      <span className="inline-flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5" /> AI badge · Generate AI Sharh
+                      </span>
                     </button>
                   </div>
                 )}
               </div>
             </div>
 
-            {/* Fiqh Ruling Extractor */}
-            <FiqhRulingPanel hadith={hadith} baseUrl={BASE_URL} />
+            {/* Fiqh — sourced text only, never generated */}
+            <FiqhRulingPanel hadithId={hadith.id} baseUrl={BASE_URL} />
 
             {/* Historical Context */}
             <HistoricalContextPanel hadith={hadith} baseUrl={BASE_URL} />
 
-            {/* AI disclaimer */}
+            {/* One disclaimer bar */}
             <div className="px-4 py-3 rounded-xl border border-border bg-muted/20">
               <p className="text-[10px] text-muted-foreground leading-relaxed text-center">
-                AI explanations are generated for educational purposes. Always verify rulings with qualified scholars. The AI uses established scholarly sources but may have limitations.
+                AI-assisted answer. Not a fatwa. Verify with the cited sources.
               </p>
             </div>
           </motion.div>
@@ -1125,6 +1156,36 @@ export default function HadithDetail() {
           </div>
         );
       })()}
+    </div>
+  );
+}
+
+function SourcedQuote({
+  quote,
+  className,
+}: {
+  quote: { kind: string; key: string; arabicText: string; translation: string; source: string; url: string };
+  className?: string;
+}) {
+  return (
+    <div className={cn("rounded-lg border border-border bg-muted/20 p-3", className)}>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">
+          Sourced {quote.kind === "quran" ? "verse" : "hadith"} · {quote.key}
+        </p>
+        <span className="text-[10px] text-muted-foreground">{quote.source}</span>
+      </div>
+      <p
+        className="text-right text-[1.15rem] leading-loose text-foreground"
+        dir="rtl"
+        style={{ fontFamily: "'Amiri Quran', serif" }}
+      >
+        {quote.arabicText}
+      </p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{quote.translation}</p>
+      <p className="mt-1 text-[10px] text-muted-foreground/70">
+        Inserted from the database, not typed by the model.
+      </p>
     </div>
   );
 }
@@ -1200,7 +1261,7 @@ function HistoricalContextPanel({ hadith, baseUrl }: { hadith: { translation: st
               ))}
             </div>
           ) : (
-            <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{context}</div>
+            <MarkdownRenderer content={context} />
           )}
         </div>
       )}
@@ -1208,42 +1269,34 @@ function HistoricalContextPanel({ hadith, baseUrl }: { hadith: { translation: st
   );
 }
 
-function FiqhRulingPanel({ hadith, baseUrl }: { hadith: { translation: string; arabicText: string; collectionName: string; hadithNumber: string; grade: string }; baseUrl: string }) {
+function FiqhRulingPanel({ hadithId, baseUrl }: { hadithId: string; baseUrl: string }) {
   const [loading, setLoading] = useState(false);
-  const [rulings, setRulings] = useState<string>("");
   const [loaded, setLoaded] = useState(false);
+  const [result, setResult] = useState<{
+    available: boolean;
+    blocked: boolean;
+    reason: string;
+    grade?: string;
+    message: string;
+  } | null>(null);
 
-  const extractRulings = async () => {
+  const check = async () => {
     if (loaded) return;
     setLoading(true);
     setLoaded(true);
     try {
-      const res = await fetch(`${baseUrl}/api/ai/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: `Extract the fiqh (Islamic legal) rulings and practical lessons from this hadith:\n\n"${hadith.translation}"\n\nPlease list:\n1. Main fiqh rulings derived from this hadith (what is obligatory, recommended, prohibited, or permissible)\n2. Which madhabs (schools of thought — Hanafi, Maliki, Shafi'i, Hanbali) draw rulings from this\n3. Practical applications for everyday Muslim life\n4. Any scholarly disagreements on the ruling\n\nBe concise and scholarly.`,
-          history: [],
-        }),
-      });
-      if (!res.body) throw new Error();
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let text = "";
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        const chunk = decoder.decode(value, { stream: true });
-        for (const line of chunk.split("\n")) {
-          if (!line.startsWith("data: ")) continue;
-          try {
-            const data = JSON.parse(line.slice(6)) as { content?: string };
-            if (data.content) { text += data.content; setRulings(text); }
-          } catch { /* ignore */ }
-        }
-      }
+      const res = await fetch(
+        `${baseUrl}/api/ai/hadith-fiqh/${encodeURIComponent(hadithId)}`,
+      );
+      if (!res.ok) throw new Error(`Server error: ${res.status}`);
+      setResult((await res.json()) as typeof result);
     } catch {
-      setRulings("Unable to extract rulings at this time.");
+      setResult({
+        available: false,
+        blocked: false,
+        reason: "unavailable",
+        message: "Could not check for a sourced fiqh text. No ruling is shown.",
+      });
     } finally {
       setLoading(false);
     }
@@ -1252,15 +1305,15 @@ function FiqhRulingPanel({ hadith, baseUrl }: { hadith: { translation: string; a
   return (
     <div className="rounded-xl border border-teal-500/20 bg-teal-500/5 overflow-hidden">
       {!loaded ? (
-        <button onClick={() => void extractRulings()}
+        <button onClick={() => void check()}
           className="w-full flex items-center justify-between px-5 py-4 hover:bg-teal-500/10 transition-all group">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-teal-500/10 flex items-center justify-center">
               <span className="text-teal-400 text-sm">⚖️</span>
             </div>
             <div className="text-left">
-              <p className="text-sm font-semibold text-teal-400">Fiqh Ruling Extractor</p>
-              <p className="text-xs text-muted-foreground mt-0.5">Extract legal rulings and madhab positions from this hadith</p>
+              <p className="text-sm font-semibold text-teal-400">Fiqh — sourced text only</p>
+              <p className="text-xs text-muted-foreground mt-0.5">Rulings appear only when a published fiqh text is retrieved; AI never invents one</p>
             </div>
           </div>
           <ChevronDown className="w-4 h-4 text-muted-foreground group-hover:text-teal-400 transition-colors" />
@@ -1269,18 +1322,23 @@ function FiqhRulingPanel({ hadith, baseUrl }: { hadith: { translation: string; a
         <div className="p-5">
           <div className="flex items-center gap-2 mb-3">
             <span className="text-teal-400 text-sm">⚖️</span>
-            <p className="text-xs font-semibold text-teal-400 uppercase tracking-wide">Fiqh Rulings</p>
+            <p className="text-xs font-semibold text-teal-400 uppercase tracking-wide">Fiqh — sourced text only</p>
             {loading && <Loader2 className="w-3 h-3 text-muted-foreground animate-spin" />}
           </div>
-          {loading && !rulings ? (
+          {loading && !result ? (
             <div className="space-y-2">
               {[85, 65, 90, 55, 75].map((w, i) => (
                 <div key={i} className="h-3 rounded-full bg-teal-500/10 animate-pulse" style={{ width: `${w}%` }} />
               ))}
             </div>
-          ) : (
-            <div className="text-sm text-muted-foreground leading-relaxed whitespace-pre-wrap">{rulings}</div>
-          )}
+          ) : result ? (
+            <div className="space-y-2 text-sm text-muted-foreground leading-relaxed">
+              <p>{result.message}</p>
+              <p className="text-[11px] text-muted-foreground/80">
+                {result.blocked ? "Reason: weak or rejected grade." : `Status: ${result.reason.replace(/-/g, " ")}.`}
+              </p>
+            </div>
+          ) : null}
         </div>
       )}
     </div>

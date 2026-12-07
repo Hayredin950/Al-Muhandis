@@ -216,9 +216,31 @@ router, `public/`
 
 ### T-034 — AI safety and sharh rules (Audit Task D)
 
-**Status:** In progress
-**Touches:** `artifacts/api-server/src/routes/ai.ts`, `services/*`, `artifacts/al-muhandis/src/pages/hadith-detail.tsx`,
-`lib/integrations-openai-ai-server/*`, `docs/STATUS.md`
+**Status:** Done (2026-12-07, commit `pending`)
+**Done**
+- New pure guard `artifacts/api-server/src/lib/ai-safety.ts`: strips leaked
+  persona/system-prompt blocks, removes raw LaTeX delimiters and commands, and
+  removes verse- or hadith-length Arabic plus long quoted translations. Every
+  generating route runs the guard before returning.
+- Scripture is never model-typed: `/ai/tafseer`, `/ai/hadith-sharh` and the
+  chat route return typed `quote` objects built from the database row; a
+  tampered quote fails `verifyQuote` and the canonical text wins.
+- `/api/ai/hadith-sharh/:id` returns a published `sharh` from the database
+  before calling the model. `/api/ai/hadith-fiqh/:id` never generates: it
+  reports `no-sourced-fiqh-text` for an authentic hadith and `weak-grade` (no
+  ruling) for Da'if/Munkar/Mawdu'/Matruk.
+- The hadith page loads AI only on request, renders Markdown (not preformatted
+  text), shows the database quote with "Inserted from the database, not typed
+  by the model", and shows one disclaimer bar. The old client-side AI fiqh
+  extractor is gone, so the page never calls `/api/ai/chat` for fiqh.
+- Ask Scholar now shows one disclaimer bar; the RAG prompt no longer appends a
+  duplicate disclaimer and forbids LaTeX.
+- `tests/task-d.spec.ts` **11/11** locally (pure filter, tampered quote,
+  request-only loading, database quote, weak-grade caution, sourced-only fiqh,
+  one disclaimer, backend contract).
+**Touches:** `artifacts/api-server/src/lib/ai-safety.ts`, `routes/ai.ts`,
+`artifacts/al-muhandis/src/pages/hadith-detail.tsx`, `pages/ask-scholar.tsx`,
+`components/markdown-renderer.tsx`, `lib/rag/src/answer.ts`, `docs/STATUS.md`
 **Acceptance**
 - No persona/prompt echo; markdown rendered; no raw LaTeX.
 - Model never types Quran/hadith text: quotes are inserted from the DB by key/id

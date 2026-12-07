@@ -29,6 +29,35 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-07 — Task D: AI safety, database quotes, sourced-only fiqh
+
+**Status:** Task D built and tested locally; commit `pending`; live re-check
+after the Vercel deploy.
+
+**Changed**
+- New pure guard `artifacts/api-server/src/lib/ai-safety.ts` removes leaked
+  persona/system-prompt blocks, raw LaTeX and verse-length Arabic, and strips
+  long quoted translations. Every generating route runs it before returning.
+- Scripture is inserted from the database, never typed by the model:
+  `/ai/tafseer`, `/ai/hadith-sharh` and the chat route return typed `quote`
+  objects; `verifyQuote` rejects a tampered verse and keeps the canonical row.
+- `/api/ai/hadith-sharh/:id` returns a published sharh before calling a model.
+  `/api/ai/hadith-fiqh/:id` never generates: authentic → `no-sourced-fiqh-text`,
+  weak/rejected/fabricated → `weak-grade` with no ruling. The client-side AI
+  fiqh extractor was removed.
+- The hadith page loads AI only on request, renders Markdown, shows the
+  database quote and one disclaimer bar. Ask Scholar shows one bar; the RAG
+  prompt no longer appends a duplicate disclaimer and forbids LaTeX.
+- `tests/task-d.spec.ts` **11/11 locally** (filter, tampered quote,
+  request-only loading, database quote, weak-grade caution, sourced-only fiqh,
+  one disclaimer, backend contract).
+
+**Next step**
+- Commit/push, confirm CI and the Vercel deploy, run `tests/task-d.spec.ts`
+  live, then start Task A/E (T-035).
+
+---
+
 ## 2026-12-06 (evening) — Task C complete: reader polish, sourced related verses
 
 **Status:** Task C is complete and verified live at `5019a5f` (CI green).
