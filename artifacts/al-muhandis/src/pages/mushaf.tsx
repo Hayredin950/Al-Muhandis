@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback, useMemo, Fragment } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Link, useParams, useLocation } from "wouter";
 import {
@@ -82,16 +82,32 @@ interface PageVerse {
   surahNumber: number;
   ayahNumber: number;
   surahName: string;
+  surahNameArabic?: string;
   translation: string;
   juzNumber: number;
   pageNumber: number;
+  hizbNumber: number;
+  sajdahNumber?: number | null;
   words: PageWord[];
+}
+
+interface PageMeta {
+  firstVerseKey: string;
+  lastVerseKey: string;
+  surahNumber: number;
+  surahName: string;
+  surahNameArabic: string;
+  juzNumber: number;
+  hizbNumber: number;
+  startsSurah: boolean;
+  endsSurah: boolean;
 }
 
 interface PageData {
   page: number;
   totalPages: number;
   mushaf: number;
+  pageMeta?: PageMeta;
   verses: PageVerse[];
   source: { id: string; name: string; url: string; note: string };
 }
@@ -126,10 +142,176 @@ function toArabicNumeral(n: number): string {
   return String(n).split("").map((d) => arabicDigits[parseInt(d)] ?? d).join("");
 }
 
+/**
+ * One printed mushaf page. Line breaks come from Quran.com's `line_number`
+ * field; the paper, surah banner, bismillah, hizb markers and page footer are
+ * presentation only. The 15-line Madani typesetting is not bundled — the
+ * source line is printed at the top so the reader is not misled.
+ */
+function MushafSheet({
+  page,
+  data,
+  arabicFontFamily,
+  pageTajweed,
+  onAyahClick,
+  compact = false,
+}: {
+  page: number;
+  data: PageData;
+  arabicFontFamily: string;
+  pageTajweed: boolean;
+  onAyahClick: (verse: PageVerse) => void;
+  compact?: boolean;
+}) {
+  const lines = useMemo(() => {
+    const grouped = new Map<
+      number,
+      Array<{ key: string; text: string; translation: string; verse: PageVerse; isEnd?: boolean }>
+    >();
+    for (const verse of data.verses) {
+      const words = [...verse.words].sort((a, b) => a.position - b.position);
+      words.forEach((word, index) => {
+        const line = word.lineNumber || 1;
+        const tokens = grouped.get(line) ?? [];
+        tokens.push({
+          key: `${verse.verseKey}-${word.position}-${index}`,
+          text: word.textUthmani || word.text,
+          translation: word.translation,
+          verse,
+        });
+        if (index === words.length - 1) {
+          tokens.push({
+            key: `end-${verse.verseKey}`,
+            text: `۝${toArabicNumeral(verse.ayahNumber)}`,
+            translation: "",
+            verse,
+            isEnd: true,
+          });
+        }
+        grouped.set(line, tokens);
+      });
+    }
+    return [...grouped.entries()].sort((a, b) => a[0] - b[0]);
+  }, [data]);
+
+  let previousSurah = -1;
+  let previousHizb = -1;
+
+  return (
+    <div
+      className={cn(
+        "rounded-2xl border border-amber-900/20 bg-[#fbf7ea] shadow-inner dark:border-amber-200/10 dark:bg-[#171510]",
+        compact ? "px-3 py-4 md:px-5" : "px-3 py-5 md:px-8",
+      )}
+      data-testid={`mushaf-sheet-${page}`}
+    >
+      <p className="mb-3 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-800/60 dark:text-amber-200/40">
+        Quran.com page layout · Page {page}
+      </p>
+
+      <div className="space-y-1">
+        {lines.map(([line, tokens]) => {
+          const firstVerse = tokens[0]?.verse;
+          const surahChanged =
+            firstVerse != null && firstVerse.surahNumber !== previousSurah;
+          const hizbChanged =
+            firstVerse != null && previousHizb !== -1 && firstVerse.hizbNumber !== previousHizb;
+          if (firstVerse) {
+            previousSurah = firstVerse.surahNumber;
+            previousHizb = firstVerse.hizbNumber;
+          }
+          return (
+            <Fragment key={line}>
+              {hizbChanged && (
+                <div className="my-2 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-amber-800/70 dark:text-amber-200/50">
+                  <span className="h-px flex-1 bg-amber-900/15 dark:bg-amber-200/10" />
+                  Hizb {firstVerse?.hizbNumber}
+                  <span className="h-px flex-1 bg-amber-900/15 dark:bg-amber-200/10" />
+                </div>
+              )}
+              {surahChanged && firstVerse && (
+                <div className="my-3 text-center">
+                  <p
+                    className="text-lg text-amber-950 dark:text-amber-50"
+                    style={{ fontFamily: arabicFontFamily }}
+                    dir="rtl"
+                  >
+                    {firstVerse.surahNameArabic || firstVerse.surahName}
+                  </p>
+                  <p className="text-[10px] font-medium uppercase tracking-widest text-amber-800/70 dark:text-amber-200/50">
+                    {firstVerse.surahName}
+                  </p>
+                  {firstVerse.ayahNumber === 1 &&
+                    firstVerse.surahNumber !== 1 &&
+                    firstVerse.surahNumber !== 9 && (
+                      <p
+                        className="mt-2 text-amber-950/80 dark:text-amber-50/80"
+                        style={{ fontFamily: arabicFontFamily, fontSize: "1.1rem" }}
+                        dir="rtl"
+                      >
+                        بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ
+                      </p>
+                    )}
+                </div>
+              )}
+              <div
+                className="flex flex-wrap items-center justify-between gap-x-1 text-right"
+                dir="rtl"
+                style={{
+                  fontFamily: arabicFontFamily,
+                  fontSize: compact ? "clamp(1rem, 1.8vw, 1.35rem)" : "clamp(1.15rem, 2.4vw, 1.65rem)",
+                  lineHeight: 2.15,
+                }}
+              >
+                {tokens.map((token) =>
+                  token.isEnd ? (
+                    <span key={token.key} className="mx-0.5 text-primary" style={{ fontSize: "0.85em" }}>
+                      {token.text}
+                    </span>
+                  ) : (
+                    <button
+                      key={token.key}
+                      onClick={() => onAyahClick(token.verse)}
+                      title={token.translation || `${token.verse.verseKey}`}
+                      className="rounded px-0.5 text-amber-950 transition-colors hover:bg-amber-500/15 hover:text-amber-700 dark:text-amber-50 dark:hover:text-amber-300"
+                    >
+                      {pageTajweed ? <TajweedText text={token.text} /> : token.text}
+                    </button>
+                  ),
+                )}
+              </div>
+            </Fragment>
+          );
+        })}
+      </div>
+
+      <div className="mt-4 flex items-center justify-between border-t border-amber-900/10 pt-2 text-[10px] text-amber-800/60 dark:border-amber-200/10 dark:text-amber-200/40">
+        <span>{data.pageMeta?.surahName || ""}</span>
+        <span className="font-mono">{toArabicNumeral(page)}</span>
+        <span>Page {page} of 604</span>
+      </div>
+    </div>
+  );
+}
+
+/** The page the reader last left in page mode, or 0 when there is none. */
+function storedPageModePage(): number {
+  if (typeof window === "undefined") return 0;
+  if (window.localStorage.getItem("alm-mushaf-mode") !== "page") return 0;
+  const saved = parseInt(window.localStorage.getItem("alm-mushaf-last-page") ?? "", 10);
+  return Number.isFinite(saved) && saved >= 1 && saved <= 604 ? saved : 0;
+}
+
 export default function MushafPage() {
   const params = useParams<{ pageNumber?: string }>();
   const [, setLocation] = useLocation();
-  const deepPage = Math.min(604, Math.max(1, parseInt(params.pageNumber ?? "", 10) || 0));
+  // 0 means "no page in the URL"; clamping must not turn that into page 1.
+  const parsedPage = parseInt(params.pageNumber ?? "", 10);
+  const deepPage = Number.isFinite(parsedPage) ? Math.min(604, Math.max(1, parsedPage)) : 0;
+  // Resolve the opening page once, before the first paint. Reading it in an
+  // effect raced with the "remember the page" effect, which wrote "surah" and
+  // erased the saved mode on a bare `/mushaf` load.
+  const openingPage = useMemo(() => deepPage || storedPageModePage(), [deepPage]);
   const [selectedSurah, setSelectedSurah] = useState(1);
   const [showSidebar, setShowSidebar] = useState(() => typeof window !== "undefined" && window.innerWidth >= 768);
   const [search, setSearch] = useState("");
@@ -138,9 +320,9 @@ export default function MushafPage() {
   const [loopStart, setLoopStart] = useState(1);
   const [loopEnd, setLoopEnd] = useState(7);
   const [isSharing, setIsSharing] = useState(false);
-  const [viewMode, setViewMode] = useState<"surah" | "page">(deepPage ? "page" : "surah");
-  const [page, setPage] = useState(deepPage || 1);
-  const [pageJump, setPageJump] = useState(String(deepPage || 1));
+  const [viewMode, setViewMode] = useState<"surah" | "page">(openingPage ? "page" : "surah");
+  const [page, setPage] = useState(openingPage || 1);
+  const [pageJump, setPageJump] = useState(String(openingPage || 1));
   const [pageData, setPageData] = useState<PageData | null>(null);
   const [pageLoading, setPageLoading] = useState(false);
   const [pageError, setPageError] = useState<string | null>(null);
@@ -148,6 +330,15 @@ export default function MushafPage() {
   const [tafsir, setTafsir] = useState<TafsirRow | null>(null);
   const [tafsirLoading, setTafsirLoading] = useState(false);
   const [tafsirError, setTafsirError] = useState<string | null>(null);
+  // Page mode owns these toggles so they can default to off without changing
+  // the reader-wide settings.
+  const [pageTranslation, setPageTranslation] = useState(false);
+  const [pageTajweed, setPageTajweed] = useState(false);
+  const [spread, setSpread] = useState(
+    () => typeof window !== "undefined" && window.innerWidth >= 1280,
+  );
+  const [facingData, setFacingData] = useState<PageData | null>(null);
+  const touchStartX = useRef<number | null>(null);
 
   const contentRef = useRef<HTMLDivElement>(null);
   const ayahRefs = useRef<Map<number, HTMLSpanElement>>(new Map());
@@ -158,13 +349,29 @@ export default function MushafPage() {
   const { data: ayahs, isLoading } = useListAyahs(selectedSurah);
 
   const activeSurah = surahs?.find((s) => s.number === selectedSurah);
+  // In page mode the header must describe the page, not the last surah picked
+  // in the sidebar. The page payload's first verse is the source of truth.
+  const pageMeta = pageData?.pageMeta;
+  const pageSurah = surahs?.find((s) => s.number === pageMeta?.surahNumber);
+  const headerSurah = viewMode === "page" ? pageSurah : activeSurah;
   // The page's first verse is the most accurate juz source; fall back to the
   // surah's opening juz when the page payload is not loaded yet.
   const displayJuz =
+    pageMeta?.juzNumber ||
     pageData?.verses?.[0]?.juzNumber ||
     SURAHS_WITH_KNOWN_JUZ[activeSurah?.number ?? 0] ||
     activeSurah?.juzNumber ||
     1;
+  const displayHizb = pageMeta?.hizbNumber || pageData?.verses?.[0]?.hizbNumber || 0;
+  // In a spread the odd page sits on the right. Fetch the facing page so the
+  // opening is a real two-page spread, not a stretched single page.
+  const facingPage = page % 2 === 0 ? (page > 1 ? page - 1 : null) : page < 604 ? page + 1 : null;
+  const spreadPages =
+    spread && facingPage && facingData
+      ? page % 2 === 0
+        ? [facingPage, page]
+        : [page, facingPage]
+      : [page];
 
   const arabicFontFamily =
     settings.mushafFont === "scheherazade" ? "'Scheherazade New', serif" :
@@ -200,17 +407,37 @@ export default function MushafPage() {
   }, [activeSurah?.id]);
 
   // Real mushaf page mode: 604 pages from Quran.com, with the local
-  // translation merged by verse key on the API.
+  // translation merged by verse key on the API. On a wide screen the facing
+  // page is fetched too so the spread is a real two-page opening.
   useEffect(() => {
     if (viewMode !== "page") return;
     let cancelled = false;
     setPageLoading(true);
     setPageError(null);
-    fetch(`${BASE_URL}/api/quran/pages/${page}`)
-      .then((r) => (r.ok ? (r.json() as Promise<PageData>) : Promise.reject(new Error("page request failed"))))
-      .then((data) => {
-        if (!cancelled) setPageData(data);
-      })
+    setFacingData(null);
+    const load = (target: number) =>
+      fetch(`${BASE_URL}/api/quran/pages/${target}`).then((r) =>
+        r.ok ? (r.json() as Promise<PageData>) : Promise.reject(new Error("page request failed")),
+      );
+    const requests: Array<Promise<unknown>> = [
+      load(page).then((data) => {
+        if (!cancelled) setPageData(data as PageData);
+      }),
+    ];
+    if (spread && facingPage) {
+      requests.push(
+        load(facingPage)
+          .then((data) => {
+            if (!cancelled) setFacingData(data as PageData);
+          })
+          .catch(() => {
+            if (!cancelled) setFacingData(null);
+          }),
+      );
+    } else {
+      setFacingData(null);
+    }
+    Promise.all(requests)
       .catch(() => {
         if (!cancelled) setPageError("Could not load this mushaf page.");
       })
@@ -220,6 +447,18 @@ export default function MushafPage() {
     return () => {
       cancelled = true;
     };
+  }, [viewMode, page, spread, facingPage]);
+
+  // Remember the last page and mode so `/mushaf` can resume where the reader
+  // stopped. The URL stays the source of truth when a page is explicit.
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    if (viewMode === "page") {
+      window.localStorage.setItem("alm-mushaf-last-page", String(page));
+      window.localStorage.setItem("alm-mushaf-mode", "page");
+    } else {
+      window.localStorage.setItem("alm-mushaf-mode", "surah");
+    }
   }, [viewMode, page]);
 
   // Verse-level tafsir for the selected ayah. Always the official QuranEnc
@@ -249,35 +488,6 @@ export default function MushafPage() {
       cancelled = true;
     };
   }, [selectedAyah?.id]);
-
-  const pageLines = useMemo(() => {
-    if (!pageData) return [] as Array<[number, Array<{ key: string; text: string; translation: string; verse: PageVerse; isEnd?: boolean }>]>;
-    const lines = new Map<number, Array<{ key: string; text: string; translation: string; verse: PageVerse; isEnd?: boolean }>>();
-    for (const verse of pageData.verses) {
-      const words = [...verse.words].sort((a, b) => a.position - b.position);
-      words.forEach((word, index) => {
-        const line = word.lineNumber || 1;
-        const tokens = lines.get(line) ?? [];
-        tokens.push({
-          key: `${verse.verseKey}-${word.position}-${index}`,
-          text: word.textUthmani || word.text,
-          translation: word.translation,
-          verse,
-        });
-        if (index === words.length - 1) {
-          tokens.push({
-            key: `end-${verse.verseKey}`,
-            text: `۝${toArabicNumeral(verse.ayahNumber)}`,
-            translation: "",
-            verse,
-            isEnd: true,
-          });
-        }
-        lines.set(line, tokens);
-      });
-    }
-    return [...lines.entries()].sort((a, b) => a[0] - b[0]);
-  }, [pageData]);
 
   const handlePlaySurah = () => {
     if (!ayahs || ayahs.length === 0 || !activeSurah) return;
@@ -346,6 +556,22 @@ export default function MushafPage() {
     setLocation(`/mushaf/page/${clamped}`, { replace: true });
   };
 
+  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = event.touches[0]?.clientX ?? null;
+  };
+
+  // RTL page turn: swiping left advances, swiping right goes back. In a spread
+  // the turn moves a full opening.
+  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+    if (viewMode !== "page" || touchStartX.current == null) return;
+    const endX = event.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) < 60) return;
+    const step = spread ? 2 : 1;
+    goToPage(delta < 0 ? page + step : page - step);
+  };
+
   // `/mushaf/page/:n` is the canonical page URL; changing the page updates it.
   useEffect(() => {
     const parsed = parseInt(params.pageNumber ?? "", 10);
@@ -356,8 +582,25 @@ export default function MushafPage() {
     setPageJump(String(clamped));
   }, [params.pageNumber]);
 
+  // Bare `/mushaf` resumes the last page only when the reader left in page
+  // mode; an explicit `/mushaf/page/N` always wins.
+  useEffect(() => {
+    if (params.pageNumber || !openingPage) return;
+    setLocation(`/mushaf/page/${openingPage}`, { replace: true });
+    // Mount only: the opening page is resolved once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const setReadingMode = (mode: "surah" | "page") => {
     setViewMode(mode);
+    if (typeof window !== "undefined") {
+      // Persist the choice before the route changes so a remount cannot read a
+      // stale mode and bounce the reader back into page mode.
+      window.localStorage.setItem("alm-mushaf-mode", mode);
+      if (mode === "page") {
+        window.localStorage.setItem("alm-mushaf-last-page", String(page));
+      }
+    }
     if (mode === "page") {
       setLocation(`/mushaf/page/${page}`, { replace: true });
     } else {
@@ -413,7 +656,7 @@ export default function MushafPage() {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.18 }}
-            className="absolute inset-0 z-20 bg-black/30 backdrop-blur-[2px]"
+            className="absolute inset-0 z-20 bg-black/30 backdrop-blur-[2px] md:hidden"
             onClick={() => setShowSidebar(false)}
           />
         )}
@@ -455,7 +698,14 @@ export default function MushafPage() {
             {filteredSurahs?.map((s) => (
               <button
                 key={s.number}
-                onClick={() => setSelectedSurah(s.number)}
+                onClick={() => {
+                  setSelectedSurah(s.number);
+                  if (viewMode === "page") {
+                    const start = (s as { startPage?: number }).startPage ?? 1;
+                    goToPage(start);
+                    setShowSidebar(false);
+                  }
+                }}
                 className={cn(
                   "w-full flex items-center gap-2.5 px-3 py-2.5 text-left hover:bg-accent/30 transition-all border-b border-border/40",
                   selectedSurah === s.number && "bg-primary/10 border-l-2 border-l-primary"
@@ -479,8 +729,8 @@ export default function MushafPage() {
         )}
       </AnimatePresence>
 
-      {/* Main Reader */}
-      <div className="flex-1 flex flex-col min-w-0">
+      {/* Main Reader — shifted on desktop so the open index does not cover it. */}
+      <div className={cn("flex-1 flex flex-col min-w-0 transition-[padding] duration-200", showSidebar && "md:pl-[280px]")}>
         {/* Top bar */}
         <div className="border-b border-border bg-sidebar/50 backdrop-blur-sm px-3 py-2.5 flex items-center justify-between gap-3 shrink-0">
           <div className="flex items-center gap-2">
@@ -491,10 +741,21 @@ export default function MushafPage() {
             >
               {showSidebar ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
             </button>
-            {activeSurah && (
-              <div>
-                <p className="text-sm font-semibold text-foreground">{activeSurah.nameTransliterated}</p>
-                <p className="text-xs text-muted-foreground hidden sm:block">{activeSurah.nameEnglish} · {activeSurah.ayahCount} verses</p>
+            {headerSurah && (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {headerSurah.nameTransliterated}
+                  {viewMode === "page" && pageMeta?.startsSurah === false && (
+                    <span className="ml-2 text-[10px] font-normal text-muted-foreground">
+                      page starts mid-surah
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground hidden sm:block">
+                  {viewMode === "page"
+                    ? `Juz ${displayJuz}${displayHizb ? ` · Hizb ${displayHizb}` : ""} · Page ${page} of 604`
+                    : `${headerSurah.nameEnglish} · ${headerSurah.ayahCount} verses`}
+                </p>
               </div>
             )}
           </div>
@@ -554,7 +815,7 @@ export default function MushafPage() {
               onClick={() => updateSetting("tajweedColoring", !settings.tajweedColoring)}
               title="Toggle Tajweed colors"
               className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border",
+                "hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border",
                 settings.tajweedColoring
                   ? "bg-emerald-500/15 text-emerald-400 border-emerald-500/30"
                   : "border-border text-muted-foreground hover:text-foreground hover:border-primary/30"
@@ -569,7 +830,7 @@ export default function MushafPage() {
               onClick={() => updateSetting("autoScroll", !settings.autoScroll)}
               title="Auto-scroll with audio"
               className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border",
+                "hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border",
                 settings.autoScroll
                   ? "bg-blue-500/15 text-blue-400 border-blue-500/30"
                   : "border-border text-muted-foreground hover:text-foreground hover:border-primary/30"
@@ -584,7 +845,7 @@ export default function MushafPage() {
               onClick={() => setShowLoopPanel((v) => !v)}
               title="Loop verse range"
               className={cn(
-                "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border",
+                "hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all border",
                 loopRange
                   ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
                   : "border-border text-muted-foreground hover:text-foreground hover:border-primary/30"
@@ -594,32 +855,39 @@ export default function MushafPage() {
               {loopRange ? <span className="hidden sm:inline">{loopRange.start}–{loopRange.end}</span> : <span className="hidden sm:inline">Loop</span>}
             </button>
 
-            {activeSurah && (
+            {headerSurah && (
               <>
                 <span className="text-xs text-muted-foreground hidden md:block px-1">
                   Juz {displayJuz}
+                  {displayHizb ? ` · Hizb ${displayHizb}` : ""}
                 </span>
-                <button
-                  onClick={handlePlaySurah}
-                  className={cn(
-                    "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all",
-                    isPlaying && current?.surahId === activeSurah.id
-                      ? "bg-primary/15 text-primary"
-                      : "bg-primary/10 text-primary hover:bg-primary/20"
-                  )}
-                >
-                  <Volume2 className="w-3.5 h-3.5" />
-                  <span className="hidden sm:inline">Listen</span>
-                </button>
+                {viewMode === "surah" && (
+                  <button
+                    onClick={handlePlaySurah}
+                    className={cn(
+                      "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium transition-all",
+                      isPlaying && current?.surahId === activeSurah?.id
+                        ? "bg-primary/15 text-primary"
+                        : "bg-primary/10 text-primary hover:bg-primary/20"
+                    )}
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Listen</span>
+                  </button>
+                )}
               </>
             )}
 
-            <button disabled={selectedSurah <= 1} onClick={() => setSelectedSurah((v) => Math.max(1, v - 1))} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30 transition-all">
-              <ChevronLeft className="w-4 h-4" />
-            </button>
-            <button disabled={selectedSurah >= 114} onClick={() => setSelectedSurah((v) => Math.min(114, v + 1))} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30 transition-all">
-              <ChevronRight className="w-4 h-4" />
-            </button>
+            {viewMode === "surah" && (
+              <>
+                <button disabled={selectedSurah <= 1} onClick={() => setSelectedSurah((v) => Math.max(1, v - 1))} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30 transition-all">
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button disabled={selectedSurah >= 114} onClick={() => setSelectedSurah((v) => Math.min(114, v + 1))} className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30 transition-all">
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </>
+            )}
           </div>
         </div>
 
@@ -672,9 +940,14 @@ export default function MushafPage() {
         )}
 
         {/* Quran Text */}
-        <div ref={contentRef} className="flex-1 overflow-y-auto premium-scroll px-4 md:px-8 lg:px-16 py-8">
-          <div className="max-w-3xl mx-auto">
-            {activeSurah && (
+        <div
+          ref={contentRef}
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          className="flex-1 overflow-y-auto premium-scroll px-4 md:px-8 lg:px-16 py-8"
+        >
+          <div className={cn("mx-auto", viewMode === "page" ? "max-w-5xl" : "max-w-3xl")}>
+            {viewMode === "surah" && activeSurah && (
               <motion.div
                 key={selectedSurah}
                 initial={{ opacity: 0, y: 16 }}
@@ -713,34 +986,72 @@ export default function MushafPage() {
 
             {viewMode === "page" ? (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card px-3 py-2">
-                  <button
-                    onClick={() => goToPage(page - 1)}
-                    disabled={page <= 1}
-                    className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" /> Previous page
-                  </button>
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <span>Page</span>
-                    <input
-                      value={pageJump}
-                      onChange={(e) => setPageJump(e.target.value.replace(/[^0-9]/g, ""))}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") goToPage(parseInt(pageJump, 10) || page);
-                      }}
-                      inputMode="numeric"
-                      className="w-14 rounded-lg border border-border bg-background px-2 py-1 text-center text-sm font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
-                    />
-                    <span>of 604</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => goToPage(page - (spread ? 2 : 1))}
+                      disabled={page <= 1}
+                      className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
+                    >
+                      <ChevronLeft className="w-3.5 h-3.5" /> {spread ? "Previous spread" : "Previous page"}
+                    </button>
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                      <span>Page</span>
+                      <input
+                        value={pageJump}
+                        onChange={(e) => setPageJump(e.target.value.replace(/[^0-9]/g, ""))}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") goToPage(parseInt(pageJump, 10) || page);
+                        }}
+                        inputMode="numeric"
+                        className="w-14 rounded-lg border border-border bg-background px-2 py-1 text-center text-sm font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-ring"
+                      />
+                      <span>of 604</span>
+                    </div>
+                    <button
+                      onClick={() => goToPage(page + (spread ? 2 : 1))}
+                      disabled={page >= 604}
+                      className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
+                    >
+                      Next page <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => goToPage(page + 1)}
-                    disabled={page >= 604}
-                    className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-accent/30 disabled:opacity-30 transition-all"
-                  >
-                    Next page <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      onClick={() => setPageTranslation((value) => !value)}
+                      className={cn(
+                        "rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-all",
+                        pageTranslation
+                          ? "border-primary/30 bg-primary/10 text-primary"
+                          : "border-border text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Translation
+                    </button>
+                    <button
+                      onClick={() => setPageTajweed((value) => !value)}
+                      className={cn(
+                        "rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-all",
+                        pageTajweed
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-500"
+                          : "border-border text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Tajweed
+                    </button>
+                    <button
+                      onClick={() => setSpread((value) => !value)}
+                      className={cn(
+                        "hidden rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition-all xl:block",
+                        spread
+                          ? "border-primary/30 bg-primary/10 text-primary"
+                          : "border-border text-muted-foreground hover:text-foreground",
+                      )}
+                    >
+                      Spread
+                    </button>
+                  </div>
                 </div>
 
                 {pageError && (
@@ -756,70 +1067,63 @@ export default function MushafPage() {
                   </div>
                 ) : pageData ? (
                   <>
-                    <div className="rounded-2xl border border-amber-900/20 bg-[#fbf7ea] px-3 py-5 shadow-inner md:px-8 dark:border-amber-200/10 dark:bg-[#171510]">
-                      <p className="mb-4 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-amber-800/60 dark:text-amber-200/40">
-                        Madani Mushaf · Page {page}
-                      </p>
-                      <div className="space-y-1">
-                        {pageLines.map(([line, tokens]) => (
-                          <div
-                            key={line}
-                            className="flex flex-wrap items-center justify-between gap-x-1 text-right"
-                            dir="rtl"
-                            style={{
-                              fontFamily: arabicFontFamily,
-                              fontSize: "clamp(1.15rem, 2.4vw, 1.65rem)",
-                              lineHeight: 2.15,
-                            }}
-                          >
-                            {tokens.map((token) =>
-                              token.isEnd ? (
-                                <span key={token.key} className="mx-0.5 text-primary" style={{ fontSize: "0.85em" }}>
-                                  {token.text}
-                                </span>
-                              ) : (
-                                <button
-                                  key={token.key}
-                                  onClick={() => handlePageAyahClick(token.verse)}
-                                  title={token.translation || `${token.verse.verseKey}`}
-                                  className="rounded px-0.5 text-amber-950 transition-colors hover:bg-amber-500/15 hover:text-amber-700 dark:text-amber-50 dark:hover:text-amber-300"
-                                >
-                                  {token.text}
-                                </button>
-                              ),
-                            )}
-                          </div>
-                        ))}
-                      </div>
+                    <div
+                      className={cn(
+                        "gap-4",
+                        spreadPages.length > 1 ? "grid grid-cols-1 xl:grid-cols-2" : "",
+                      )}
+                      dir="rtl"
+                    >
+                      {spreadPages.map((sheetPage) => {
+                        const sheetData =
+                          sheetPage === page ? pageData : facingData;
+                        if (!sheetData) return null;
+                        return (
+                          <MushafSheet
+                            key={sheetPage}
+                            page={sheetPage}
+                            data={sheetData}
+                            arabicFontFamily={arabicFontFamily}
+                            pageTajweed={pageTajweed}
+                            onAyahClick={handlePageAyahClick}
+                            compact={spreadPages.length > 1}
+                          />
+                        );
+                      })}
                     </div>
 
-                    <div className="rounded-xl border border-border bg-card p-4">
-                      <div className="mb-2 flex items-center justify-between gap-2">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                          Translation
-                        </p>
-                        <span className="text-[10px] text-muted-foreground">{pageData.source.name}</span>
+                    {pageTranslation && (
+                      <div className="rounded-xl border border-border bg-card p-4">
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                            Translation · Page {page}
+                          </p>
+                          <span className="text-[10px] text-muted-foreground">{pageData.source.name}</span>
+                        </div>
+                        <div className="premium-scroll max-h-72 space-y-2 overflow-y-auto pr-1">
+                          {pageData.verses.map((verse) => (
+                            <button
+                              key={verse.verseKey}
+                              onClick={() => handlePageAyahClick(verse)}
+                              className="flex w-full gap-3 rounded-lg px-2 py-1.5 text-left transition-all hover:bg-accent/20"
+                            >
+                              <span className="mt-0.5 w-10 shrink-0 text-right text-xs font-bold text-primary/70">
+                                {verse.surahNumber}:{verse.ayahNumber}
+                              </span>
+                              <span className="text-sm leading-relaxed text-muted-foreground">
+                                {stripFootnoteMarkers(verse.translation)}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
                       </div>
-                      <div className="premium-scroll max-h-72 space-y-2 overflow-y-auto pr-1">
-                        {pageData.verses.map((verse) => (
-                          <button
-                            key={verse.verseKey}
-                            onClick={() => handlePageAyahClick(verse)}
-                            className="flex w-full gap-3 rounded-lg px-2 py-1.5 text-left transition-all hover:bg-accent/20"
-                          >
-                            <span className="mt-0.5 w-10 shrink-0 text-right text-xs font-bold text-primary/70">
-                              {verse.surahNumber}:{verse.ayahNumber}
-                            </span>
-                            <span className="text-sm leading-relaxed text-muted-foreground">
-                              {stripFootnoteMarkers(verse.translation)}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                      <p className="mt-3 border-t border-border pt-2 text-[10px] leading-relaxed text-muted-foreground">
-                        {pageData.source.note}
-                      </p>
-                    </div>
+                    )}
+
+                    <p className="text-[10px] leading-relaxed text-muted-foreground">
+                      {pageData.source.note} Line breaks follow Quran.com&apos;s page
+                      data; a bundled 15-line Madani typeface is not shipped, so the
+                      page is labelled by its source rather than as a printed edition.
+                    </p>
                   </>
                 ) : null}
               </div>

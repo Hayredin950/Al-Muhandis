@@ -14,6 +14,7 @@ import {
   embedTextsWithFallback,
   embeddingConfigured,
 } from "@workspace/integrations-openai-ai-server";
+import { surahStartPage } from "../data/quran-pages.js";
 import {
   GetSurahParams,
   ListAyahsParams,
@@ -64,7 +65,7 @@ async function resolveAyah(rawId: string | number): Promise<ResolvedAyah | null>
 // The page reader needs the translation for every verse on the page. Joining
 // once and caching for ten minutes avoids re-reading 6,236 rows on every turn.
 let ayahMetaCache:
-  | { at: number; map: Map<string, { id: number; translation: string; footnotes: string; surahNumber: number; surahName: string }> }
+  | { at: number; map: Map<string, { id: number; translation: string; footnotes: string; surahNumber: number; surahName: string; surahNameArabic: string; surahAyahCount: number }> }
   | null = null;
 
 async function ayahMeta() {
@@ -79,6 +80,8 @@ async function ayahMeta() {
       footnotes: ayahsTable.footnotes,
       surahNumber: surahsTable.number,
       surahName: surahsTable.nameTransliterated,
+      surahNameArabic: surahsTable.nameArabic,
+      surahAyahCount: surahsTable.ayahCount,
     })
     .from(ayahsTable)
     .innerJoin(surahsTable, eq(ayahsTable.surahId, surahsTable.id));
@@ -92,6 +95,8 @@ async function ayahMeta() {
         footnotes: row.footnotes,
         surahNumber: row.surahNumber,
         surahName: row.surahName,
+        surahNameArabic: row.surahNameArabic,
+        surahAyahCount: row.surahAyahCount,
       },
     ]),
   );
@@ -147,7 +152,7 @@ router.get("/quran/daily-ayah", async (_req, res): Promise<void> => {
 
 router.get("/quran/surahs", async (_req, res): Promise<void> => {
   const surahs = await db.select().from(surahsTable).orderBy(surahsTable.number);
-  res.json(surahs);
+  res.json(surahs.map((surah) => ({ ...surah, startPage: surahStartPage(surah.number) })));
 });
 
 router.get("/quran/surahs/:surahId", async (req, res): Promise<void> => {
@@ -155,7 +160,7 @@ router.get("/quran/surahs/:surahId", async (req, res): Promise<void> => {
   if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
   const [surah] = await db.select().from(surahsTable).where(eq(surahsTable.number, params.data.surahId));
   if (!surah) { res.status(404).json({ error: "Surah not found" }); return; }
-  res.json(surah);
+  res.json({ ...surah, startPage: surahStartPage(surah.number) });
 });
 
 router.get("/quran/surahs/:surahId/ayahs", async (req, res): Promise<void> => {
@@ -375,6 +380,7 @@ router.get("/quran/pages/:page", async (req, res): Promise<void> => {
         surahNumber: Number.isFinite(surahNumber) ? surahNumber : 0,
         ayahNumber: Number.isFinite(ayahNumber) ? ayahNumber : verse.verse_number ?? 0,
         surahName: metaRow?.surahName ?? "",
+        surahNameArabic: metaRow?.surahNameArabic ?? "",
         translation: metaRow?.translation ?? "",
         footnotes: metaRow?.footnotes ?? "",
         juzNumber: verse.juz_number ?? 0,
@@ -400,6 +406,22 @@ router.get("/quran/pages/:page", async (req, res): Promise<void> => {
       page,
       totalPages: 604,
       mushaf,
+      pageMeta: (() => {
+        const first = verses[0];
+        const last = verses[verses.length - 1];
+        const lastMeta = last ? meta.get(last.verseKey) : undefined;
+        return {
+          firstVerseKey: first?.verseKey ?? "",
+          lastVerseKey: last?.verseKey ?? "",
+          surahNumber: first?.surahNumber ?? 0,
+          surahName: first?.surahName ?? "",
+          surahNameArabic: first?.surahNameArabic ?? "",
+          juzNumber: first?.juzNumber ?? 0,
+          hizbNumber: first?.hizbNumber ?? 0,
+          startsSurah: first?.ayahNumber === 1,
+          endsSurah: Boolean(last && lastMeta && last.ayahNumber === lastMeta.surahAyahCount),
+        };
+      })(),
       verses,
       source: {
         id: "quran.com-api-v4",

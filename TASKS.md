@@ -196,7 +196,7 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 
 ### T-032 — Mushaf page correctness and book feel (Task B)
 
-**Status:** In progress (licence spike first)
+**Status:** Done (2026-12-07, `tests/task-b.spec.ts` 9/9 locally; live re-check after deploy)
 **Touches:** `artifacts/api-server/src/routes/quran.ts`,
 `artifacts/al-muhandis/src/pages/*mushaf*`, `src/pages/surah.tsx`,
 router, `public/`
@@ -213,6 +213,33 @@ router, `public/`
   hizb markers, paper theme, RTL swipe/page-flip, two-page spread on wide
   screens, last-page memory.
 - Translation and tajweed colours are toggles, off by default in page mode.
+
+**Done**
+- `artifacts/api-server/src/data/quran-pages.ts` holds the first page of all
+  114 surahs, verified on 2026-12-07 against Quran.com v4
+  `/verses/by_key/{surah}:1?fields=page_number`; `/api/quran/surahs` and
+  `/api/quran/surahs/:id` return `startPage`, and the page-mode surah list
+  jumps to it.
+- `/api/quran/pages/:page` now returns `pageMeta` derived from the page's first
+  verse: first/last verse key, surah (English + Arabic), juz, hizb,
+  `startsSurah`, `endsSurah`. Verified: page 1 = 1:1 Al-Fatihah Juz 1; page 2 =
+  2:1 Al-Baqarah; page 151 = 7:1 Al-A'raf Juz 8 / Hizb 16; page 604 =
+  112:1–114:6 Juz 30.
+- Reader: `/mushaf/page/N` is canonical and next/previous/jump update it; bare
+  `/mushaf` resumes the last page only when the reader left in page mode; the
+  header (surah, juz, hizb, page) uses `pageMeta`, not the last sidebar pick; the
+  sheet renders a surah banner, centred bismillah, hizb markers, footer page
+  number and paper theme; translation/tajweed are off by default; a ≥1280px
+  screen opens a real two-page spread (facing page fetched); RTL swipe turns
+  pages; last page/mode persist in `localStorage`.
+- No 15-line Madani font is bundled: the sheet is labelled "Quran.com page
+  layout · Page N" and the source note says line breaks follow Quran.com, so it
+  is not presented as a printed edition.
+- Fixed a clamp bug where an absent URL page (`/mushaf`) became page 1 and
+  overwrote the saved page, and a desktop backdrop that intercepted page
+  controls; the index now offsets the reader on desktop instead of covering it.
+- `tests/task-b.spec.ts` **9/9 locally**; screenshots
+  `docs/screenshots/task-b/page-{1,604}-{390,1440}.png`.
 
 ### T-034 — AI safety and sharh rules (Audit Task D)
 
