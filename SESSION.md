@@ -29,6 +29,40 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-07 — Task G: weak-hadith sources, credits, estimates, calendar opt-out
+
+**Status:** implemented and verified locally (`tests/task-g.spec.ts` 7/7);
+live re-check after the Vercel deploy.
+
+**Changed**
+- `pages/weak-hadiths.tsx`: the stats row now has five buckets and includes the
+  previously missing **Weak** count (Total 97 · Fabricated 21 · Very Weak 22 ·
+  Weak 45 · No Basis 9). Each expanded entry shows "Verdict & source"; the 33
+  entries whose verdicts only said "Scholars of hadith" gained a concrete
+  `source` citation drawn from their own explanation (al-Ḥākim's Mustadrak,
+  Bukhari #159, Quran 97:4, etc.).
+- `api-server/src/services/islamic-content.ts` + `pages/sources.tsx`: Sources &
+  Credits now lists Quran.com, the Fawaz Ahmed hadith dataset, QUL and Aladhan
+  next to QuranEnc/HadeethEnc/IslamHouse; tafsir editions remain.
+- `pages/topics.tsx` + `pages/topic-detail.tsx`: removed the "Most Studied" rail
+  and every `~N hadiths` estimate; `TopicDef.count` is gone.
+- `pages/home.tsx` + `hooks/use-settings.ts`: the Islamic calendar keeps its
+  neutral label and is now optional (`showCalendar`, default on).
+- `pages/settings.tsx`: the About card reads `/api/status` and shows the real
+  chat provider/model, embeddings and provider order; the hardcoded "GPT-5
+  Mini" is gone.
+
+**Verified locally**
+- `tests/task-g.spec.ts` 7/7.
+- Regression: task-c + task-f + task-k 38 passed (3 flaky, passed on retry);
+  task-e + task-l 16 passed (1 flaky). No Task G regression.
+- Screenshots at 390/1440 in `docs/screenshots/task-g/`.
+
+**Next step**
+- Commit, wait for Vercel, run `tests/task-g.spec.ts` live, then update the row
+  to live. Then the remaining audit work is the live graph/meeting evidence once
+  `GRAPH_DATABASE_URL` is available.
+
 ## 2026-12-07 — Task F: UI redesign shell, Quran modes, hadith grading table
 
 **Status:** complete and verified live at `d2fa1dd` (`tests/task-f.spec.ts`

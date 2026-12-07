@@ -445,4 +445,36 @@ export const OFFICIAL_SOURCES: SourceAttribution[] = [
     note:
       "Official books, articles, and fatwas used for further reading. IslamHouse does not endorse this application.",
   },
+  {
+    id: "quran-com",
+    name: "Quran.com",
+    publisher: "Quran.com (Quran Foundation)",
+    url: "https://quran.com",
+    note:
+      "Page layout (604-page Madani arrangement), verse metadata and word-by-word fields come from the Quran.com v4 API. The printed 15-line edition and its QCF fonts are not bundled until their licence is confirmed.",
+  },
+  {
+    id: "fawaz",
+    name: "Fawaz Ahmed hadith dataset",
+    publisher: "Fawaz Ahmed (open-source hadith mirror, CC0)",
+    url: "https://github.com/fawazahmed0/hadith-api",
+    note:
+      "The 36,472 hadith rows and their named grades are read from the Fawaz Ahmed CDN mirror of the published collections. The edition behind each grade is named on the hadith page.",
+  },
+  {
+    id: "qul",
+    name: "Quranic Universal Library (QUL)",
+    publisher: "Quranic Universal Library",
+    url: "https://qul.tarteel.ai",
+    note:
+      "Reference for page lines, script and font data. QUL assets are used only where their licence allows; the mushaf is currently labelled a Quran.com page layout, not a printed QUL edition.",
+  },
+  {
+    id: "aladhan",
+    name: "Aladhan",
+    publisher: "Aladhan API",
+    url: "https://aladhan.com",
+    note:
+      "Prayer times and the Hijri/Gregorian calendar are calculated from the Aladhan API. Calendar entries are labelled neutrally and can be hidden in Settings.",
+  },
 ];

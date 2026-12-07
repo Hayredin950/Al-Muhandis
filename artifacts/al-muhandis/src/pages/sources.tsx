@@ -76,12 +76,20 @@ const SOURCE_ICONS: Record<string, typeof BookOpen> = {
   quranenc: BookOpen,
   hadeethenc: ScrollText,
   islamhouse: Globe,
+  "quran-com": BookOpen,
+  fawaz: ScrollText,
+  qul: BookOpen,
+  aladhan: Globe,
 };
 
 const SOURCE_COLORS: Record<string, string> = {
   quranenc: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
   hadeethenc: "text-amber-400 bg-amber-500/10 border-amber-500/20",
   islamhouse: "text-sky-400 bg-sky-500/10 border-sky-500/20",
+  "quran-com": "text-teal-400 bg-teal-500/10 border-teal-500/20",
+  fawaz: "text-violet-400 bg-violet-500/10 border-violet-500/20",
+  qul: "text-cyan-400 bg-cyan-500/10 border-cyan-500/20",
+  aladhan: "text-rose-400 bg-rose-500/10 border-rose-500/20",
 };
 
 function SourceLink({ href, children }: { href: string; children: React.ReactNode }) {

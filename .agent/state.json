@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-07T11:45:00Z",
+  "updatedAt": "2026-12-07T11:55:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,9 +19,9 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task F (T-036) is complete and verified live at d2fa1dd (tests/task-f.spec.ts 11/11; Task B/C/E spot checks 29/29). Next is Task G (T-037).",
+  "currentFocus": "Task G (T-037) is implemented and verified locally (tests/task-g.spec.ts 7/7). Committed; next is the live re-check after Vercel deploys.",
   "nextActions": [
-    "Start Task G (T-037): review the Weak Hadith Encyclopedia entry by entry with every named verdict + source, add the missing Weak count, Sources/Credits (Quran.com, Fawaz, QUL, Aladhan, tafsir editions), remove estimated counts and \"Most studied\", neutral calendar labels/opt-out, and fix the Settings AI-model line.",
+    "Confirm the Vercel deploy of the Task G commit, run tests/task-g.spec.ts live and spot-check task-c/f, then mark Task G live in docs/STATUS.md, TASKS.md and USER-ASKS.md.",
     "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
     "Rotate the pasted NVIDIA/Gemini/Neon credentials when convenient; they are never committed."
   ],

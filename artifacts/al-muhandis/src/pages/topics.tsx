@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
-import { Tag, ChevronRight, BookOpen, Star, Users, Flame, Search, ExternalLink, GitCompare, X } from "lucide-react";
+import { Tag, ChevronRight, BookOpen, Star, Users, Search, ExternalLink, GitCompare, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { collectionHref } from "@/lib/refs";
 
@@ -11,7 +11,6 @@ export interface TopicDef {
   nameArabic: string;
   desc: string;
   longDesc: string;
-  count: number;
   color: string;
   bg: string;
   textColor: string;
@@ -25,7 +24,7 @@ export const TOPICS: TopicDef[] = [
     id: "tawhid", name: "Tawḥīd", nameArabic: "التوحيد", icon: "☀️",
     desc: "Oneness of Allah, monotheism",
     longDesc: "The foundational pillar of Islam — the absolute oneness of Allah, His attributes, His names, and the prohibition of associating partners with Him.",
-    count: 1247, color: "border-amber-500/30", bg: "bg-amber-500/10", textColor: "text-amber-400",
+    color: "border-amber-500/30", bg: "bg-amber-500/10", textColor: "text-amber-400",
     keywords: ["tawhid", "monotheism", "oneness", "la ilaha illallah", "shirk", "polytheism", "allah alone"],
     collections: ["bukhari", "muslim", "nawawi-40"],
   },
@@ -33,7 +32,7 @@ export const TOPICS: TopicDef[] = [
     id: "salah", name: "Prayer", nameArabic: "الصلاة", icon: "🕌",
     desc: "Obligatory and voluntary prayers",
     longDesc: "The second pillar of Islam — the five daily prayers, their conditions, times, physical postures, and the spiritual dimensions of standing before Allah.",
-    count: 892, color: "border-emerald-500/30", bg: "bg-emerald-500/10", textColor: "text-emerald-400",
+    color: "border-emerald-500/30", bg: "bg-emerald-500/10", textColor: "text-emerald-400",
     keywords: ["prayer", "salah", "salat", "prostration", "sujud", "rakat", "wudu", "ablution", "mosque"],
     collections: ["bukhari", "muslim", "abu-dawud"],
   },
@@ -41,7 +40,7 @@ export const TOPICS: TopicDef[] = [
     id: "fasting", name: "Fasting", nameArabic: "الصيام", icon: "🌙",
     desc: "Ramadan and voluntary fasting",
     longDesc: "Fasting in Ramadan and voluntary fasts — the spiritual discipline of abstaining from food, drink, and desires from dawn to sunset in worship of Allah.",
-    count: 392, color: "border-blue-500/30", bg: "bg-blue-500/10", textColor: "text-blue-400",
+    color: "border-blue-500/30", bg: "bg-blue-500/10", textColor: "text-blue-400",
     keywords: ["fasting", "ramadan", "sawm", "iftar", "suhoor", "laylat al-qadr", "night of power"],
     collections: ["bukhari", "muslim", "abu-dawud", "tirmidhi"],
   },
@@ -49,7 +48,7 @@ export const TOPICS: TopicDef[] = [
     id: "zakat", name: "Zakāt", nameArabic: "الزكاة", icon: "💛",
     desc: "Obligatory charity and wealth purification",
     longDesc: "The third pillar — purification of wealth through obligatory charity given to those in need, with precise rules on nisab, calculation, and eligible recipients.",
-    count: 421, color: "border-green-500/30", bg: "bg-green-500/10", textColor: "text-green-400",
+    color: "border-green-500/30", bg: "bg-green-500/10", textColor: "text-green-400",
     keywords: ["zakat", "charity", "alms", "nisab", "sadaqah", "giving", "poor"],
     collections: ["bukhari", "muslim", "abu-dawud"],
   },
@@ -57,7 +56,7 @@ export const TOPICS: TopicDef[] = [
     id: "hajj", name: "Ḥajj", nameArabic: "الحج", icon: "🕋",
     desc: "Pilgrimage to Makkah",
     longDesc: "The fifth pillar — the annual pilgrimage to Makkah that every able Muslim must perform once in a lifetime, including tawaf, sa'i, and standing at Arafah.",
-    count: 287, color: "border-stone-500/30", bg: "bg-stone-500/10", textColor: "text-stone-400",
+    color: "border-stone-500/30", bg: "bg-stone-500/10", textColor: "text-stone-400",
     keywords: ["hajj", "pilgrimage", "makkah", "kaaba", "ihram", "tawaf", "arafah", "mina"],
     collections: ["bukhari", "muslim", "abu-dawud"],
   },
@@ -65,7 +64,7 @@ export const TOPICS: TopicDef[] = [
     id: "iman", name: "Faith", nameArabic: "الإيمان", icon: "✨",
     desc: "Pillars and branches of faith",
     longDesc: "The six pillars of iman — belief in Allah, His angels, His books, His messengers, the Last Day, and divine decree — and the seventy-odd branches of faith.",
-    count: 723, color: "border-violet-500/30", bg: "bg-violet-500/10", textColor: "text-violet-400",
+    color: "border-violet-500/30", bg: "bg-violet-500/10", textColor: "text-violet-400",
     keywords: ["faith", "belief", "iman", "pillars of faith", "angels", "qadar", "decree", "certainty"],
     collections: ["bukhari", "muslim", "nawawi-40"],
   },
@@ -73,7 +72,7 @@ export const TOPICS: TopicDef[] = [
     id: "quran", name: "Qurʾān", nameArabic: "القرآن", icon: "📖",
     desc: "Virtues and recitation of the Quran",
     longDesc: "The virtues of reading, memorizing, and acting upon the Quran — the speech of Allah revealed to the Prophet ﷺ, a guidance and mercy for all of humanity.",
-    count: 512, color: "border-primary/30", bg: "bg-primary/10", textColor: "text-primary",
+    color: "border-primary/30", bg: "bg-primary/10", textColor: "text-primary",
     keywords: ["quran", "recitation", "tilawah", "memorize", "hafiz", "surah", "ayah"],
     collections: ["bukhari", "muslim", "tirmidhi"],
   },
@@ -81,7 +80,7 @@ export const TOPICS: TopicDef[] = [
     id: "akhlaq", name: "Ethics", nameArabic: "الأخلاق", icon: "⚖️",
     desc: "Character, manners, and moral conduct",
     longDesc: "Islamic ethics and character — truthfulness, humility, generosity, patience, good treatment of others, and the Prophet's ﷺ description as the best of character.",
-    count: 634, color: "border-cyan-500/30", bg: "bg-cyan-500/10", textColor: "text-cyan-400",
+    color: "border-cyan-500/30", bg: "bg-cyan-500/10", textColor: "text-cyan-400",
     keywords: ["manners", "character", "ethics", "morals", "truthfulness", "honesty", "patience", "anger", "kindness"],
     collections: ["bukhari", "muslim", "abu-dawud", "tirmidhi"],
   },
@@ -89,7 +88,7 @@ export const TOPICS: TopicDef[] = [
     id: "ilm", name: "Knowledge", nameArabic: "العلم", icon: "📚",
     desc: "Seeking and spreading knowledge",
     longDesc: "The obligation and virtue of seeking Islamic knowledge, the responsibility of scholars to teach, and the Prophet's ﷺ emphasis on learning from the cradle to the grave.",
-    count: 289, color: "border-indigo-500/30", bg: "bg-indigo-500/10", textColor: "text-indigo-400",
+    color: "border-indigo-500/30", bg: "bg-indigo-500/10", textColor: "text-indigo-400",
     keywords: ["knowledge", "seek", "scholar", "learn", "teach", "wisdom", "ignorance"],
     collections: ["bukhari", "muslim", "tirmidhi", "ibn-majah"],
   },
@@ -97,7 +96,7 @@ export const TOPICS: TopicDef[] = [
     id: "family", name: "Family", nameArabic: "الأسرة", icon: "👨‍👩‍👧",
     desc: "Marriage, children, and family life",
     longDesc: "Marriage as half of one's deen, rights of spouses, raising children in Islam, treating parents with excellence, and maintaining family ties (silat al-rahim).",
-    count: 512, color: "border-pink-500/30", bg: "bg-pink-500/10", textColor: "text-pink-400",
+    color: "border-pink-500/30", bg: "bg-pink-500/10", textColor: "text-pink-400",
     keywords: ["marriage", "wife", "husband", "children", "family", "parents", "kinship", "divorce", "dowry"],
     collections: ["bukhari", "muslim", "abu-dawud", "tirmidhi"],
   },
@@ -105,7 +104,7 @@ export const TOPICS: TopicDef[] = [
     id: "akhirah", name: "Afterlife", nameArabic: "الآخرة", icon: "🌟",
     desc: "Day of Judgment, Paradise, Hell",
     longDesc: "The reality of death, the grave, the Day of Resurrection, the weighing of deeds, the Sirat, intercession, and the eternal abodes of Jannah and Jahannam.",
-    count: 534, color: "border-orange-500/30", bg: "bg-orange-500/10", textColor: "text-orange-400",
+    color: "border-orange-500/30", bg: "bg-orange-500/10", textColor: "text-orange-400",
     keywords: ["paradise", "hell", "judgment", "resurrection", "death", "grave", "jannah", "jahannam", "hereafter"],
     collections: ["bukhari", "muslim", "tirmidhi"],
   },
@@ -113,7 +112,7 @@ export const TOPICS: TopicDef[] = [
     id: "dua", name: "Supplication", nameArabic: "الدعاء", icon: "🤲",
     desc: "Duʿāʾ, dhikr, and remembrance of Allah",
     longDesc: "The weapon of the believer — specific supplications taught by the Prophet ﷺ for every occasion, from morning to evening, and the etiquette of asking Allah.",
-    count: 445, color: "border-rose-500/30", bg: "bg-rose-500/10", textColor: "text-rose-400",
+    color: "border-rose-500/30", bg: "bg-rose-500/10", textColor: "text-rose-400",
     keywords: ["supplication", "dua", "dhikr", "remembrance", "prayer to allah", "morning", "evening", "supplicate"],
     collections: ["abu-dawud", "tirmidhi", "nasai", "ibn-majah"],
   },
@@ -121,7 +120,7 @@ export const TOPICS: TopicDef[] = [
     id: "prophets", name: "Prophets", nameArabic: "الأنبياء", icon: "⭐",
     desc: "Stories of the prophets and messengers",
     longDesc: "The stories and teachings of the prophets — Ibrahim, Musa, Isa, Yusuf, and others — and what the Prophet Muhammad ﷺ taught about them and their missions.",
-    count: 312, color: "border-teal-500/30", bg: "bg-teal-500/10", textColor: "text-teal-400",
+    color: "border-teal-500/30", bg: "bg-teal-500/10", textColor: "text-teal-400",
     keywords: ["prophet", "messenger", "ibrahim", "musa", "isa", "yusuf", "adam", "nuh", "previous nations"],
     collections: ["bukhari", "muslim"],
   },
@@ -129,7 +128,7 @@ export const TOPICS: TopicDef[] = [
     id: "trade", name: "Trade", nameArabic: "التجارة", icon: "🏪",
     desc: "Business, transactions, and ḥalāl earnings",
     longDesc: "Islamic commercial law — halal and haram transactions, avoiding riba (usury), honesty in trade, and the Prophet's ﷺ guidance for righteous business conduct.",
-    count: 176, color: "border-lime-500/30", bg: "bg-lime-500/10", textColor: "text-lime-500",
+    color: "border-lime-500/30", bg: "bg-lime-500/10", textColor: "text-lime-500",
     keywords: ["trade", "business", "buying", "selling", "transaction", "riba", "interest", "usury", "halal"],
     collections: ["bukhari", "abu-dawud", "tirmidhi"],
   },
@@ -137,7 +136,7 @@ export const TOPICS: TopicDef[] = [
     id: "medicine", name: "Medicine", nameArabic: "الطب النبوي", icon: "🌿",
     desc: "Prophetic medicine and health guidance",
     longDesc: "Prophetic medicine (al-Tibb al-Nabawi) — guidance on honey, black seed, cupping, and general health practices taught by the Prophet ﷺ for physical wellbeing.",
-    count: 198, color: "border-red-500/30", bg: "bg-red-500/10", textColor: "text-red-400",
+    color: "border-red-500/30", bg: "bg-red-500/10", textColor: "text-red-400",
     keywords: ["medicine", "cure", "honey", "black seed", "cupping", "healing", "illness", "sickness"],
     collections: ["bukhari", "abu-dawud", "tirmidhi", "ibn-majah"],
   },
@@ -145,7 +144,7 @@ export const TOPICS: TopicDef[] = [
     id: "jihad", name: "Striving", nameArabic: "الجهاد", icon: "🛡️",
     desc: "Striving in the path of Allah",
     longDesc: "The broader concept of jihad — striving against one's own nafs, maintaining justice, as well as the specific rulings and ethics of physical defense in Islam.",
-    count: 423, color: "border-yellow-500/30", bg: "bg-yellow-500/10", textColor: "text-yellow-500",
+    color: "border-yellow-500/30", bg: "bg-yellow-500/10", textColor: "text-yellow-500",
     keywords: ["jihad", "striving", "path of allah", "fighting", "struggle", "nafs", "self"],
     collections: ["bukhari", "muslim", "abu-dawud"],
   },
@@ -153,7 +152,7 @@ export const TOPICS: TopicDef[] = [
     id: "death", name: "Death & Grave", nameArabic: "الموت والقبر", icon: "🌑",
     desc: "Reminders of mortality and the grave",
     longDesc: "Hadiths reminding us of death's certainty, the trials of the grave, Munkar and Nakir, and the importance of preparation for meeting Allah.",
-    count: 245, color: "border-slate-500/30", bg: "bg-slate-500/10", textColor: "text-slate-400",
+    color: "border-slate-500/30", bg: "bg-slate-500/10", textColor: "text-slate-400",
     keywords: ["death", "grave", "funeral", "burial", "dead", "mourning", "angel of death", "barzakh"],
     collections: ["bukhari", "muslim", "abu-dawud", "tirmidhi"],
   },
@@ -161,7 +160,7 @@ export const TOPICS: TopicDef[] = [
     id: "purification", name: "Purification", nameArabic: "الطهارة", icon: "💧",
     desc: "Ritual purity and cleanliness in Islam",
     longDesc: "The detailed laws of taharah (ritual purity) — wudu, ghusl, tayammum, istinja, and what invalidates purity — the gateway to all acts of worship.",
-    count: 389, color: "border-sky-500/30", bg: "bg-sky-500/10", textColor: "text-sky-400",
+    color: "border-sky-500/30", bg: "bg-sky-500/10", textColor: "text-sky-400",
     keywords: ["purity", "wudu", "ablution", "ghusl", "tayammum", "cleanliness", "tahara", "purification"],
     collections: ["bukhari", "muslim", "abu-dawud", "nasai"],
   },
@@ -231,7 +230,6 @@ export default function TopicsPage() {
       )
     : TOPICS;
 
-  const topStudied = [...TOPICS].sort((a, b) => b.count - a.count).slice(0, 6);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 pb-32">
@@ -278,26 +276,6 @@ export default function TopicsPage() {
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             </div>
 
-            {/* Most studied */}
-            {!search && (
-              <div className="mb-6">
-                <div className="flex items-center gap-1.5 mb-3">
-                  <Flame className="w-3.5 h-3.5 text-orange-400" />
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Most Studied</p>
-                </div>
-                <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-                  {topStudied.map((t) => (
-                    <button key={t.id} onClick={() => navigate(`/topics/${t.id}`)}
-                      className={cn("flex items-center gap-2 px-3 py-2 rounded-full border cursor-pointer transition-all hover:opacity-80 shrink-0", t.bg, t.color)}>
-                      <span className="text-sm">{t.icon}</span>
-                      <span className={cn("text-xs font-semibold", t.textColor)}>{t.name}</span>
-                      <span className="text-xs text-muted-foreground">{t.count.toLocaleString()}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
             {search && (
               <p className="text-xs text-muted-foreground mb-3">
                 {filtered.length} {filtered.length === 1 ? "topic" : "topics"} matching <span className="text-foreground font-medium">"{search}"</span>
@@ -317,7 +295,6 @@ export default function TopicsPage() {
                           <p className="text-xs text-muted-foreground" style={{ fontFamily: "'Amiri Quran', serif" }} dir="rtl">{topic.nameArabic}</p>
                         </div>
                         <p className="text-xs text-muted-foreground mt-0.5 leading-relaxed line-clamp-1">{topic.desc}</p>
-                        <p className={cn("text-xs font-medium mt-1", topic.textColor)}>~{topic.count.toLocaleString()} hadiths</p>
                       </div>
                       <ChevronRight className={cn("w-4 h-4 shrink-0 opacity-50 group-hover:opacity-100 transition-all group-hover:translate-x-0.5", topic.textColor)} />
                     </div>

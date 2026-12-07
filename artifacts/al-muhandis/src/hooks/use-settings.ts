@@ -15,6 +15,7 @@ export interface AppSettings {
   autoScrollSpeed: number;
   showMushafTranslation: boolean;
   showMushafTransliteration: boolean;
+  showCalendar: boolean;
 }
 
 const DEFAULT_SETTINGS: AppSettings = {
@@ -32,6 +33,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   autoScrollSpeed: 2,
   showMushafTranslation: true,
   showMushafTransliteration: false,
+  showCalendar: true,
 };
 
 const STORAGE_KEY = "al-muhandis-settings";

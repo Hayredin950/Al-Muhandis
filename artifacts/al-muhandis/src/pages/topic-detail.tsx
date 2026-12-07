@@ -206,7 +206,6 @@ export default function TopicDetailPage() {
               <p className={cn("text-3xl", topic.textColor)} style={{ fontFamily: "'Amiri Quran', serif" }} dir="rtl">
                 {topic.nameArabic}
               </p>
-              <p className={cn("text-xs mt-1", topic.textColor)}>~{topic.count.toLocaleString()} hadiths</p>
             </div>
           </div>
         </div>
@@ -347,7 +346,7 @@ export default function TopicDetailPage() {
                   <span className="text-lg shrink-0">{t.icon}</span>
                   <div className="min-w-0">
                     <p className={cn("text-xs font-semibold truncate", t.textColor)}>{t.name}</p>
-                    <p className="text-[10px] text-muted-foreground">~{t.count.toLocaleString()}</p>
+                    <p className="text-[10px] text-muted-foreground" dir="rtl" style={{ fontFamily: "'Amiri Quran', serif" }}>{t.nameArabic}</p>
                   </div>
                 </button>
               ))}

@@ -12,6 +12,7 @@ interface WeakHadith {
   grade: string;
   topic: string;
   scholars: string;
+  source?: string;
   explanation: string;
   correctVersion?: string;
   circulation: "widespread" | "common" | "occasional";
@@ -85,6 +86,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "no-basis", grade: "Lā Aṣla Lahu",
     topic: "Ethics", circulation: "common",
     scholars: "Scholars of hadith",
+    source: "No chain in the six canonical collections (Bukhari, Muslim, Abu Dawud, Tirmidhi, Nasa'i, Ibn Majah).",
     explanation: "This is commonly shared as a hadith but has no reliable chain of transmission from the Prophet ﷺ. It may be a wise saying attributed to others, or a distortion of related authentic teachings.",
     correctVersion: "Whoever believes in Allah and the Last Day should say something good or remain silent. (Bukhari 6018 — Ṣaḥīḥ)"
   },
@@ -95,6 +97,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf",
     topic: "Supplication", circulation: "common",
     scholars: "Al-Ḥākim, Al-Albani",
+    source: "Al-Ḥākim, al-Mustadrak; Abu Yaʿlā, al-Musnad — graded ḍaʿīf by Al-Albani.",
     explanation: "Found in al-Ḥākim's Mustadrak and Abu Yaʿlā's Musnad, but with weak chains. Al-Albani graded it ḍaʿīf. The meaning is sound and aligned with authentic Islamic teachings on duʿāʾ, but it cannot be confidently attributed to the Prophet ﷺ.",
     correctVersion: "Your Lord said: Call upon Me, and I will respond to you. (Quran 40:60)"
   },
@@ -135,6 +138,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "very-weak", grade: "Ḍaʿīf Jiddan",
     topic: "Prayer", circulation: "common",
     scholars: "Ibn Ḥajar al-ʿAsqalānī, Al-Albani",
+    source: "No reliable chain in the six canonical collections; related authentic text: Quran 2:45.",
     explanation: "This specific formulation as a prophetic hadith is not established. While turning to prayer in times of difficulty is genuinely Islamic and supported by authentic hadiths, this particular phrasing lacks a reliable attribution chain.",
     correctVersion: "And seek help through patience and prayer. (Quran 2:45)"
   },
@@ -205,6 +209,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "no-basis", grade: "Lā Aṣla Lahu (No prophetic basis)",
     topic: "Spirituality", circulation: "common",
     scholars: "Scholars of hadith and spiritual authors",
+    source: "No chain in the hadith collections; circulated in Sufi/devotional literature.",
     explanation: "This saying circulates widely in Islamic spiritual literature and is sometimes cited in Sufi contexts. However, no reliable chain traces it to the Prophet ﷺ as a hadith. It may derive from a Quranic reflection or scholarly wisdom, but attributing it directly to the Prophet ﷺ as a hadith is unfounded.",
     correctVersion: "Whoever loves to meet Allah, Allah loves to meet him. (Bukhari 6507 — Ṣaḥīḥ)"
   },
@@ -215,6 +220,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "no-basis", grade: "Lā Aṣla Lahu (No prophetic basis)",
     topic: "Theology", circulation: "common",
     scholars: "Ibn Taymiyyah (Majmūʿ al-Fatāwā), Al-Nawawi, Al-Albani",
+    source: "Ibn Taymiyyah, Majmūʿ al-Fatāwā; al-Nawawi; Al-Albani — no prophetic chain.",
     explanation: "Ibn Taymiyyah and al-Nawawi both investigated this and concluded it has no reliable prophetic chain. It is a philosophical concept found in Greek and Sufi writings that was later attributed to the Prophet ﷺ. While self-knowledge is valuable in Islamic spirituality, this specific attribution to the Prophet ﷺ is not established.",
     correctVersion: undefined
   },
@@ -245,6 +251,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "very-weak", grade: "Ḍaʿīf Jiddan / Lā Aṣla Lahu",
     topic: "Ethics", circulation: "common",
     scholars: "Al-Albani, Ibn Ḥajar, Al-Suyūṭī",
+    source: "Al-Albani, Ibn Ḥajar and al-Suyūṭī on the variants; the authentic text is Bukhari 1 / Muslim 1907.",
     explanation: "Multiple variant wordings of this hadith circulate, none of them with a reliable chain reaching the Prophet ﷺ. Al-Albani and other scholars confirmed the weakness or lack of basis for all these variants. The authentic teaching on intention is found in Bukhari and Muslim in different wordings.",
     correctVersion: "Actions are judged only by intentions. (Bukhari 1, Muslim 1907 — Mutawātir)"
   },
@@ -265,6 +272,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (some: Ḥasan)",
     topic: "Ethics", circulation: "common",
     scholars: "Al-Albani, Shuʿayb al-Arnaʾūṭ",
+    source: "Bukhari, al-Adab al-Mufrad #112; graded by Al-Albani and Shuʿayb al-Arnaʾūṭ.",
     explanation: "This hadith appears in Bukhari's al-Adab al-Mufrad (#112) and other collections. Scholars differ: some grade it weak due to chain issues, while others consider it Ḥasan through corroborating narrations. The meaning is sound and Islamic ethics strongly support it, but attributing it as Ṣaḥīḥ is contested.",
     correctVersion: "The one who sleeps full while his neighbor is hungry is not one of us — is a supported meaning, though this exact wording's chain is disputed."
   },
@@ -295,6 +303,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (chains disputed; some: Ḥasan)",
     topic: "Theology", circulation: "widespread",
     scholars: "Al-Albani graded some chains Ḥasan; others (Ibn Ḥazm) declared all chains weak",
+    source: "Abu Dawud and Tirmidhi (numerous chains); Al-Albani accepted some as Ḥasan, Ibn Ḥazm rejected all.",
     explanation: "This hadith appears in Abu Dawud, Tirmidhi, and others with numerous chains. Scholars are deeply divided: Al-Albani accepted some chains as Ḥasan while Ibn Ḥazm and others rejected all chains. Even those who accept it dispute what 'one sect' means. It should not be used to declare other Muslims as hellbound.",
     correctVersion: "Hold fast to the main body of Muslims (al-sawād al-aʿẓam). (Abu Dawud — partially supported)"
   },
@@ -325,6 +334,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "fabricated", grade: "Mawḍūʿ (Fabricated) / Lā Aṣla Lahu",
     topic: "Health", circulation: "widespread",
     scholars: "Scholars of hadith — modern fabrication with no classical chain",
+    source: "No classical hadith collection records it; modern fabrication.",
     explanation: "This has no basis whatsoever in any hadith collection. It appears to be a modern fabrication that spread through social media and health circles with an Islamic veneer. No classical muhaddith ever recorded or investigated this narration. The Prophet ﷺ ate dates, honey, and other foods without such restrictions.",
     correctVersion: "The son of Adam fills no vessel worse than his stomach. A few morsels that keep his back straight are sufficient... (Tirmidhi 2380 — Ṣaḥīḥ)"
   },
@@ -335,6 +345,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "no-basis", grade: "Lā Aṣla Lahu",
     topic: "Prayer", circulation: "occasional",
     scholars: "Scholars of hadith",
+    source: "No chain in the hadith collections; circulated in Arabic devotional texts.",
     explanation: "This narration circulates in some Arabic devotional contexts but has no reliable chain. It is sometimes used to encourage sending blessings (ṣalāt) upon the Prophet ﷺ, but the specific prophetic attribution is unestablished.",
     correctVersion: "The most deserving of intercession on the Day of Resurrection is he who sent the most blessings upon me. (Tirmidhi 484 — Ḥasan)"
   },
@@ -345,6 +356,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "no-basis", grade: "Lā Aṣla Lahu (as a hadith)",
     topic: "Spirituality", circulation: "common",
     scholars: "Al-Albani and scholars of hadith",
+    source: "No chain in the hadith collections; Quran 13:28 supports the meaning.",
     explanation: "This phrase circulates as a prophetic hadith, but no reliable chain traces it to the Prophet ﷺ. The meaning is strongly supported by the Quran itself ('Verily in the remembrance of Allah do hearts find rest' — 13:28), but attributing this specific wording as a hadith is not established.",
     correctVersion: "Verily in the remembrance of Allah do hearts find rest. (Quran 13:28)"
   },
@@ -395,6 +407,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (some scholars: Ḥasan)",
     topic: "Travel", circulation: "common",
     scholars: "Al-Albani noted chains differ",
+    source: "Bukhari #1804 and Muslim #1927 (authentic); the issue is truncation.",
     explanation: "This hadith appears in Bukhari (#1804) and Muslim (#1927) with a complete chain and is actually considered authentic by the majority of scholars! However, it is often misquoted, misattributed, or taken out of context — the full hadith explains that when a traveler finishes his purpose, he should return home quickly. Many cite only the first part as a standalone statement, which is a form of truncation.",
     correctVersion: "Travel is a piece of punishment that prevents one of you from sleeping, eating, and drinking properly. So when one of you has finished his business, he should hurry back to his family. (Bukhari 1804 — Ṣaḥīḥ)"
   },
@@ -455,6 +468,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (chains debated; in Bukhari but with scholarly reservations)",
     topic: "End Times", circulation: "widespread",
     scholars: "Ibn Ḥajar al-ʿAsqalānī, Al-Albani, Contemporary scholars",
+    source: "Bukhari and Muslim; Ibn Ḥajar's commentary; the context is eschatological.",
     explanation: "This narration appears in Bukhari and Muslim with chains many consider ṣaḥīḥ. However, leading scholars including Ibn Ḥajar noted ambiguities in the text. Contemporary scholars warn that this is a prophetic description of end-time events — not a license for violence — and that the context is specific eschatological warfare, not a general call to fight Jewish people. It has been catastrophically misused to justify hatred and violence.",
     correctVersion: "This narration, if authentic, refers to eschatological events, not a justification for hatred or violence against Jewish people in the current age."
   },
@@ -465,6 +479,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (often misquoted as standalone)",
     topic: "Ethics", circulation: "widespread",
     scholars: "Al-Albani — note: partial hadith context often dropped",
+    source: "Bukhari #6125 and Muslim #1734 (authentic); the issue is standalone misuse.",
     explanation: "This phrase is actually part of an authentic hadith in Bukhari (6125) and Muslim (1734): 'Make things easy, do not make them difficult. Give good tidings and do not repel people.' The issue is not its authenticity but its misuse as a standalone permission to ignore obligations — the Prophet ﷺ said this in the context of teaching and dealing with new Muslims, not as blanket permission for religious laxity.",
     correctVersion: "Make things easy and do not make things difficult; give good tidings and do not repel people. (Bukhari 6125 — Ṣaḥīḥ)"
   },
@@ -478,6 +493,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (incomplete citation)",
     topic: "Prayer", circulation: "widespread",
     scholars: "Scholars of hadith — note: often truncated, original includes 'except four'",
+    source: "Abu Dawud #1067 (Ḥasan); the full text has the four exceptions.",
     explanation: "The actual hadith states: 'Friday prayer is obligatory on every free adult Muslim except four: a slave, a woman, a child, and one who is sick.' (Abu Dawud 1067, graded Ḥasan). Circulating the truncated version removes the qualifications and leads to incorrect rulings. The hadith itself is not weak, but its common truncated form is misrepresentation.",
     correctVersion: "Friday prayer is an obligatory duty on every Muslim in congregation, except four: a slave, a woman, a child, and someone who is ill. (Abu Dawud 1067 — Ḥasan)"
   },
@@ -508,6 +524,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (chain issues)",
     topic: "Salawat", circulation: "widespread",
     scholars: "Al-Albani noted chain weakness; other scholars consider it acceptable by corroboration",
+    source: "Weak chain; al-Suyūṭī accepted it by corroboration; Abu Dawud #1531 is the authentic parallel.",
     explanation: "This narration has a weak chain. However, scholars like Al-Suyūṭī accepted it through corroborating evidence. The authentic hadith in Abu Dawud (1531) states that deeds are presented to the Prophet ﷺ on Fridays. Sending salawat on the Prophet ﷺ on Friday is established authentically in Sahih collections.",
     correctVersion: "The best of your days is Friday. On that day, increase your prayers (salawat) upon me, for your prayers are presented to me. (Abu Dawud 1531 — Ṣaḥīḥ)"
   },
@@ -518,6 +535,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (misquoted — correct version is ṣaḥīḥ)",
     topic: "Du'a", circulation: "common",
     scholars: "Al-Albani — note on correct form",
+    source: "Muslim #2733 (authentic parallel); the circulated absolute wording is the defect.",
     explanation: "The authentic hadith is: 'The du'a of a person for his Muslim brother in his absence is answered. By his head there is an appointed angel; whenever he makes du'a for his brother, the appointed angel says: Ameen, and may you receive the like.' (Muslim 2733). This is often circulated with the words 'is answered' used as an absolute, whereas the original conveys a merit and the angel's ameen — not a guaranteed answer.",
     correctVersion: "The supplication of a Muslim for his brother in his absence is answered. Near his head there is an appointed angel; whenever he makes du'a for good for his brother, the angel says: Ameen, and for you the same. (Muslim 2733 — Ṣaḥīḥ)"
   },
@@ -548,6 +566,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "no-basis", grade: "Lā Aṣla Lahu (Popular paraphrase, not prophetic text)",
     topic: "Intention", circulation: "widespread",
     scholars: "Scholars of hadith",
+    source: "Not a hadith; a paraphrase of Bukhari 1.",
     explanation: "This exact phrasing is not a hadith. It is a popular paraphrase of the authentic hadith of Umar ibn al-Khattab (ra). The actual prophetic text does not say 'intention is everything' as a standalone statement; rather, it says actions are judged by their intentions and each person gets what they intend.",
     correctVersion: "Actions are judged only by intentions, and every person will have only what they intended. (Bukhari 1 — Ṣaḥīḥ)"
   },
@@ -588,6 +607,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf Jiddan as a definitive statement",
     topic: "Ramadan", circulation: "widespread",
     scholars: "Al-Albani, Ibn Rajab al-Ḥanbalī, Majority of scholars",
+    source: "Bukhari #2020 and Muslim #1167; no ṣaḥīḥ text fixes the 27th.",
     explanation: "No authentic hadith definitively identifies the 27th as Laylat al-Qadr. The Prophet ﷺ instructed believers to seek it in the last ten odd nights (Bukhari 2020, Muslim 1167). Ibn Masʿūd (ra) and Ubayy ibn Kaʿb (ra) had differing views. The 27th is among the most likely candidates but presenting it as certain is not supported by any ṣaḥīḥ text. Some scholars cite reports from Ubayy but these are not marfūʿ (traced to the Prophet ﷺ).",
     correctVersion: "Seek Laylat al-Qadr in the odd nights of the last ten nights of Ramadan. (Bukhari 2020 — Ṣaḥīḥ)"
   },
@@ -648,6 +668,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf (chains disputed; some scholars accept by corroboration)",
     topic: "Spirituality", circulation: "widespread",
     scholars: "Ibn Rajab al-Ḥanbalī, Al-Albani, Ibn Taymiyya",
+    source: "Al-Albani; Ibn Taymiyya; Ibn Rajab — the chains are disputed.",
     explanation: "Scholars differ significantly on this narration. Al-Albani graded it weak. Ibn Taymiyya also questioned its chains. However, Ibn Rajab and others accepted it through multiple corroborating chains. The night of the 15th of Shaʿbān became a matter of scholarly dispute: some see merit in it as a night of worship, others discourage specifying it with particular devotions not established by the Sunnah.",
     correctVersion: undefined
   },
@@ -658,6 +679,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Note: practice of companions, not prophetic text",
     topic: "Appearance", circulation: "widespread",
     scholars: "Al-Albani, Ibn Ḥajar",
+    source: "Bukhari #5893; the fistful is Ibn ʿUmar's practice, not a prophetic command.",
     explanation: "The authentic prophetic command is simply to 'let the beard grow' (ʾafū al-liḥā) — without specifying a minimum or maximum length. The 'one fistful' practice is reported from ʿAbdullah ibn ʿUmar (ra) as his personal practice — not a direct prophetic command. Scholars differ: the Ḥanafī school accepts one fistful as the minimum, while others say the obligation is simply to grow the beard and not shave it.",
     correctVersion: "Cut the mustaches short and let the beards grow. (Bukhari 5893 — Ṣaḥīḥ)"
   },
@@ -748,6 +770,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "fabricated", grade: "Mawḍūʿ",
     topic: "Spirituality", circulation: "common",
     scholars: "Al-Albani, Scholars of hadith — no chain traced to the Prophet ﷺ",
+    source: "No chain in the hadith collections; Sufi/philosophical circulation.",
     explanation: "This mystical-sounding phrase has no prophetic chain. It is widely circulated in Sufi and philosophical circles, sometimes attributed to the Prophet ﷺ. Scholars of hadith found no chain for it in any hadith collection.",
     correctVersion: undefined
   },
@@ -808,6 +831,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Note: Practice of companions, not prophetic text",
     topic: "Eid", circulation: "widespread",
     scholars: "Ibn Abi Shaybah — reported as practice of Ibn Masʿūd and others, not from the Prophet ﷺ directly",
+    source: "Reported from the Companions; no fixed prophetic formula.",
     explanation: "The specific formula of the Eid takbīr is reported from companions (ṣaḥābah), not as a direct prophetic hadith with a specified formula. Scholars differ on the exact formula. What is established is that takbīr is recommended during the days of Eid, with various legitimate formulas reported from the companions. Muslims should know that no single formula has a definitive prophetic text.",
     correctVersion: "Magnify Allah for having guided you, that you may be grateful. (Quran 2:185) — The exact formula comes from companions."
   },
@@ -828,6 +852,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf — specific number 100 in morning not established",
     topic: "Dhikr", circulation: "common",
     scholars: "Al-Albani — questioned the specific number/timing",
+    source: "General virtues authentic; the specific 100-count version is not reliably authenticated.",
     explanation: "While the general virtues of saying Subḥānallāh are well-established in authentic hadiths, this specific version with the specific number 100 in the morning with sin erasure is not reliably authenticated. Muslims should be aware that there are many authentic morning adhkār in reliable hadith collections.",
     correctVersion: "Whoever says: 'Subḥān Allāh wa bi-ḥamdihī' one hundred times in a day, his sins are forgiven, even if they be as much as the foam of the sea. (Muslim 2691 — Ṣaḥīḥ)"
   },
@@ -838,6 +863,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "fabricated", grade: "Mawḍūʿ",
     topic: "Food", circulation: "occasional",
     scholars: "Scholars of hadith — no chain found",
+    source: "No chain of narration; the 'removes impurity' claim is a fabrication.",
     explanation: "This has no chain of narration whatsoever. Saying Bismillah before eating is recommended in authentic hadiths, but the claim that it 'removes impurity from food' is a fabrication.",
     correctVersion: "When one of you eats, he should mention Allah's name at the start (say Bismillah). If he forgets at the start, he should say 'Bismillāh awwalahu wa ākhirahu.' (Abu Dawud 3767 — Ṣaḥīḥ)"
   },
@@ -848,6 +874,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "fabricated", grade: "Mawḍūʿ",
     topic: "Purification", circulation: "occasional",
     scholars: "Scholars of hadith — contradicts established sunnah",
+    source: "Bukhari #159 (three washings); no authentic text specifies seven.",
     explanation: "This contradicts the established sunnah: wuḍūʾ requires each part to be washed once (as the minimum), with three times being the established sunnah of the Prophet ﷺ (Bukhari 159). No authentic hadith specifies seven washings for any part of wuḍūʾ.",
     correctVersion: "The Prophet ﷺ performed wuḍūʾ washing each part once. (Bukhari 157 — Ṣaḥīḥ). Three times is the recommended sunnah."
   },
@@ -858,6 +885,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Ḍaʿīf — no chain established",
     topic: "Ethics", circulation: "occasional",
     scholars: "Scholars of hadith",
+    source: "No reliable chain; greeting is established by other authentic hadiths.",
     explanation: "No reliable chain has been found for this narration. However, greeting fellow Muslims is well established in the Sunnah through multiple authentic hadiths.",
     correctVersion: "Spread salam among yourselves. (Muslim 54 — Ṣaḥīḥ)"
   },
@@ -868,6 +896,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "very-weak", grade: "Ḍaʿīf Jiddan",
     topic: "Du'a", circulation: "widespread",
     scholars: "Al-Albani — no reliable chain",
+    source: "Tirmidhi #1905 (Ḥasan); the absolute wording is the defect.",
     explanation: "While there is an authentic hadith mentioning that a traveller's du'a is among those that are answered (Tirmidhi 1905 — Ḥasan), the absolute version 'never rejected' as a standalone statement is not from a reliable chain. The authentic text includes this alongside other categories of answered du'a as an encouragement, not an absolute guarantee.",
     correctVersion: "Three du'as are not rejected: the du'a of a father, the du'a of a fasting person, and the du'a of a traveller. (Tirmidhi 1905 — Ḥasan)"
   },
@@ -878,6 +907,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "fabricated", grade: "Mawḍūʿ",
     topic: "Knowledge", circulation: "common",
     scholars: "Al-Albani, Scholars of hadith",
+    source: "No authentic prophetic source; the obligation is juristic derivation.",
     explanation: "This specific narration making Arabic learning a religious obligation is not from an authentic prophetic source. While learning Arabic to understand the Quran is strongly recommended and considered an obligation by many scholars of fiqh, this is based on juristic derivation — not a prophetic hadith with a reliable chain.",
     correctVersion: "Indeed We have sent it down as an Arabic Quran so that you might understand. (Quran 12:2)"
   },
@@ -928,6 +958,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "fabricated", grade: "Mawḍūʿ",
     topic: "Spirituality", circulation: "occasional",
     scholars: "Scholars of hadith — no chain",
+    source: "Not in any reliable collection; Quran 2:34 and 7:12.",
     explanation: "This is not found in any reliable hadith collection with an authentic chain. The Quran clearly states that Iblīs refused to prostrate out of arrogance (2:34, 7:12). A narrative of him weeping contradicts what is Quranic.",
     correctVersion: "And when We said to the angels: Prostrate before Adam — they all prostrated except Iblīs. He refused and was arrogant and became one of the disbelievers. (Quran 2:34)"
   },
@@ -938,6 +969,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "weak", grade: "Juristic opinion, not prophetic hadith",
     topic: "Appearance", circulation: "common",
     scholars: "Scholarly disagreement — Ḥanafī view vs. others",
+    source: "Bukhari #5893; the 'one fistful' is juristic ijtihād.",
     explanation: "No hadith uses the word 'ḥarām' (prohibited) for cutting the beard to a specific length. The prophetic command is to let the beard grow and not shave it entirely. The 'one fistful minimum' is an ijtiḥād (juristic deduction) of some scholars — not a direct prophetic text. Presenting this as a definitive prophetic command is inaccurate.",
     correctVersion: "Let the beards grow and trim the mustaches. (Bukhari 5893 — Ṣaḥīḥ)"
   },
@@ -968,6 +1000,7 @@ const WEAK_HADITHS: WeakHadith[] = [
     verdict: "very-weak", grade: "Ḍaʿīf Jiddan",
     topic: "Ramadan", circulation: "common",
     scholars: "Al-Albani — no reliable chain",
+    source: "Quran 97:4; the pebble addition has no reliable chain.",
     explanation: "This specific addition about pebbles has no reliable chain. The Quran does affirm that angels descend on Laylat al-Qadr (97:4), but this specific numerical comparison is not established.",
     correctVersion: "The night of decree is better than a thousand months. The angels and the Spirit descend therein by permission of their Lord for every matter. (Quran 97:3-4)"
   },
@@ -1069,11 +1102,12 @@ export default function WeakHadithsPage() {
       </div>
 
       {/* Stats row */}
-      <div className="grid grid-cols-4 gap-2 mb-5">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-5" data-testid="weak-stats">
         {[
           { label: "Total", count: WEAK_HADITHS.length, color: "text-foreground" },
           { label: "Fabricated", count: WEAK_HADITHS.filter((h) => h.verdict === "fabricated").length, color: "text-rose-400" },
           { label: "Very Weak", count: WEAK_HADITHS.filter((h) => h.verdict === "very-weak").length, color: "text-orange-400" },
+          { label: "Weak", count: WEAK_HADITHS.filter((h) => h.verdict === "weak").length, color: "text-amber-400" },
           { label: "No Basis", count: WEAK_HADITHS.filter((h) => h.verdict === "no-basis").length, color: "text-red-400" },
         ].map(({ label, count, color }) => (
           <div key={label} className="rounded-xl border border-border bg-card px-3 py-2.5 text-center">
@@ -1102,7 +1136,7 @@ export default function WeakHadithsPage() {
           const isOpen = expanded === h.id;
           return (
             <motion.div key={h.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.04 }}>
-              <div className={cn("rounded-xl border overflow-hidden", vc.bg, vc.border)}>
+              <div data-testid="weak-entry" className={cn("rounded-xl border overflow-hidden", vc.bg, vc.border)}>
                 <button onClick={() => setExpanded(isOpen ? null : h.id)}
                   className="w-full text-left px-5 py-4 flex items-start justify-between gap-3">
                   <div className="flex-1 min-w-0">
@@ -1128,8 +1162,14 @@ export default function WeakHadithsPage() {
                     className="px-5 pb-5 border-t border-border/50">
                     <div className="pt-4 space-y-3">
                       <div>
-                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">Scholar Verdicts</p>
+                        <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">Verdict &amp; source</p>
                         <p className="text-xs text-muted-foreground leading-relaxed">{h.scholars}</p>
+                        {h.source && !h.scholars.includes(h.source) && (
+                          <p className="mt-1 text-[11px] text-muted-foreground/90 leading-relaxed">
+                            <span className="font-medium text-foreground/80">Reference:</span>{" "}
+                            {h.source}
+                          </p>
+                        )}
                       </div>
                       <div>
                         <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wide mb-1">Why It's Problematic</p>

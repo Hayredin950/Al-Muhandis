@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { useQuery } from "@tanstack/react-query";
 import {
   Settings2, Type, Music2, Languages, Download, RotateCcw,
   Check, ChevronRight, Volume2, Eye, EyeOff, Palette,
@@ -50,6 +51,21 @@ const DOWNLOAD_ITEMS = [
   },
 ];
 
+interface StatusResponse {
+  aiProviders?: {
+    order?: string[];
+    chat?: { configured?: boolean; target?: { provider?: string; model?: string } };
+    embedding?: { configured?: boolean; provider?: string; model?: string; dim?: number };
+    providers?: Record<string, { keys?: number; state?: string; models?: string[] }>;
+  };
+}
+
+const PROVIDER_LABELS: Record<string, string> = {
+  nvidia: "NVIDIA",
+  gemini: "Google Gemini",
+  openai: "OpenAI",
+};
+
 const THEME_OPTIONS = [
   {
     id: "dark" as const,
@@ -82,6 +98,21 @@ export default function SettingsPage() {
   const [downloadStates, setDownloadStates] = useState<Record<string, "idle" | "downloading" | "done">>({
     "sahih-int": "done",
   });
+
+  // Read the real provider/model from the API instead of a hardcoded label.
+  const { data: status } = useQuery<StatusResponse>({
+    queryKey: ["status"],
+    queryFn: async () => {
+      const response = await fetch("/api/status");
+      if (!response.ok) throw new Error("Failed to load status");
+      return response.json() as Promise<StatusResponse>;
+    },
+    staleTime: 60_000,
+  });
+
+  const aiChat = status?.aiProviders?.chat;
+  const aiEmbedding = status?.aiProviders?.embedding;
+  const aiOrder = status?.aiProviders?.order ?? [];
 
   const handleDownload = (id: string) => {
     setDownloadStates((prev) => ({ ...prev, [id]: "downloading" }));
@@ -277,6 +308,31 @@ export default function SettingsPage() {
                     )}
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Home */}
+            <div className="rounded-xl border border-border bg-card overflow-hidden">
+              <div className="px-4 py-3 bg-muted/20 border-b border-border">
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Home</p>
+              </div>
+              <div className="flex items-center justify-between p-4">
+                <div className="flex-1 pr-4">
+                  <p className="text-sm font-medium text-foreground">Islamic calendar dates</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Show upcoming Hijri dates on the home page. They are labelled as calendar
+                    dates, not obligations, and some are disputed among scholars.
+                  </p>
+                </div>
+                <button
+                  onClick={() => updateSetting("showCalendar", !settings.showCalendar)}
+                  className={cn("relative w-11 h-6 rounded-full transition-all shrink-0", settings.showCalendar ? "bg-primary" : "bg-muted")}
+                  aria-pressed={settings.showCalendar}
+                  aria-label="Show Islamic calendar dates on home"
+                  data-testid="calendar-toggle"
+                >
+                  <div className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all" style={{ left: settings.showCalendar ? "calc(100% - 22px)" : "2px" }} />
+                </button>
               </div>
             </div>
 
@@ -574,9 +630,29 @@ export default function SettingsPage() {
               <span>Hadith collections</span>
               <span className="text-foreground">9 Major Collections</span>
             </div>
-            <div className="flex items-center justify-between">
-              <span>AI model</span>
-              <span className="text-foreground">GPT-5 Mini</span>
+            <div className="flex items-start justify-between gap-3" data-testid="ai-chat">
+              <span>AI chat</span>
+              <span className="text-foreground text-right">
+                {aiChat?.target?.provider
+                  ? `${PROVIDER_LABELS[aiChat.target.provider] ?? aiChat.target.provider} · ${aiChat.target.model ?? "model not reported"}`
+                  : "Not configured"}
+              </span>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <span>AI embeddings</span>
+              <span className="text-foreground text-right">
+                {aiEmbedding?.configured && aiEmbedding.model
+                  ? `${PROVIDER_LABELS[aiEmbedding.provider ?? ""] ?? aiEmbedding.provider} · ${aiEmbedding.model}${aiEmbedding.dim ? ` (${aiEmbedding.dim}-d)` : ""}`
+                  : "Not configured"}
+              </span>
+            </div>
+            <div className="flex items-start justify-between gap-3">
+              <span>Provider order</span>
+              <span className="text-foreground text-right">
+                {aiOrder.length > 0
+                  ? aiOrder.map((id) => PROVIDER_LABELS[id] ?? id).join(" → ")
+                  : "—"}
+              </span>
             </div>
           </div>
           <p className="text-[10px] text-muted-foreground mt-4 leading-relaxed border-t border-border pt-3">

@@ -402,8 +402,9 @@ export default function Home() {
         </motion.div>
       )}
 
-      {/* Calendar observances — neutral */}
-      <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28, duration: 0.5 }}>
+      {/* Calendar observances — neutral, and optional from Settings. */}
+      {settings.showCalendar && (
+      <motion.div data-testid="home-calendar" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.28, duration: 0.5 }}>
         {(() => {
           const events = [
             { name: "Islamic New Year (Muharram)", arabic: "محرم", month: 0, day: 1 },
@@ -454,6 +455,7 @@ export default function Home() {
           } catch { return null; }
         })()}
       </motion.div>
+      )}
 
       {/* Featured collections — counts from the same summary */}
       <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.32, duration: 0.5 }}>

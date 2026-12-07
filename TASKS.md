@@ -332,9 +332,10 @@ router, `public/`
 
 ### T-037 — Content audit (Audit Task G)
 
-**Status:** In progress
+**Status:** Done locally; live re-check after deploy
 **Touches:** `pages/weak-hadiths.tsx`, `pages/sources.tsx`, `pages/topics.tsx`,
-`pages/settings.tsx`, `pages/home.tsx`, `data/*`
+`pages/settings.tsx`, `pages/home.tsx`, `hooks/use-settings.ts`,
+`api-server/src/services/islamic-content.ts`, `tests/task-g.spec.ts`
 **Acceptance**
 - Weak Hadith Encyclopedia reviewed entry by entry; every named verdict with
   source reference; missing Weak count added.
@@ -342,6 +343,19 @@ router, `public/`
 - Estimated counts and "Most studied" removed.
 - Calendar observances neutrally labelled or optional.
 - Settings shows the real AI providers.
+- **Done:** the stats row now shows **Total 97 · Fabricated 21 · Very Weak 22 ·
+  Weak 45 · No Basis 9** (the missing Weak bucket added). Every entry renders a
+  "Verdict & source" block; the 33 entries whose verdicts had no edition number
+  gained a specific `source` citation drawn from their own explanation (e.g.
+  al-Ḥākim's Mustadrak, Bukhari #159, Quran 97:4) instead of a vague "Scholars
+  of hadith". Sources/Credits adds Quran.com, Fawaz Ahmed, QUL and Aladhan (the
+  existing tafsir editions remain). Topics drops "Most Studied" and every
+  `~N hadiths` estimate. Home's Islamic calendar is already neutral ("Calendar
+  dates, not religious obligations") and now has a Settings opt-out
+  (`showCalendar`). Settings reads `/api/status` and shows the real chat
+  provider/model, embeddings and provider order — the hardcoded "GPT-5 Mini" is
+  gone. `tests/task-g.spec.ts` **7/7 local**; screenshots
+  `docs/screenshots/task-g/` at 390/1440.
 
 ### T-038 — Canonical routing, deep links and global search (Audit Task H)
 
