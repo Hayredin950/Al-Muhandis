@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { quranHref, hadithHref, collectionHref } from "@/lib/refs";
 import { stripFootnoteMarkers } from "@/components/quran-footnotes";
 import { useNote } from "@/hooks/use-notes";
-import { GradeBadge, InlineGradeBadge, GradeTrust, type GraderVerdict } from "@/components/grade-badge";
+import { GradeBadge, InlineGradeBadge, GradeTrust, graderKey, type GraderVerdict } from "@/components/grade-badge";
 import { IsnadMap, type IsnadData } from "@/components/isnad-map";
 import { MarkdownRenderer } from "@/components/markdown-renderer";
 
@@ -585,8 +585,11 @@ export default function HadithDetail() {
         </div>
       </motion.div>
 
-      {/* Tab navigation */}
-      <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/40 border border-border mb-5 overflow-x-auto">
+      {/* Tab navigation — sticky so the one-page structure stays reachable. */}
+      <div
+        data-testid="hadith-tab-nav"
+        className="sticky top-14 z-20 mb-5 flex items-center gap-1 overflow-x-auto rounded-xl border border-border bg-background/95 p-1 backdrop-blur md:top-[57px]"
+      >
         {TABS.map(({ id, label, icon: Icon }) => (
           <button
             key={id}
@@ -618,50 +621,65 @@ export default function HadithDetail() {
               collectionId={hadith.collectionId}
             />
 
-            {/* Grade reason — formatted scholar verdicts */}
+            {/* Grading table — one row per named verdict, with its source. */}
             {((hadith.graders && hadith.graders.length > 0) || hadith.gradeReason) &&
-              collectionId !== "hadeethenc" && (
-              <div className="rounded-xl border border-border bg-card p-4">
-                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-3">
-                  Scholar Verdicts on This Chain
-                </p>
-                <div className="space-y-1.5">
-                  {(hadith.graders && hadith.graders.length > 0
+              collectionId !== "hadeethenc" && (() => {
+                const verdicts: GraderVerdict[] =
+                  hadith.graders && hadith.graders.length > 0
                     ? hadith.graders
                     : (hadith.gradeReason ?? "")
                         .split("|")
-                        .map((v) => {
-                          const idx = v.indexOf(":");
+                        .map((value) => {
+                          const idx = value.indexOf(":");
                           if (idx === -1) return null;
-                          return { name: v.slice(0, idx).trim(), verdict: v.slice(idx + 1).trim() };
+                          return { name: value.slice(0, idx).trim(), verdict: value.slice(idx + 1).trim() };
                         })
-                        .filter((v): v is GraderVerdict => Boolean(v))
-                  ).map((grader, i) => {
-                    const gradeColor: Record<string, string> = {
-                      "Sahih": "text-emerald-400", "Hasan Sahih": "text-emerald-300",
-                      "Hasan": "text-blue-400", "Daif": "text-amber-400",
-                      "Da'if": "text-amber-400", "Daif Maqtu": "text-orange-400",
-                      "Daif Jiddan": "text-orange-500", "Munkar": "text-red-400",
-                      "Mawdu": "text-red-500", "Matruk": "text-red-500",
-                    };
-                    const color = gradeColor[grader.verdict] ?? "text-muted-foreground";
-                    return (
-                      <div key={`${grader.name}-${i}`} className="flex items-center gap-2 text-xs">
-                        <div className="w-1.5 h-1.5 rounded-full bg-border shrink-0" />
-                        <span className="text-muted-foreground">{grader.name}</span>
-                        <span className="text-muted-foreground/40">—</span>
-                        <span className={cn("font-medium", color)}>{grader.verdict}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-                <p className="text-[10px] text-muted-foreground mt-3 leading-snug">
-                  Grade data sourced from the published edition behind Fawaz Ahmed's hadith
-                  database. The headline is conservative: any named weak verdict lowers it,
-                  and disagreement is shown as “Disputed” rather than flattened.
-                </p>
-              </div>
-            )}
+                        .filter((value): value is GraderVerdict => Boolean(value));
+                return (
+                  <div className="surface-card overflow-hidden" data-testid="grading-table">
+                    <div className="border-b border-border px-4 py-3">
+                      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                        Grading table · every named verdict
+                      </p>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        A verdict is never inferred from commentary. The headline is conservative:
+                        any named weak verdict lowers it, and disagreement is shown as “Disputed”.
+                      </p>
+                    </div>
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-border text-[10px] uppercase tracking-wide text-muted-foreground">
+                          <th scope="col" className="px-4 py-2 font-medium">Scholar</th>
+                          <th scope="col" className="px-4 py-2 font-medium">Verdict</th>
+                          <th scope="col" className="px-4 py-2 font-medium">Source</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {verdicts.map((grader, index) => {
+                          const key = graderKey(grader.name);
+                          return (
+                            <tr key={`${grader.name}-${index}`} className="border-b border-border/60 last:border-0">
+                              <td className="px-4 py-2.5 font-medium text-foreground">
+                                {key ? (
+                                  <Link href={`/people/${key}`}>
+                                    <span className="text-primary hover:underline">{grader.name}</span>
+                                  </Link>
+                                ) : (
+                                  grader.name
+                                )}
+                              </td>
+                              <td className="px-4 py-2.5 text-muted-foreground">{grader.verdict}</td>
+                              <td className="px-4 py-2.5 text-muted-foreground">
+                                Published edition behind the Fawaz Ahmed hadith dataset
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                );
+              })()}
 
             {/* Historical Context Panel */}
             <HistoricalContextPanel hadith={hadith} baseUrl={BASE_URL} />
@@ -672,6 +690,7 @@ export default function HadithDetail() {
                 <div className="flex items-center gap-2 mb-3">
                   <div className="w-1 h-4 rounded-full bg-primary" />
                   <p className="text-xs font-semibold text-primary uppercase tracking-wide">Classical Commentary (Sharh)</p>
+                  <span className="ml-auto text-[10px] text-muted-foreground">Published source · shown before any AI text</span>
                 </div>
                 <MarkdownRenderer content={hadith.sharh} />
               </div>

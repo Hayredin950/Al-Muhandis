@@ -209,6 +209,34 @@
 }
 
 @layer utilities {
+  /* ─── Task F design tokens ────────────────────────────────────────────── */
+  /* A small, shared type + surface scale. Pages should compose these rather
+     than re-inventing weights, tracking and card borders. */
+  .text-eyebrow {
+    @apply text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground;
+  }
+  .text-display {
+    @apply text-3xl font-semibold tracking-tight text-foreground md:text-4xl;
+  }
+  .text-title {
+    @apply text-lg font-semibold tracking-tight text-foreground;
+  }
+  .text-body-muted {
+    @apply text-sm leading-relaxed text-muted-foreground;
+  }
+  .surface-card {
+    @apply rounded-2xl border border-border bg-card shadow-sm;
+  }
+  .surface-muted {
+    @apply rounded-xl border border-border/70 bg-muted/20;
+  }
+  .focus-ring {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+  }
+  .tap-target {
+    @apply min-h-11 min-w-11;
+  }
+
   /* ─── Premium Scrollbar ───────────────────────────────────────────────── */
   .premium-scroll {
     scrollbar-width: thin;

@@ -124,7 +124,8 @@ export function AudioPlayer() {
         animate={{ y: 0, opacity: 1 }}
         exit={{ y: 100, opacity: 0 }}
         transition={{ type: "spring", damping: 22, stiffness: 260 }}
-        className="fixed bottom-0 left-0 right-0 z-50 md:left-60"
+        data-testid="audio-player"
+        className="fixed bottom-14 left-0 right-0 z-40 md:bottom-0 md:left-80"
       >
         <div className="bg-card/95 backdrop-blur-xl border-t border-border shadow-2xl">
           {/* Expanded panel — Reciter Selector */}

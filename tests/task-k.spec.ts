@@ -99,10 +99,12 @@ test.describe("Task K — people model", () => {
     await expect(page.getByRole("button", { name: /^Authenticity$/ })).toBeVisible();
 
     // Al-Albani and Zubair Ali Zai are graded references with directory pages.
-    await expect(page.getByRole("link", { name: "Al-Albani" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Zubair Ali Zai" })).toBeVisible();
+    // The page shows the grader both in the headline trust panel and in the
+    // grading table, so scope the assertion to the first link.
+    await expect(page.getByRole("link", { name: "Al-Albani" }).first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zubair Ali Zai" }).first()).toBeVisible();
 
-    await page.getByRole("link", { name: "Al-Albani" }).click();
+    await page.getByRole("link", { name: "Al-Albani" }).first().click();
     await expect(page).toHaveURL(/\/people\/al-albani$/);
     await expect(page.getByRole("heading", { name: /Al-Albani/i })).toBeVisible();
   });

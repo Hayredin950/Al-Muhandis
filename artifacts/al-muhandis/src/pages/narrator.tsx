@@ -98,6 +98,7 @@ export default function NarratorPage() {
   const [showMore, setShowMore] = useState(false);
   const [showAllTeachers, setShowAllTeachers] = useState(false);
   const [showAllStudents, setShowAllStudents] = useState(false);
+  const [inspectEdge, setInspectEdge] = useState("");
   const [collection, setCollection] = useState("");
   const [grade, setGrade] = useState("");
   const id = narratorId ?? "";
@@ -587,6 +588,100 @@ export default function NarratorPage() {
         </div>
 
         <div className={cn("space-y-4", tab !== "network" && "hidden sm:block")}>
+          <ProfileSection
+            title="Chain inspector"
+            icon={Network}
+            actions={
+              <span className="text-[10px] text-muted-foreground" data-testid="chain-edge-count">
+                {data.teachersResolved.length + data.studentsResolved.length} recorded edges
+              </span>
+            }
+          >
+            {(() => {
+              const edges = [
+                ...data.teachersResolved.map((person, index) => ({
+                  key: `teacher-${index}`,
+                  relation: "teacher" as const,
+                  person,
+                })),
+                ...data.studentsResolved.map((person, index) => ({
+                  key: `student-${index}`,
+                  relation: "student" as const,
+                  person,
+                })),
+              ];
+              if (edges.length === 0) {
+                return (
+                  <p className="text-xs text-muted-foreground">
+                    No teacher or student edge is recorded for this narrator yet. The chain
+                    graph only links IDs, so nothing is inferred from a similar name.
+                  </p>
+                );
+              }
+              const selected = edges.find((edge) => edge.key === inspectEdge) ?? edges[0];
+              return (
+                <div className="space-y-3">
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    Pick one recorded edge. The inspector shows the direction (who heard from
+                    whom), the person&apos;s reliability and dates, and links to the full
+                    profile. A shared kunya or a similar name is never treated as an identity.
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+                    <select
+                      data-testid="chain-inspector-select"
+                      aria-label="Inspect a chain edge"
+                      value={selected.key}
+                      onChange={(event) => setInspectEdge(event.target.value)}
+                      className="focus-ring w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground"
+                    >
+                      {edges.map((edge) => (
+                        <option key={edge.key} value={edge.key}>
+                          {edge.relation === "teacher" ? "Heard from" : "Narrated to"}:{" "}
+                          {edge.person.name}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="self-center rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
+                      {selected.relation === "teacher" ? "Teacher → narrator" : "Narrator → student"}
+                    </span>
+                  </div>
+                  <div
+                    data-testid="chain-inspector-detail"
+                    className="rounded-xl border border-border bg-muted/20 p-3"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <p className="text-sm font-semibold text-foreground">
+                        {selected.person.id ? (
+                          <Link href={narratorHref(selected.person.id)}>
+                            <span className="text-primary hover:underline">
+                              {selected.person.name}
+                            </span>
+                          </Link>
+                        ) : (
+                          selected.person.name
+                        )}
+                      </p>
+                      <span className="text-[10px] text-muted-foreground">
+                        {selected.person.reliability ?? "Reliability not recorded"}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                      <span>d. {selected.person.diedAH != null ? `${selected.person.diedAH} AH` : "—"}</span>
+                      <span>
+                        {selected.relation === "teacher"
+                          ? "This narrator heard from this person"
+                          : "This person narrated from this narrator"}
+                      </span>
+                      {selected.person.id == null && (
+                        <span className="text-amber-500">No linked profile (stub edge)</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </ProfileSection>
+
           <ProfileSection
             title="Teachers — who he heard from"
             icon={GraduationCap}

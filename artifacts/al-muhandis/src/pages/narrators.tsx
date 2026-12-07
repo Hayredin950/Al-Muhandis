@@ -11,6 +11,7 @@ import {
   Info,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/page-header";
 import {
   fetchNarrators,
   reliabilityTone,
@@ -155,24 +156,24 @@ export default function NarratorsPage() {
   const connected = filtered.filter((narrator) => narrator.hadithCount > 0).length;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
-      <div className="mb-1 flex items-center gap-2">
-        <Users className="h-5 w-5 text-primary" />
-        <h1 className="text-2xl font-bold text-foreground">Narrator Web</h1>
-      </div>
-      <p className="mb-1 text-sm text-muted-foreground">
-        100 curated narrators with biographies, generation, death year, reliability,
-        critic statements, teachers and students.
-      </p>
-      <p className="mb-5 text-xs text-muted-foreground/80">
-        {data ? `${data.total} entries` : "Loading"} · {connected} linked to imported
-        records · source and limits recorded on the{" "}
-        <Link href="/sources">
-          <span className="text-primary hover:underline">Sources page</span>
-        </Link>
-        .
-      </p>
+    <div>
+      <PageHeader
+        eyebrow="Hadith science"
+        title="Narrator Web"
+        description="100 curated narrators with biographies, generation, death year, reliability, critic statements, teachers and students."
+        icon={<Users className="h-4 w-4" />}
+      >
+        <p className="text-xs text-muted-foreground/80">
+          {data ? `${data.total} entries` : "Loading"} · {connected} linked to imported
+          records · source and limits recorded on the{" "}
+          <Link href="/sources">
+            <span className="text-primary hover:underline">Sources page</span>
+          </Link>
+          .
+        </p>
+      </PageHeader>
 
+      <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6">
       <div className="relative mb-3">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
@@ -297,6 +298,7 @@ export default function NarratorsPage() {
           presented as the complete rijāl corpus.
         </p>
       </div>
+    </div>
     </div>
   );
 }

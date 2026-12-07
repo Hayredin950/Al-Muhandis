@@ -535,6 +535,7 @@ function AyahRow({
   translationOverride,
   translationLabel,
   translationPending = false,
+  showTranslation = true,
 }: {
   ayah: { id: number; ayahNumber: number; arabicText: string; translation: string; footnotes?: string | null; surahId: number };
   surahName: string;
@@ -547,6 +548,7 @@ function AyahRow({
   translationOverride?: { text: string; footnotes?: string | null } | null;
   translationLabel: string;
   translationPending?: boolean;
+  showTranslation?: boolean;
 }) {
   const [selectedWordPos, setSelectedWordPos] = useState<number | null>(null);
   const [showNote, setShowNote] = useState(false);
@@ -788,7 +790,7 @@ function AyahRow({
         </AnimatePresence>
 
         {/* Translation — the selector chooses the edition, never the tafsir. */}
-        {translationPending ? (
+        {!showTranslation ? null : translationPending ? (
           <div className="space-y-2" aria-label="Loading selected translation">
             <div className="h-3.5 w-full animate-pulse rounded-full bg-muted/50" />
             <div className="h-3.5 w-5/6 animate-pulse rounded-full bg-muted/50" />
@@ -801,7 +803,7 @@ function AyahRow({
             style={{ fontSize: `${settings.translationFontSize}px` }}
           />
         )}
-        {!translationPending && (
+        {!translationPending && showTranslation && (
           <p className="text-[10px] text-muted-foreground/70 mt-1.5">
             Translation: {translationLabel} · QuranEnc v1.1.2
           </p>
@@ -1049,6 +1051,10 @@ export default function SurahPage() {
   } = useGetSurah(fetchId);
   const { data: ayahs, isLoading: ayahsLoading } = useListAyahs(fetchId);
   const [selectedAyah, setSelectedAyah] = useState<number | null>(null);
+  // Three reading modes: Arabic only, Arabic + translation, and Study, which
+  // docks the selected verse's tafsir beside the text instead of opening it
+  // inline under every verse.
+  const [readerMode, setReaderMode] = useState<"arabic" | "translation" | "study">("translation");
   const [highlight, setHighlight] = useState<{ from: number; to: number } | null>(null);
   const [outOfRange, setOutOfRange] = useState<{ requested: number; nearest: number } | null>(null);
   const [isFullScreen, setIsFullScreen] = useState(false);
@@ -1205,8 +1211,22 @@ export default function SurahPage() {
     });
   };
 
+  const studyAyah = ayahs?.find((ayah) => ayah.id === selectedAyah) ?? null;
+
+  const setMode = (mode: "arabic" | "translation" | "study") => {
+    setReaderMode(mode);
+    if (mode === "study" && selectedAyah == null) {
+      setSelectedAyah(ayahs?.[0]?.id ?? null);
+    }
+  };
+
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8 pb-32">
+    <div
+      className={cn(
+        "mx-auto px-4 py-8 pb-32 transition-[max-width] duration-200",
+        readerMode === "study" ? "max-w-3xl xl:max-w-5xl xl:pr-[400px]" : "max-w-3xl",
+      )}
+    >
       <Link href="/quran">
         <button className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-all mb-6 group">
           <ChevronLeft className="w-4 h-4 group-hover:-translate-x-0.5 transition-transform" />
@@ -1239,6 +1259,33 @@ export default function SurahPage() {
 
           {/* Action buttons */}
           <div className="flex items-center justify-center gap-2 mt-4 flex-wrap">
+            <div
+              role="tablist"
+              aria-label="Reading mode"
+              data-testid="quran-mode-switch"
+              className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5"
+            >
+              {([
+                { id: "arabic", label: "Arabic" },
+                { id: "translation", label: "Translation" },
+                { id: "study", label: "Study" },
+              ] as const).map((mode) => (
+                <button
+                  key={mode.id}
+                  role="tab"
+                  aria-selected={readerMode === mode.id}
+                  onClick={() => setMode(mode.id)}
+                  className={cn(
+                    "rounded-full px-3 py-1.5 text-xs font-medium transition-all",
+                    readerMode === mode.id
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
             <button
               onClick={handlePlaySurah}
               className={cn(
@@ -1332,12 +1379,18 @@ export default function SurahPage() {
             surahName={surah.nameTransliterated}
             surahNumber={surah.number}
             totalAyahs={surah.ayahCount}
-            isSelected={selectedAyah === ayah.id}
-            onSelect={() => setSelectedAyah(selectedAyah === ayah.id ? null : ayah.id)}
+            isSelected={readerMode !== "study" && selectedAyah === ayah.id}
+            onSelect={() =>
+              setSelectedAyah(
+                readerMode === "study" || selectedAyah !== ayah.id ? ayah.id : null,
+              )
+            }
+            showTranslation={readerMode !== "arabic"}
             highlighted={
-              highlight !== null &&
-              ayah.ayahNumber >= highlight.from &&
-              ayah.ayahNumber <= highlight.to
+              (highlight !== null &&
+                ayah.ayahNumber >= highlight.from &&
+                ayah.ayahNumber <= highlight.to) ||
+              (readerMode === "study" && selectedAyah === ayah.id)
             }
             presetTafsirSource={
               highlight && ayah.ayahNumber === highlight.from ? presetSource : undefined
@@ -1485,6 +1538,79 @@ export default function SurahPage() {
               )}
             </div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Study mode — docked tafsir panel (bottom sheet below xl). */}
+      <AnimatePresence>
+        {readerMode === "study" && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-40 bg-black/30 backdrop-blur-[2px] xl:hidden"
+              onClick={() => setReaderMode("translation")}
+            />
+            <motion.aside
+              role="complementary"
+              aria-label="Study panel"
+              data-testid="study-panel"
+              initial={{ x: 40, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: 40, opacity: 0 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="fixed bottom-14 left-0 right-0 z-50 max-h-[72vh] overflow-y-auto rounded-t-2xl border-t border-border bg-background p-4 pb-24 shadow-2xl premium-scroll xl:bottom-0 xl:left-auto xl:right-0 xl:top-[57px] xl:max-h-none xl:w-[380px] xl:rounded-none xl:border-l xl:border-t-0 xl:p-5"
+            >
+              <div className="mb-3 flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-eyebrow">Study panel</p>
+                  <p className="text-title truncate">
+                    {studyAyah
+                      ? `${surah.nameTransliterated} ${surah.number}:${studyAyah.ayahNumber}`
+                      : "Select a verse"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReaderMode("translation")}
+                  aria-label="Close study panel"
+                  className="focus-ring rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent/30 hover:text-foreground"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {studyAyah ? (
+                <div className="space-y-4">
+                  <p
+                    dir="rtl"
+                    className="text-right text-foreground"
+                    style={{
+                      fontFamily: arabicFontFamily,
+                      fontSize: `${settings.arabicFontSize}px`,
+                      lineHeight: 2.1,
+                    }}
+                  >
+                    {studyAyah.arabicText}
+                  </p>
+                  <TranslationWithFootnotes
+                    text={translationFor(studyAyah.ayahNumber)?.text ?? studyAyah.translation}
+                    footnotes={translationFor(studyAyah.ayahNumber)?.footnotes ?? studyAyah.footnotes}
+                    className="text-foreground/85"
+                    style={{ fontSize: `${settings.translationFontSize}px` }}
+                  />
+                  <ClassicalTafsirPanel ayahId={studyAyah.id} />
+                  <RelatedAyahsPanel ayahId={studyAyah.id} />
+                </div>
+              ) : (
+                <p className="text-body-muted">
+                  Choose a verse in the text to read its published tafsir here. The panel
+                  never invents a commentary; every edition is named.
+                </p>
+              )}
+            </motion.aside>
+          </>
         )}
       </AnimatePresence>
     </div>

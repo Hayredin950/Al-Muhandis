@@ -35,7 +35,7 @@ test.describe("Task C — Quran footnotes", () => {
 
   test("mushaf page translation is clean of inline markers", async ({ page }) => {
     await page.goto("/mushaf/page/1");
-    await expect(page.getByText(/Madani Mushaf · Page 1/i).first()).toBeVisible();
+    await expect(page.getByTestId("mushaf-sheet-1")).toBeVisible();
     const mainText = (await page.locator("main").innerText()).replace(/\s+/g, " ");
     expect(mainText).not.toMatch(/\[\d+\]/);
   });
@@ -69,13 +69,13 @@ test.describe("Task C — one source of truth", () => {
 
   test("mushaf juz comes from the page and matches the surah list", async ({ page }) => {
     await page.goto("/mushaf/page/50");
-    await expect(page.getByText(/Madani Mushaf · Page 50/i).first()).toBeVisible();
-    await expect(page.getByText(/^Juz 3$/).first()).toBeVisible();
+    await expect(page.getByTestId("mushaf-sheet-50")).toBeVisible();
+    await expect(page.getByText(/Juz 3/).first()).toBeVisible();
     await expect(page.getByText(/Ali 'Imran/i).first()).toBeVisible();
 
     await page.goto("/mushaf/page/151");
-    await expect(page.getByText(/Madani Mushaf · Page 151/i).first()).toBeVisible();
-    await expect(page.getByText(/^Juz 8$/).first()).toBeVisible();
+    await expect(page.getByTestId("mushaf-sheet-151")).toBeVisible();
+    await expect(page.getByText(/Juz 8/).first()).toBeVisible();
     await expect(page.getByText(/Al-A'raf/i).first()).toBeVisible();
   });
 
@@ -83,7 +83,7 @@ test.describe("Task C — one source of truth", () => {
     for (const number of [10, 19]) {
       await page.goto(`/hadith/abu-dawud/${number}`);
       await expect(page.getByText(/Disputed/i).first()).toBeVisible();
-      await expect(page.getByRole("link", { name: "Al-Albani" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "Al-Albani" }).first()).toBeVisible();
       await expect(page.getByText(/Muhammad Muhyi Al-Din Abdul Hamid/i).first()).toBeVisible();
       await expect(page.getByText(/Munkar/i).first()).toBeVisible();
       await expect(page.getByText(/Daif/i).first()).toBeVisible();

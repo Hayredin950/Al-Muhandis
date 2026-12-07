@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-07T10:05:00Z",
+  "updatedAt": "2026-12-07T11:10:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,11 +19,11 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task B (T-032) is complete and verified live at d96b742: tests/task-b.spec.ts 9/9 live. Next is Task F (T-036) in phases F1-F7.",
+  "currentFocus": "Task F (T-036) is implemented and verified locally (tests/task-f.spec.ts 11/11). Committed and pushed; next is the live re-check after Vercel deploys, then Task G (T-037).",
   "nextActions": [
-    "Start Task F (T-036): F1 tokens/type/contrast/shared components, F2 six-item rail + mobile tabs + omnibar, F3 Quran modes + docked panel + sticky player, F4 hadith one-page nav + grading table + source-first sharh, F5 narrator explorer/profile + chain inspector, F6 search/ask, F7 home/settings; screenshots at 390/820/1440 and Playwright checks.",
-    "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
-    "Then Task G (T-037)."
+    "Confirm the Vercel deploy of the Task F commit, then run tests/task-f.spec.ts live and re-run tests/task-b/c/e spot checks; mark Task F live in docs/STATUS.md and TASKS.md.",
+    "Start Task G (T-037): weak-hadith entry review with named verdicts + sources, add the missing Weak count, Sources/Credits (Quran.com, Fawaz, QUL, Aladhan, tafsir editions), remove estimated counts and \"Most studied\", neutral calendar labels/opt-out, and fix the Settings AI-model line.",
+    "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",

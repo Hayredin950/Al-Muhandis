@@ -20,6 +20,7 @@ import { fetchNarrators, reliabilityTone } from "@/lib/narrators";
 import { quranHref, hadithHref, narratorHref } from "@/lib/refs";
 import { stripFootnoteMarkers } from "@/components/quran-footnotes";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/page-header";
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -365,16 +366,15 @@ export default function SearchPage() {
     result?.hadiths.filter((h) => gradeFilter === "all" || h.grade === gradeFilter) ?? [];
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+    <div>
+      <PageHeader
+        eyebrow="Search"
+        title="Unified Search"
+        description="Search across the Quran and Hadith collections"
+        icon={<Search className="h-4 w-4" />}
+      />
+      <div className="mx-auto max-w-4xl px-4 py-6 sm:px-6">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="flex items-center gap-2 mb-1">
-          <Search className="w-5 h-5 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">Unified Search</h1>
-        </div>
-        <p className="text-muted-foreground text-sm mb-6">
-          Search across the Quran and Hadith collections
-        </p>
-
         <form onSubmit={handleSubmit} className="mb-4">
           <div className="flex gap-2">
             <div className="relative flex-1">
@@ -805,6 +805,7 @@ export default function SearchPage() {
           </div>
         )}
       </motion.div>
+      </div>
     </div>
   );
 }

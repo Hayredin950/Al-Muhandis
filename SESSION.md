@@ -29,6 +29,43 @@ screen. Read that before touching code.
 
 ---
 
+## 2026-12-07 — Task F: UI redesign shell, Quran modes, hadith grading table
+
+**Status:** implemented and verified locally (`tests/task-f.spec.ts` 11/11);
+live re-check after the Vercel deploy.
+
+**Changed**
+- `components/layout.tsx`: six-item desktop icon rail (`Primary`: Home, Quran,
+  Hadith, Narrators, Search, Settings) plus the grouped sidebar; mobile bottom
+  tabs (`Primary mobile`: Home, Quran, Hadith, Narrators, More) and a one-tap
+  search button. Main content offsets for the rail on desktop and tabs on mobile.
+- `components/page-header.tsx`: one shared masthead used by `/search`,
+  `/settings`, `/narrators`. `index.css` adds the design tokens (`.text-eyebrow`,
+  `.surface-card`, `.focus-ring`, `.text-title`, `.text-body-muted`).
+- `pages/surah.tsx`: three reading modes (Arabic / Translation / Study). Study
+  docks a sourced tafsir + related-verses panel at xl and a bottom sheet below;
+  the selected verse is highlighted in the text.
+- `pages/hadith-detail.tsx`: sticky tab nav (`hadith-tab-nav`), a grading table
+  (`grading-table`) with Scholar / Verdict / Source and grader profile links, and
+  the published commentary shown before any AI text.
+- `pages/narrator.tsx`: chain inspector (`chain-inspector-select` /
+  `chain-inspector-detail`) for one recorded edge with direction, reliability,
+  dates and a stub warning.
+- `components/audio-player.tsx`: `data-testid="audio-player"` for the sticky
+  player check.
+
+**Verified locally**
+- `tests/task-f.spec.ts` 11/11 (rail, mobile tabs, omnibar, shared header,
+  Quran modes, docked panel, sticky player, hadith nav + table, source-first
+  note, chain inspector, no horizontal overflow at 390px).
+- Task K/L regression after the hadith grading table: 20/20 (`tests/task-k` +
+  `tests/task-l`), after scoping the duplicate Al-Albani link to `.first()`.
+- Screenshots at 390/820/1440 in `docs/screenshots/task-f/`.
+
+**Next step**
+- Confirm the Vercel deploy of this commit, run `tests/task-f.spec.ts` live and
+  spot-check B/C/E; then mark Task F live and start Task G (T-037).
+
 ## 2026-12-07 — Task B: page-derived mushaf header, URL page state, book feel
 
 **Status:** complete and verified live at `d96b742` (`tests/task-b.spec.ts` 9/9).

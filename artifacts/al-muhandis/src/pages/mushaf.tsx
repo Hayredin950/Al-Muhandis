@@ -647,7 +647,7 @@ export default function MushafPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-3.5rem)] md:h-screen overflow-hidden relative">
+    <div className="flex h-[calc(100vh-7rem)] md:h-screen overflow-hidden relative">
       {/* Sidebar overlay backdrop */}
       <AnimatePresence>
         {showSidebar && (

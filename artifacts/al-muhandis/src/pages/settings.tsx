@@ -8,6 +8,7 @@ import { useSettings, TRANSLATIONS, type AppSettings } from "@/hooks/use-setting
 import { RECITERS, useAudioPlayer } from "@/contexts/audio-player";
 import { useTheme } from "@/components/theme-provider";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/components/page-header";
 
 const TABS = [
   { id: "display", label: "Display", icon: Type },
@@ -95,13 +96,15 @@ export default function SettingsPage() {
     "'Amiri Quran', serif";
 
   return (
-    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8 pb-32">
+    <div>
+      <PageHeader
+        eyebrow="Personal"
+        title="Settings"
+        description="Customize your reading and listening experience"
+        icon={<Settings2 className="h-4 w-4" />}
+      />
+      <div className="mx-auto max-w-3xl px-4 pb-32 pt-6 sm:px-6">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
-        <div className="flex items-center gap-2 mb-1">
-          <Settings2 className="w-5 h-5 text-primary" />
-          <h1 className="text-2xl font-bold text-foreground">Settings</h1>
-        </div>
-        <p className="text-muted-foreground text-sm mb-6">Customize your reading and listening experience</p>
 
         {/* Tab bar */}
         <div className="flex items-center gap-1 p-1 rounded-xl bg-muted/50 border border-border mb-6 overflow-x-auto">
@@ -581,6 +584,7 @@ export default function SettingsPage() {
           </p>
         </div>
       </motion.div>
+      </div>
     </div>
   );
 }

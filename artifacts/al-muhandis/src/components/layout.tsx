@@ -103,6 +103,64 @@ const SYSTEM_NAV: NavItem[] = [
 const SYSTEM_SECTION_ID = "system";
 const OPEN_SECTION_KEY = "al-muhandis-nav-open-group";
 
+/**
+ * Six primary destinations, always one click away. The grouped sidebar keeps
+ * the long tail (study tools, discover, personal), but the rail is the stable
+ * spine of the app on desktop; the same six live in the mobile bottom bar.
+ */
+const PRIMARY_NAV: Array<{ href: string; label: string; icon: typeof Home; match?: (path: string) => boolean }> = [
+  { href: "/", label: "Home", icon: Home },
+  { href: "/quran", label: "Quran", icon: BookOpen, match: (path) => path === "/quran" || path.startsWith("/quran/") || path.startsWith("/mushaf") },
+  { href: "/hadith", label: "Hadith", icon: ScrollText, match: (path) => path === "/hadith" || path.startsWith("/hadith/") || path.startsWith("/collections") },
+  { href: "/narrators", label: "Narrators", icon: Users, match: (path) => path.startsWith("/narrators") || path.startsWith("/people") },
+  { href: "/search", label: "Search", icon: Search, match: (path) => path.startsWith("/search") },
+  { href: "/settings", label: "Settings", icon: Settings2, match: (path) => path.startsWith("/settings") },
+];
+
+function primaryActive(location: string, item: (typeof PRIMARY_NAV)[number]): boolean {
+  if (item.match) return item.match(location);
+  return isActive(location, item.href);
+}
+
+function DesktopRail({ location }: { location: string }) {
+  return (
+    <aside className="fixed left-0 top-0 bottom-0 z-40 hidden w-16 flex-col items-center border-r border-border bg-sidebar md:flex">
+      <Link href="/" aria-label="Al-Muhandis home">
+        <div className="flex h-16 w-16 items-center justify-center border-b border-border">
+          <img
+            src="/brand/logo-mark.png"
+            alt="Al-Muhandis"
+            className="h-9 w-9 rounded-xl object-cover ring-1 ring-primary/30"
+          />
+        </div>
+      </Link>
+      <nav aria-label="Primary" className="flex flex-1 flex-col items-center gap-1.5 py-3">
+        {PRIMARY_NAV.map((item) => {
+          const Icon = item.icon;
+          const active = primaryActive(location, item);
+          return (
+            <Link key={item.href} href={item.href} aria-label={item.label} title={item.label}>
+              <div
+                className={cn(
+                  "relative flex h-11 w-11 items-center justify-center rounded-xl transition-all",
+                  active
+                    ? "bg-primary/15 text-primary"
+                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
+                )}
+              >
+                {active && (
+                  <span className="absolute -left-2.5 top-1/2 h-6 w-1 -translate-y-1/2 rounded-full bg-primary" />
+                )}
+                <Icon className="h-[18px] w-[18px]" />
+              </div>
+            </Link>
+          );
+        })}
+      </nav>
+    </aside>
+  );
+}
+
 function isActive(location: string, href: string): boolean {
   if (href === "/") return location === "/";
   // /hadith must not stay highlighted while a more specific /hadith/... link exists.
@@ -512,7 +570,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       {/* Desktop sidebar: header + one scrollable accordion (System included) + user row */}
-      <aside className="fixed left-0 top-0 bottom-0 z-30 hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar md:flex">
+      <DesktopRail location={location} />
+
+      <aside className="fixed left-16 top-0 bottom-0 z-30 hidden w-64 shrink-0 flex-col border-r border-border bg-sidebar md:flex">
         <div className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-4">
           <img
             src="/brand/logo-mark.png"
@@ -615,8 +675,41 @@ export function Layout({ children }: { children: React.ReactNode }) {
         )}
       </AnimatePresence>
 
+      {/* Mobile bottom tabs — five destinations; More opens the full nav. */}
+      <nav
+        aria-label="Primary mobile"
+        className="fixed bottom-0 left-0 right-0 z-30 grid grid-cols-5 border-t border-border bg-sidebar/95 backdrop-blur-md md:hidden"
+      >
+        {PRIMARY_NAV.slice(0, 4).map((item) => {
+          const Icon = item.icon;
+          const active = primaryActive(location, item);
+          return (
+            <Link key={item.href} href={item.href} aria-label={item.label}>
+              <div
+                className={cn(
+                  "flex h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors",
+                  active ? "text-primary" : "text-muted-foreground",
+                )}
+              >
+                <Icon className="h-[18px] w-[18px]" />
+                {item.label}
+              </div>
+            </Link>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setMobileOpen(true)}
+          aria-label="More"
+          className="flex h-14 flex-col items-center justify-center gap-1 text-[10px] font-medium text-muted-foreground"
+        >
+          <Menu className="h-[18px] w-[18px]" />
+          More
+        </button>
+      </nav>
+
       {/* Main content */}
-      <main className="flex-1 overflow-auto pt-14 md:ml-64 md:pt-0">
+      <main className="flex-1 overflow-auto pb-16 pt-14 md:ml-80 md:pb-0 md:pt-0">
         <DataModeBanner />
         {/* Global search on every desktop page (Task H) */}
         <div className="sticky top-0 z-30 hidden border-b border-border bg-background/85 backdrop-blur-md md:block">
