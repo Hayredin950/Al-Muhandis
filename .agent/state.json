@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "project": "Al-Muhandis",
-  "updatedAt": "2026-12-07T11:55:00Z",
+  "updatedAt": "2026-12-07T12:10:00Z",
   "repo": {
     "url": "https://github.com/Hayredin950/Al-Muhandis",
     "remote": "origin",
@@ -19,11 +19,11 @@
     "name": "Hayredin950",
     "email": "hayredin.950@gmail.com"
   },
-  "currentFocus": "Task G (T-037) is implemented and verified locally (tests/task-g.spec.ts 7/7). Committed; next is the live re-check after Vercel deploys.",
+  "currentFocus": "Task G (T-037) is complete and verified live at b38885e (tests/task-g.spec.ts 7/7; Task C/F spot checks 23/23). All audit tasks A-G are done except the live graph/meeting evidence that needs GRAPH_DATABASE_URL in Vercel.",
   "nextActions": [
-    "Confirm the Vercel deploy of the Task G commit, run tests/task-g.spec.ts live and spot-check task-c/f, then mark Task G live in docs/STATUS.md, TASKS.md and USER-ASKS.md.",
-    "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live.",
-    "Rotate the pasted NVIDIA/Gemini/Neon credentials when convenient; they are never committed."
+    "Add GRAPH_DATABASE_URL to the Vercel project (the stored token cannot access prj_EGCqNx7L1UNVnldOmnoQSGTKzwdX) and redeploy, then re-run tests/task-l.spec.ts live and update the Task J/L rows.",
+    "Rotate the pasted NVIDIA/Gemini/Neon credentials when convenient; they are never committed.",
+    "Optionally add an embedding key to Vercel so related verses show semantic matches and the RAG index can be built."
   ],
   "collaboration": {
     "guide": "CONTRIBUTING.md",

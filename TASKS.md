@@ -332,7 +332,7 @@ router, `public/`
 
 ### T-037 — Content audit (Audit Task G)
 
-**Status:** Done locally; live re-check after deploy
+**Status:** Done and verified live at `b38885e` (`tests/task-g.spec.ts` 7/7)
 **Touches:** `pages/weak-hadiths.tsx`, `pages/sources.tsx`, `pages/topics.tsx`,
 `pages/settings.tsx`, `pages/home.tsx`, `hooks/use-settings.ts`,
 `api-server/src/services/islamic-content.ts`, `tests/task-g.spec.ts`
@@ -354,8 +354,8 @@ router, `public/`
   dates, not religious obligations") and now has a Settings opt-out
   (`showCalendar`). Settings reads `/api/status` and shows the real chat
   provider/model, embeddings and provider order — the hardcoded "GPT-5 Mini" is
-  gone. `tests/task-g.spec.ts` **7/7 local**; screenshots
-  `docs/screenshots/task-g/` at 390/1440.
+  gone. `tests/task-g.spec.ts` **7/7 live** at `b38885e`; Task C/F spot checks
+  23/23 live; screenshots `docs/screenshots/task-g/` at 390/1440.
 
 ### T-038 — Canonical routing, deep links and global search (Audit Task H)
 

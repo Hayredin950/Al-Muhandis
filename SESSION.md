@@ -31,8 +31,8 @@ screen. Read that before touching code.
 
 ## 2026-12-07 — Task G: weak-hadith sources, credits, estimates, calendar opt-out
 
-**Status:** implemented and verified locally (`tests/task-g.spec.ts` 7/7);
-live re-check after the Vercel deploy.
+**Status:** complete and verified live at `b38885e` (`tests/task-g.spec.ts`
+7/7; Task C/F spot checks 23/23).
 
 **Changed**
 - `pages/weak-hadiths.tsx`: the stats row now has five buckets and includes the
@@ -58,10 +58,14 @@ live re-check after the Vercel deploy.
   task-e + task-l 16 passed (1 flaky). No Task G regression.
 - Screenshots at 390/1440 in `docs/screenshots/task-g/`.
 
+**Live**
+- Vercel deployed `b38885e`; `tests/task-g.spec.ts` 7/7 live; task-c + task-f
+  23/23 live.
+
 **Next step**
-- Commit, wait for Vercel, run `tests/task-g.spec.ts` live, then update the row
-  to live. Then the remaining audit work is the live graph/meeting evidence once
-  `GRAPH_DATABASE_URL` is available.
+- The remaining audit gap is the live graph/meeting evidence, which needs
+  `GRAPH_DATABASE_URL` in the Vercel project. Everything else in Tasks A–G is
+  done.
 
 ## 2026-12-07 — Task F: UI redesign shell, Quran modes, hadith grading table
 
