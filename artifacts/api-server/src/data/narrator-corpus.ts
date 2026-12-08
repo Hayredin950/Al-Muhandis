@@ -174,13 +174,11 @@ export function shortArabicForms(name: string): string[] {
 export function corpusRowToEntry(row: NarratorRow, aliases?: string[]): CorpusEntry {
   const rank = (row.rank || row.reliability || "").trim();
   const curated = row.curatedId ? findNarratorById(row.curatedId) : undefined;
-  // The corpus `nickname` is often the fuller recorded form ("وهيب بن خالد
-  // الباهلي") while `name` is the short chain form ("وهيب"). Prefer the fuller
-  // form for display so the reader has enough of the name to recognize it.
-  const recordedArabic =
-    row.nickname && row.nickname.trim().length > row.name.trim().length
-      ? row.nickname
-      : row.name;
+  // The corpus `nickname` is normally the recognizable recorded form ("وهيب بن
+  // خالد الباهلي", "عمرو بن يحيى الأنصاري") while `name` can be the short chain
+  // form ("وهيب") or a very long nasab. Prefer the recorded nickname for
+  // display; the panel still lists both forms.
+  const recordedArabic = row.nickname?.trim() || row.name.trim();
   const displayArabic = curated?.nameArabic || recordedArabic || row.nameArabic;
   const displayName =
     curated?.name || transliterateArabicName(displayArabic) || row.name;

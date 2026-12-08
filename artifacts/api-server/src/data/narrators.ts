@@ -1931,7 +1931,7 @@ export const NARRATOR_DB: NarratorEntry[] = [
   },
   {
     id: "musa-ibn-ismail",
-    name: "Musa ibn Ismail al-Tabut al-Minqari",
+    name: "Musa ibn Ismail al-Tabudhaki",
     nameArabic: "مُوسَى بْنُ إِسْمَاعِيلَ التَّبُوذَكِيُّ",
     nameNormalized: ["موسى بن إسماعيل", "موسى بن اسماعيل", "موسى بن اسماعيل التبوذكي"],
     kunya: "Abu Salama",

@@ -922,7 +922,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 الأودى	Al-Awda
 الأودي	Al-Udi
 الأوريولي	Al-Oraiwli
-الأوزاعي	Al-Uzai
+الأوزاعي	al-Awza'i
 الأوزجندي	Al-Ozjandi
 الأوس	Al-Aws
 الأوسي	Al-Alausi
@@ -1354,7 +1354,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 الاودني	Al-Odni
 الاودي	Al-Awda
 الاوريولي	Al-Oraiwli
-الاوزاعي	Al-Uzai
+الاوزاعي	al-Awza'i
 الاوزجندي	Al-Ozjandi
 الاوس	Al-Aws
 الاوسي	Al-Alausi
@@ -8537,7 +8537,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 عجرم	Ajram
 عجرمة	Ajerma
 عجل	Ajal
-عجلان	Aglan
+عجلان	Ajlan
 عجلويه	Ajluih
 عجيبة	Ajiba
 عجير	Ajir
@@ -9690,7 +9690,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 مرتضى	Mortada
 مرتضي	Mortada
 مرتع	Murta
-مرثد	Morthed
+مرثد	Marthad
 مرجان	Marjan
 مرجانة	Morjana
 مرجح	Merjah
@@ -10543,7 +10543,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 واسع	Uassaa
 واشق	Uashek
 واصل	Wassel
-واضح	Uadah
+واضح	Wadih
 وافد	Wafed
 واقد	Waqid
 واقع	Uaka
