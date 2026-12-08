@@ -21,7 +21,8 @@ import {
   fetchHadeethEncCategories,
   type HadeethEncCategory,
 } from "../services/islamic-content";
-import { parseIsnad } from "../utils/isnad-parser.js";
+import { calculateOverallGrade, parseIsnad } from "../utils/isnad-parser.js";
+import { enrichIsnadNarrators } from "../utils/isnad-enrichment.js";
 
 const router: IRouter = Router();
 
@@ -101,18 +102,31 @@ function formatGradeReason(gradeReason: string, grade: string): string {
   return intro + uniqueVerdicts.join(" · ");
 }
 
-function buildIsnadChain(
+async function buildIsnadChain(
   hadith: { id: number; arabicText: string; narrator: string; grade: string; gradeReason?: string | null },
   collectionName: string
 ) {
   const parsed = parseIsnad(hadith.arabicText ?? "", hadith.narrator ?? "", hadith.grade);
+  // The text parser only knows the curated study set. Resolve the remaining
+  // links against the imported rijāl corpus, using this hadith's sourced kg
+  // route path when one exists. Ambiguous names keep a candidate list.
+  const narrators = await enrichIsnadNarrators(parsed.narrators, Number(hadith.id), {
+    isnadPresent: parsed.isnadPresent,
+  });
+  const recomputed = calculateOverallGrade(narrators, hadith.grade);
+  const reachesProphet = narrators.some((narrator) => narrator.role === "prophet");
+  // The parser evaluated the chain before corpus resolution; drop its
+  // "stops before the Prophet" note once the resolved chain reaches him.
+  const structuralDefects = (parsed.defects ?? []).filter(
+    (defect) => !(reachesProphet && defect.includes("does not explicitly reach")),
+  );
   const sourceDefects = hadith.gradeReason
     ? extractDefectsFromReason(hadith.gradeReason)
     : [];
   // Keep the scholarly grade reason, but never hide a structural problem the
   // parser found in the text: an unnamed narrator or a chain that stops before
   // the Prophet is not a continuous isnad.
-  const parsedAnalysis = parsed.chainAnalysis ?? "";
+  const parsedAnalysis = recomputed.analysis ?? "";
   const chainAnalysis = hadith.gradeReason
     ? `${formatGradeReason(hadith.gradeReason, hadith.grade)}${
         parsedAnalysis.includes("stops before the Prophet") ? ` ${parsedAnalysis}` : ""
@@ -120,13 +134,15 @@ function buildIsnadChain(
     : parsedAnalysis;
   return {
     hadithId: String(hadith.id),
-    narrators: parsed.narrators,
+    narrators,
     overallGrade: parsed.overallGrade,
     chainAnalysis,
     // The chain portion only. The full matn is already rendered in the hadith
     // header, so the isnad tab shows this text exactly once.
     isnadText: parsed.chainText,
-    defects: [...new Set([...sourceDefects, ...(parsed.defects ?? [])])],
+    defects: [
+      ...new Set([...sourceDefects, ...structuralDefects, ...(recomputed.defects ?? [])]),
+    ],
     isnadPresent: parsed.isnadPresent,
     chainCompanionOnly: parsed.chainCompanionOnly,
   };
@@ -653,7 +669,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
     if (seeded) {
       const collection = await db.select().from(hadithCollectionsTable)
         .where(eq(hadithCollectionsTable.id, seeded.collectionId)).then((r) => r[0]);
-      const isnadChain = buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
+      const isnadChain = await buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
       res.json({
         ...seeded,
         ...gradeFields(seeded),
@@ -693,7 +709,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
     if (dbHadith) {
       const collection = await db.select().from(hadithCollectionsTable)
         .where(eq(hadithCollectionsTable.id, dbHadith.collectionId)).then((r) => r[0]);
-      const isnadChain = buildIsnadChain(dbHadith, collection?.name ?? dbHadith.collectionId);
+      const isnadChain = await buildIsnadChain(dbHadith, collection?.name ?? dbHadith.collectionId);
       res.json({
         ...dbHadith,
         ...gradeFields(dbHadith),
@@ -720,7 +736,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
       if (seeded) {
         const collection = await db.select().from(hadithCollectionsTable)
           .where(eq(hadithCollectionsTable.id, seeded.collectionId)).then((r) => r[0]);
-        const isnadChain = buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
+        const isnadChain = await buildIsnadChain(seeded, collection?.name ?? seeded.collectionId);
         res.json({
           ...seeded,
           ...gradeFields(seeded),
@@ -790,7 +806,7 @@ router.get("/hadith/:hadithId", async (req, res): Promise<void> => {
     };
   } else {
     // No stored isnad — parse from Arabic text
-    isnadChain = buildIsnadChain(hadith, collection?.name ?? hadith.collectionId);
+    isnadChain = await buildIsnadChain(hadith, collection?.name ?? hadith.collectionId);
   }
 
   res.json({

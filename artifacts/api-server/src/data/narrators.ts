@@ -2426,6 +2426,13 @@ export function findNarratorByName(name: string): NarratorEntry | undefined {
     // Must have at least 1 meaningful word in the key
     if (keyMeaningful.length < 1) continue;
 
+    // A key that collapses to one meaningful word ("محمد بن عبد الله",
+    // "رسول الله") must only match as a name prefix. Otherwise any chain name
+    // containing "محمد" resolved to the Prophet and was silently dropped —
+    // "أحمد بن محمد بن موسى" became the Messenger ﷺ, and "ثوبان مولى رسول
+    // الله" was deduplicated against him.
+    if (keyMeaningful.length === 1 && !normalized.startsWith(`${key} `)) continue;
+
     // Count meaningful key words that appear in the extracted name
     const matchCount = keyMeaningful.filter((w) => strippedMeaningful.has(w)).length;
 

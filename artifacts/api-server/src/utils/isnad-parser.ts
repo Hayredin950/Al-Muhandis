@@ -67,7 +67,7 @@ const NAME_STOP_WORDS = new Set([
   "أن", "إن", "أنه", "أنها", "لما", "إذا", "كان", "كانت", "قد",
   "هذا", "هذه", "هؤلاء", "الناس", "أشياء", "شيء", "في", "من", "إلى",
   "على", "يوم", "حين", "ثم", "حتى", "وهو", "وهي", "صلى", "رضي",
-  "عليه", "عنها", "عنهم", "المنبر", "بعد", "قبل", "كل", "غير",
+  "عليه", "عنها", "عنهم", "المنبر", "بعد", "قبل", "كل", "غير", "وغير",
   "بين", "عند", "مع", "أو", "لا", "ما", "يا", "أيها", "أما", "فقال",
   "فقالت", "فقلت", "قلت", "قلنا", "ذكر", "حدث", "أخبر", "أنبأ",
 ]);
@@ -108,6 +108,10 @@ const MATN_MARKERS = [
   /(?:قال|قالت)\s+(?:رسول\s+الله|النبي|نبي\s+الله)/,
   /(?:أن|ان|عن)\s+(?:رسول\s+الله|النبي|نبي\s+الله)/,
   /(?:قال|قالت)\s+(?:لما|إذا|اذا|إن|ان|قد|كان|كانت|كنت|يا|لا|ما|هذا|هذه|الناس|أشياء)/,
+  // "قال نهى رسول الله" / "قال أمر..." is the start of the matn, not another
+  // narrator. Without this, the whole hadith stayed attached to the chain and
+  // the page reported "Companion only" even though a full isnad was present.
+  /(?:قال|قالت)\s+(?:نهى|أمر|رخص|أباح|حرم|كره|سئل|سأل|ذكر|رأى|دخل|خرج)/,
 ];
 
 /**
@@ -246,7 +250,7 @@ function extractNarratorsFromChain(chainText: string): Array<{ name: string; ver
   return found;
 }
 
-function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string): {
+export function calculateOverallGrade(narrators: ParsedNarrator[], hadithGrade: string): {
   grade: string;
   analysis: string;
   defects: string[];
@@ -325,7 +329,7 @@ export function parseIsnad(arabicText: string, narrator: string, existingGrade: 
   const { chain, main, reachesProphet } = splitChainAndText(arabicText);
   const chainDetected = main.length > 0 && chain.trim() !== arabicText.trim();
   const hasDirectVerb =
-    /(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|أنبأني|سمعنا|سمعت|سمع|ثنا)\s/.test(chain);
+    /(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|أنبأني|سمعنا|سمعت|سمع|ثنا)\s/.test(stripTashkeel(chain));
   const extracted = extractNarratorsFromChain(chain);
 
   const parsed: ParsedNarrator[] = [];

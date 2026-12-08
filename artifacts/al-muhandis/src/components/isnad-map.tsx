@@ -201,19 +201,25 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                 <span className={cn(
                   "text-[10px] px-2 py-0.5 rounded-full font-medium border",
                   isStub
-                    ? "bg-muted/40 text-muted-foreground border-border"
+                    ? candidateList.length > 0
+                      ? "bg-sky-500/10 text-sky-300 border-sky-500/25"
+                      : "bg-muted/40 text-muted-foreground border-border"
                     : cn(reliabilityInfo.bg, reliabilityInfo.color, "border-current/20"),
                 )}>
                   {isStub || !entry
-                    ? "Chain data only"
+                    ? candidateList.length > 0
+                      ? "Name needs confirmation"
+                      : "Chain data only"
                     : isProphet
                       ? "Prophet ﷺ"
                       : isCompanion
                         ? "Companion"
-                        : entry.reliability}
+                        : entry.reliability === "Unknown" && entry.reliabilityArabic
+                          ? entry.reliabilityArabic
+                          : entry.reliability}
                 </span>
               </div>
-              {entry && (
+              {entry && entry.nameArabic && entry.nameArabic !== entry.name && (
                 <p
                   className="text-xs text-muted-foreground mt-0.5"
                   dir="rtl"
@@ -230,7 +236,9 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                 {entry?.region && entry.region !== "Unknown" && <span>{entry.region}</span>}
                 {(isStub || !entry) && (
                   <span className="text-muted-foreground/60 italic">
-                    name only in the chain text — no sourced biography yet
+                    {candidateList.length > 0
+                      ? "ambiguous in the corpus — choose the right person below"
+                      : "name only in the chain text — no sourced biography yet"}
                   </span>
                 )}
               </div>
@@ -291,10 +299,24 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
               ))}
             </select>
             {chosen && (
-              <p className="mt-1.5 text-[10px] leading-relaxed text-muted-foreground">
-                {chosen.reason}. This is a suggestion; the chain is not re-graded
-                until a sourced teacher/student link confirms it.
-              </p>
+              <div className="mt-2 rounded-md border border-border/70 bg-background/60 px-2 py-1.5">
+                <p className="text-[11px] font-medium text-foreground">
+                  {chosen.name}
+                  {chosen.nameArabic && chosen.nameArabic !== chosen.name && (
+                    <span
+                      className="ml-1.5 text-muted-foreground"
+                      dir="rtl"
+                      style={{ fontFamily: "'Amiri Quran', serif" }}
+                    >
+                      {chosen.nameArabic}
+                    </span>
+                  )}
+                </p>
+                <p className="mt-0.5 text-[10px] leading-relaxed text-muted-foreground">
+                  {chosen.reason}. Preview only — this selection is not
+                  auto-linked and does not re-grade the chain.
+                </p>
+              </div>
             )}
           </div>
         )}
