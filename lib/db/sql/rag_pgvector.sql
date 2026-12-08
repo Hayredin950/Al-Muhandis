@@ -91,3 +91,17 @@ CREATE INDEX IF NOT EXISTS ayahs_arabic_trgm
 
 -- Telemetry retention helper (optional, run periodically).
 -- DELETE FROM rag_query_log WHERE created_at < now() - interval '90 days';
+
+-- Backfill lease.
+--
+-- The embedding backfill runs from serverless functions, so it coordinates with
+-- an expiring lease row rather than a session advisory lock (a frozen instance
+-- can strand an advisory lock indefinitely). A worker only starts a batch when
+-- `locked_until` has passed; a crashed worker is replaced after two minutes and
+-- re-embedding a chunk is idempotent.
+CREATE TABLE IF NOT EXISTS rag_backfill_lease (
+  id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  holder text,
+  locked_until timestamptz NOT NULL DEFAULT '-infinity'
+);
+INSERT INTO rag_backfill_lease (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

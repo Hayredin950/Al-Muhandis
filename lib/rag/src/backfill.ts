@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { pool } from "@workspace/db";
 import {
   embedTexts,
@@ -15,10 +16,11 @@ import {
  * operator's machine. Each call embeds at most `limit` child chunks whose
  * `embedding` is still NULL, so a timeout never loses completed work.
  *
- * Concurrency safety uses a session advisory lock held by one dedicated
- * connection for the whole batch. `pool.query` hands out arbitrary connections,
- * so taking the lock on one and releasing it on another silently leaks it — on
- * a warm serverless instance that would block every later batch forever.
+ * Concurrency safety uses an expiring lease row, not a Postgres advisory lock.
+ * Advisory locks are session-scoped, and a serverless instance can be frozen
+ * or reused in ways that strand the lock for hours; a lease with `locked_until`
+ * always frees itself, and takeover after the lease expires is safe because
+ * re-embedding a chunk is idempotent.
  */
 export interface BackfillOptions {
   limit?: number;
@@ -36,14 +38,57 @@ export interface BackfillResult {
   reason?: string;
 }
 
-// "RAGG": a key distinct from the leaky 0x52414745 ("RAGE") used before this
-// fix, so locks stranded by older warm instances cannot block new batches.
-const LOCK_KEY = 0x52414747;
 const MAX_BATCH = 256;
+// A batch of 256 chunks is a few provider calls; two minutes leaves ample
+// margin while keeping a crashed worker from blocking for long.
+const LEASE_SECONDS = 120;
 
 export interface EmbeddingColumnInfo {
   type: string;
   dimension: number | null;
+}
+
+let leaseReady = false;
+
+async function ensureLeaseTable(): Promise<void> {
+  if (leaseReady) return;
+  await pool.query(
+    `CREATE TABLE IF NOT EXISTS rag_backfill_lease (
+       id smallint PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+       holder text,
+       locked_until timestamptz NOT NULL DEFAULT '-infinity'
+     )`,
+  );
+  await pool.query(
+    `INSERT INTO rag_backfill_lease (id) VALUES (1) ON CONFLICT (id) DO NOTHING`,
+  );
+  leaseReady = true;
+}
+
+async function acquireLease(holder: string): Promise<boolean> {
+  await ensureLeaseTable();
+  const result = await pool.query(
+    `UPDATE rag_backfill_lease
+        SET holder = $1,
+            locked_until = now() + make_interval(secs => $2)
+      WHERE id = 1
+        AND locked_until < now()
+      RETURNING holder`,
+    [holder, LEASE_SECONDS],
+  );
+  return result.rowCount === 1;
+}
+
+async function releaseLease(holder: string): Promise<void> {
+  await pool
+    .query(
+      `UPDATE rag_backfill_lease
+          SET holder = NULL,
+              locked_until = '-infinity'
+        WHERE id = 1 AND holder = $1`,
+      [holder],
+    )
+    .catch(() => undefined);
 }
 
 export async function embeddingColumn(): Promise<EmbeddingColumnInfo> {
@@ -103,50 +148,41 @@ export async function backfillEmbeddings(
     MAX_BATCH,
   );
 
-  const unlocked: BackfillResult = {
-    processed: 0,
-    embedded: 0,
-    remaining: 0,
-    total: 0,
-    dimension: dim,
-    model,
-  };
-
   if (!embeddingsAvailable()) {
-    return { ...unlocked, reason: "Embeddings are not configured on this deployment." };
+    return {
+      processed: 0,
+      embedded: 0,
+      remaining: 0,
+      total: 0,
+      dimension: dim,
+      model,
+      reason: "Embeddings are not configured on this deployment.",
+    };
   }
 
-  const client = await pool.connect();
-  let locked = false;
+  const holder = randomUUID();
+  if (!(await acquireLease(holder))) {
+    // Report the real backlog so callers can tell "another worker is ahead"
+    // apart from "nothing left to do".
+    return {
+      processed: 0,
+      embedded: 0,
+      ...(await counts()),
+      dimension: dim,
+      model,
+      busy: true,
+      reason: "Another backfill batch is already running.",
+    };
+  }
+
   try {
-    const lock = await client.query<{ locked: boolean }>(
-      `SELECT pg_try_advisory_lock($1) AS locked`,
-      [LOCK_KEY],
-    );
-    locked = lock.rows[0]?.locked === true;
-
-    if (!locked) {
-      // Report the true backlog instead of zeros so callers can tell
-      // "another worker is ahead" apart from "nothing left to do".
-      const totals = await counts(client);
-      return {
-        processed: 0,
-        embedded: 0,
-        ...totals,
-        dimension: dim,
-        model,
-        busy: true,
-        reason: "Another backfill batch is already running.",
-      };
-    }
-
     await ensureEmbeddingColumn();
 
     const filter = options.sourceType ? `AND d.source_type = $2` : "";
     const params: unknown[] = [limit];
     if (options.sourceType) params.push(options.sourceType);
 
-    const rows = await client.query<{
+    const rows = await pool.query<{
       id: number;
       title: string;
       content: string;
@@ -165,7 +201,7 @@ export async function backfillEmbeddings(
 
     const batch = rows.rows;
     if (batch.length === 0) {
-      const totals = await counts(client);
+      const totals = await counts();
       return {
         processed: 0,
         embedded: 0,
@@ -185,14 +221,14 @@ export async function backfillEmbeddings(
     for (let index = 0; index < batch.length; index += 1) {
       const vector = vectors[index];
       if (!vector || vector.length !== dim) continue;
-      await client.query(
+      await pool.query(
         `UPDATE rag_chunks SET embedding = $2::halfvec(${dim}) WHERE id = $1`,
         [batch[index]!.id, vectorLiteral(vector)],
       );
       embedded += 1;
     }
 
-    const totals = await counts(client);
+    const totals = await counts();
     return {
       processed: batch.length,
       embedded,
@@ -201,19 +237,12 @@ export async function backfillEmbeddings(
       model,
     };
   } finally {
-    if (locked) {
-      await client
-        .query(`SELECT pg_advisory_unlock($1)`, [LOCK_KEY])
-        .catch(() => undefined);
-    }
-    client.release();
+    await releaseLease(holder);
   }
 }
 
-async function counts(client: {
-  query: typeof pool.query;
-}): Promise<{ remaining: number; total: number }> {
-  const result = await client.query<{ total: string; remaining: string }>(
+async function counts(): Promise<{ remaining: number; total: number }> {
+  const result = await pool.query<{ total: string; remaining: string }>(
     `SELECT count(*)::text AS total,
             count(*) FILTER (WHERE embedding IS NULL)::text AS remaining
        FROM rag_chunks
