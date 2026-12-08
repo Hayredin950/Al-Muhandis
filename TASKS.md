@@ -506,7 +506,7 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 
 ### T-042 — Split the hadith-kg graph into a second Postgres (storage)
 
-**Status:** Done — the graph was imported into the main DB instead (now 678 MB after `VACUUM FULL` and index pruning, under the 1 GB ceiling)
+**Status:** Done — the graph was imported into the main DB instead (now 843 MB after `VACUUM FULL`, index pruning and the embedding backfill, leaving ~181 MB under the 1 GB ceiling)
 **Touches:** `lib/db/src/index.ts`, `artifacts/api-server/src/routes/chains.ts`,
 `artifacts/api-server/src/routes/hadith.ts`,
 `scripts/import-hadith-kg-graph.py`, `lib/db/sql/narrator-graph.sql`,

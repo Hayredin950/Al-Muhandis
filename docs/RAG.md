@@ -88,8 +88,12 @@ curl -s -X POST https://al-muhandis.vercel.app/api/rag/backfill \
 ```
 
 The response reports `processed`, `embedded`, `remaining`, `total`, `dimension`
-and `model`. Repeat until `remaining` is 0. The route takes a PostgreSQL
-advisory lock, so overlapping calls return `409 busy` instead of double work.
+and `model`. Repeat until `remaining` is 0. Overlapping calls return HTTP `409`
+with `busy: true` and the real backlog instead of doing double work. Coordination
+uses a one-row **expiring lease** (`rag_backfill_lease.locked_until`, two
+minutes) rather than a session advisory lock: a frozen serverless instance can
+strand an advisory lock for hours, while an expired lease is taken over safely
+because re-embedding a chunk is idempotent.
 `ensureEmbeddingColumn()` runs first and will raise, rather than discard
 vectors, if the physical column width and `RAG_EMBEDDING_DIM` disagree.
 

@@ -3,10 +3,10 @@
 Status: **decided and applied** (single main DB holds app content + the read-only graph; an optional second graph DB path remains available).
 All sizes below are measured on the live Neon project, not estimated.
 
-- Main database: **678 MB** used of Neon's 1,024 MB project limit (after `VACUUM FULL`).
+- Main database: **843 MB** used of Neon's 1,024 MB project limit (after `VACUUM FULL`, the embedding backfill, and `VACUUM (ANALYZE) rag_chunks`).
 - Graph tables now in the main DB: **251 MB** (`kg_sanads` 114 + `kg_route_paths` 70 + `kg_hadiths` 67 + `kg_books` 0.2).
-- Stored embeddings: **0** at the time of measurement; the column is now `halfvec(768)` and a resumable backfill is wired.
-- `rag_chunks`: 42,716 rows / 106 MB. `rag_documents`: 42,716 rows / 27 MB.
+- Stored embeddings: **42,716 of 42,716 child chunks (100%)** as `halfvec(768)`.
+- `rag_chunks`: 42,716 rows / 271 MB total (74 MB heap, 83 MB HNSW index, rest TOAST). `rag_documents`: 42,716 rows / 27 MB.
 
 > **Update (Task J/N):** the four `kg_` tables were imported into the main
 > database with their indexes, including the GIN path index. `graphPool` falls
@@ -16,9 +16,10 @@ All sizes below are measured on the live Neon project, not estimated.
 
 ## What we measured (and what it disproved)
 
-The common advice "pgvector embeddings are eating your 1 GB" is **wrong for this
-project**. The HNSW index on `rag_chunks.embedding` is **16 KB** because there are
-no vectors yet. The space was actually held by:
+The common advice "pgvector embeddings are eating your 1 GB" was **wrong before
+the backfill**: the HNSW index on `rag_chunks.embedding` was **16 KB** because no
+vectors had been stored. It is now **83 MB** for the full corpus, which is the
+expected cost rather than an anomaly. Before the backfill the space was held by:
 
 | Object | Size | Scans | Decision |
 | --- | --- | --- | --- |
@@ -35,6 +36,11 @@ dropping the unused trigram index this took the project from **853 MB → 678 MB
 freeing **175 MB** more headroom. Both operations are repeatable; the index is
 recreatable at any time and was never queried (0 scans).
 
+The embedding backfill then added the vectors it was always meant to add:
+**678 MB → 843 MB**, of which `rag_chunks` grew from 106 MB to 271 MB (83 MB of
+that is the HNSW index). The project keeps **~181 MB** of headroom, and
+`VACUUM (ANALYZE) rag_chunks` refreshed planner statistics after the last batch.
+
 ## Recommendation
 
 **Do not stack multiple free accounts of the same provider.** Free-tier terms from
@@ -47,7 +53,7 @@ Instead **keep one writer and split only if needed**:
 1. **Main Postgres (Neon, current project)** — users, bookmarks, notes, Quran,
    hadith text, search indexes, narrator profiles, RAG documents/chunks, the
    mapping table `hadith_kg_map`, and the read-only `kg_*` graph tables. This is
-   the single writer for app state. Current: **678 MB**, leaving ~346 MB headroom.
+   the single writer for app state. Current: **843 MB**, leaving ~181 MB headroom.
 2. **Graph Postgres (optional, a second Neon project)** — only if the main DB
    approaches 1 GB: `kg_books`, `kg_hadiths`, `kg_sanads`, `kg_route_paths`
    (**251 MB**). Neon's Free plan allows **100 projects with 1 GB each (20 GB
@@ -113,12 +119,13 @@ The column and the provider now share one width. `rag_chunks.embedding` is
 both asked for 768 d (Matryoshka truncation / `dimensions`). Half precision
 halves both the heap and the HNSW index.
 
-- Rough cost for all 42,716 chunks: ~66 MB of vectors + ~110 MB HNSW ≈ 180 MB.
-  The main DB now has ~346 MB headroom, so the full corpus fits without moving
-  the graph.
+- Measured cost for all 42,716 chunks: **843 MB total DB** (from 678 MB), i.e.
+  ~165 MB of vectors plus index; the HNSW index alone is 83 MB. The main DB
+  keeps ~181 MB headroom, so the corpus fits without moving the graph.
 - The backfill is resumable: `POST /api/rag/backfill` (or
   `pnpm --filter @workspace/scripts run rag-embed`) embeds one batch of
-  NULL-embedding chunks per call under an advisory lock.
+  NULL-embedding chunks per call under a two-minute lease row
+  (`rag_backfill_lease`); an expired lease is taken over safely.
 - `ensureEmbeddingColumn()` refuses to rewrite the column when real vectors
   exist; a dimension change is an explicit migration, never a silent config
   change.
@@ -129,7 +136,7 @@ halves both the heap and the HNSW index.
 
 | Option | Free room | When to use |
 | --- | --- | --- |
-| pgvector `halfvec(768)` in Neon | ~180 MB needed; ~346 MB free today | **Applied** |
+| pgvector `halfvec(768)` in Neon | ~165 MB used for the full corpus; ~181 MB free | **Applied** |
 | Qdrant Cloud | 4 GB, 0.5 vCPU / 1 GB RAM | >100k chunks or heavy filtered search |
 | Zilliz (Milvus) | 5 GB | Large experiments |
 | Pinecone Starter | 2 GB | Managed, but pauses after inactivity |
