@@ -177,6 +177,8 @@ AI_INTEGRATIONS_OPENAI_API_KEY=sk-...
 
 # RAG (optional overrides)
 RAG_EMBEDDING_MODEL=text-embedding-3-small
+# Must match rag_chunks.embedding halfvec(N); default 768.
+RAG_EMBEDDING_DIM=768
 RAG_ADMIN_TOKEN=generate-a-long-random-string
 
 # Local development

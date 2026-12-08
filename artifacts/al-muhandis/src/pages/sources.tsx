@@ -294,6 +294,37 @@ export default function SourcesPage() {
           </p>
         </section>
 
+        <section className="mb-8">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-1 h-4 rounded-full bg-violet-500" />
+            <h2 className="text-sm font-semibold text-foreground uppercase tracking-wide">
+              Biographical works
+            </h2>
+          </div>
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              Companion and narrator entries cite the classical biographical
+              dictionaries — Ibn Ḥajar's <em>al-Iṣāba fī Tamyīz al-Ṣaḥāba</em>,
+              Ibn al-Athīr's <em>Usd al-Ghāba fī Maʿrifat al-Ṣaḥāba</em>, Ibn
+              ʿAbd al-Barr's <em>al-Istīʿāb fī Maʿrifat al-Aṣḥāb</em>, and
+              al-Dhahabī's <em>Siyar Aʿlām al-Nubalāʾ</em>. These works and their
+              pre-modern editions are in the public domain.
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed mt-2">
+              Al-Muhandis uses only short factual data from them — names,
+              kunyas, dates, places, and teacher/student relationships — with the
+              work and edition named. It does not reproduce page images, scanned
+              spreads, or long translated excerpts from any modern critical
+              edition. Where a modern editor's preface or apparatus is cited, the
+              citation names that edition and the material is not redistributed.
+            </p>
+            <p className="text-xs text-muted-foreground leading-relaxed mt-2">
+              Entries are presented as a research aid and are not a substitute for
+              the printed works or for scholarly verification.
+            </p>
+          </div>
+        </section>
+
         <section className="rounded-xl border border-border bg-card p-5">
           <div className="flex items-center gap-2 mb-3">
             <ShieldCheck className="w-4 h-4 text-primary" />
@@ -306,6 +337,7 @@ export default function SourcesPage() {
             <li>Translation editions are shown with publisher and version metadata.</li>
             <li>HadeethEnc entries retain their grade, attribution, and explanation.</li>
             <li>AI-assisted text is labelled and is not presented as a fatwa or official ruling.</li>
+            <li>Classical biographical works are public domain; only short factual data is cited, with no page images or long excerpts.</li>
             <li>No ISBN, exclusive rights, or publisher endorsement is claimed.</li>
             <li>No payment is accepted for source listings or “partnership” labels.</li>
           </ul>

@@ -8,7 +8,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
-  vector,
+  halfvec,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
@@ -58,7 +58,10 @@ export const ragChunksTable = pgTable(
     contentArabic: text("content_arabic").notNull().default(""),
     searchText: text("search_text").notNull(),
     tokenCount: integer("token_count").notNull().default(0),
-    embedding: vector("embedding", { dimensions: 1536 }),
+    // 768-d Matryoshka truncation of the provider embedding, stored as
+    // half-precision (`halfvec`) so the full corpus fits in the storage budget.
+    // `RAG_EMBEDDING_DIM` must match this value; see docs/RAG.md.
+    embedding: halfvec("embedding", { dimensions: 768 }),
     metadata: jsonb("metadata")
       .$type<Record<string, unknown>>()
       .notNull()
@@ -130,6 +133,19 @@ export const ragFeedbackTable = pgTable(
   },
   (table) => [index("rag_feedback_query_idx").on(table.queryLogId)],
 );
+
+/**
+ * Short-lived, revocable tokens for operational maintenance (currently only the
+ * embedding backfill). Tokens are stored as SHA-256 hashes, never plaintext,
+ * and are only consulted when `RAG_ADMIN_TOKEN` is not configured.
+ */
+export const ragMaintenanceTokensTable = pgTable("rag_maintenance_tokens", {
+  tokenHash: text("token_hash").primaryKey(),
+  label: text("label").notNull().default(""),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  revokedAt: timestamp("revoked_at", { withTimezone: true }),
+});
 
 export const insertRagDocumentSchema = createInsertSchema(ragDocumentsTable).omit({
   id: true,

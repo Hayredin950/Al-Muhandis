@@ -3,10 +3,10 @@
 Status: **decided and applied** (single main DB holds app content + the read-only graph; an optional second graph DB path remains available).
 All sizes below are measured on the live Neon project, not estimated.
 
-- Main database: **853 MB** used of Neon's 1,024 MB project limit.
+- Main database: **678 MB** used of Neon's 1,024 MB project limit (after `VACUUM FULL`).
 - Graph tables now in the main DB: **251 MB** (`kg_sanads` 114 + `kg_route_paths` 70 + `kg_hadiths` 67 + `kg_books` 0.2).
-- Stored embeddings: **0** (`rag_chunks.embedding` is all NULL).
-- `rag_chunks`: 42,716 rows / 206 MB. `rag_documents`: 42,716 rows / 54 MB.
+- Stored embeddings: **0** at the time of measurement; the column is now `halfvec(768)` and a resumable backfill is wired.
+- `rag_chunks`: 42,716 rows / 106 MB. `rag_documents`: 42,716 rows / 27 MB.
 
 > **Update (Task J/N):** the four `kg_` tables were imported into the main
 > database with their indexes, including the GIN path index. `graphPool` falls
@@ -22,15 +22,18 @@ no vectors yet. The space was actually held by:
 
 | Object | Size | Scans | Decision |
 | --- | --- | --- | --- |
-| `rag_chunks_search_trgm` (GIN trigram) | 101 MB | 0 | **Dropped** — no code references it |
-| `rag_chunks_search_tsv` (GIN tsvector) | 36 MB | 3 | Kept — used by `lib/rag/src/retrieval.ts` |
-| `hadiths` table + indexes | 133 MB | — | Keep, core content |
-| hadith-kg graph tables | 228 MB | — | Imported into the main DB; a second Postgres remains the fallback |
-| narrator tables (aliases/relations/statements) | 141 MB | — | Keep, Task I profiles |
-| `rag_documents` | 54 MB | — | Keep |
+| `rag_chunks_search_trgm` (GIN trigram) | 42 MB | 0 | **Dropped and removed from `rag_pgvector.sql`** — no code references it |
+| `rag_chunks_search_tsv` (GIN tsvector) | 20 MB | 7 | Kept — used by `lib/rag/src/retrieval.ts` |
+| `hadiths` table + indexes | 108 MB | — | Keep, core content |
+| hadith-kg graph tables | 251 MB | — | Imported into the main DB; a second Postgres remains the fallback |
+| narrator tables (aliases/relations/statements) | 96 MB | — | Keep, Task I profiles |
+| `rag_documents` | 27 MB | — | Keep |
 
-Dropping the unused trigram index took the project from **885 MB → 785 MB**.
-That index is recreatable at any time; it was never queried (0 scans).
+`VACUUM (FULL, ANALYZE)` on the seven largest mutable tables removed all dead
+tuples (`hadiths` alone had 2,374) and rewrote their heap files. Together with
+dropping the unused trigram index this took the project from **853 MB → 678 MB**,
+freeing **175 MB** more headroom. Both operations are repeatable; the index is
+recreatable at any time and was never queried (0 scans).
 
 ## Recommendation
 
@@ -44,7 +47,7 @@ Instead **keep one writer and split only if needed**:
 1. **Main Postgres (Neon, current project)** — users, bookmarks, notes, Quran,
    hadith text, search indexes, narrator profiles, RAG documents/chunks, the
    mapping table `hadith_kg_map`, and the read-only `kg_*` graph tables. This is
-   the single writer for app state. Current: **853 MB**, leaving ~170 MB headroom.
+   the single writer for app state. Current: **678 MB**, leaving ~346 MB headroom.
 2. **Graph Postgres (optional, a second Neon project)** — only if the main DB
    approaches 1 GB: `kg_books`, `kg_hadiths`, `kg_sanads`, `kg_route_paths`
    (**251 MB**). Neon's Free plan allows **100 projects with 1 GB each (20 GB
@@ -103,25 +106,30 @@ The graph is already in the main DB. Follow this only if the main DB approaches
 6. Once verified, drop the four `kg_*` tables from the main Neon project to
    reclaim ~228 MB.
 
-## Vector plan (do not add a vector DB yet)
+## Vector plan (applied)
 
-There are **zero embeddings**. Adding Qdrant/Zilliz/Pinecone now would be paying
-complexity for an unused index. When RAG embeddings are actually generated:
+The column and the provider now share one width. `rag_chunks.embedding` is
+**`halfvec(768)`**; NVIDIA Nemotron 3.5 Embed and OpenAI text-embedding-3 are
+both asked for 768 d (Matryoshka truncation / `dimensions`). Half precision
+halves both the heap and the HNSW index.
 
-- Use **768-dimension `halfvec(768)`** in the main Postgres after either moving
-  the graph to a second Postgres or pruning. Rough cost for 42,716 chunks: ~66 MB
-  of vectors + ~110 MB HNSW, ≈ 180 MB; the main DB currently has ~170 MB
-  headroom, so the graph move (~251 MB) or pruning comes first.
+- Rough cost for all 42,716 chunks: ~66 MB of vectors + ~110 MB HNSW ≈ 180 MB.
+  The main DB now has ~346 MB headroom, so the full corpus fits without moving
+  the graph.
+- The backfill is resumable: `POST /api/rag/backfill` (or
+  `pnpm --filter @workspace/scripts run rag-embed`) embeds one batch of
+  NULL-embedding chunks per call under an advisory lock.
+- `ensureEmbeddingColumn()` refuses to rewrite the column when real vectors
+  exist; a dimension change is an explicit migration, never a silent config
+  change.
 - Keep `rag_chunks` text out of the vector table if it ever grows; store vectors
   keyed by chunk id.
 - Only move to Qdrant Cloud (free 4 GB) or Zilliz (free 5 GB) if the corpus grows
   past roughly 100k chunks or multi-tenant filtering needs outgrow SQL.
-- Pin the embedding dimension in one place. The current column is
-  `vector(1536)`; switching to `halfvec(768)` is a migration, not a config change.
 
 | Option | Free room | When to use |
 | --- | --- | --- |
-| pgvector `halfvec(768)` in Neon | ~180 MB needed; ~170 MB free today | **Default**, after moving the graph or pruning |
+| pgvector `halfvec(768)` in Neon | ~180 MB needed; ~346 MB free today | **Applied** |
 | Qdrant Cloud | 4 GB, 0.5 vCPU / 1 GB RAM | >100k chunks or heavy filtered search |
 | Zilliz (Milvus) | 5 GB | Large experiments |
 | Pinecone Starter | 2 GB | Managed, but pauses after inactivity |

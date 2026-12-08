@@ -179,6 +179,84 @@ type PaperTheme = keyof typeof PAPER_THEMES;
 
 const BISMILLAH = "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ";
 
+/**
+ * Original ornamental shell for the opening spread (pages 1–2).
+ *
+ * The KFGQPC vector file carries the text ink only; it intentionally omits the
+ * printed border and running header. Rather than copy a copyrighted scan, this
+ * frame is drawn from scratch with geometric motifs (interlaced corner rules
+ * and a central lozenge) and is licensed with the rest of Al-Muhandis. It sits
+ * behind the page content and never intercepts a tap.
+ */
+function MushafFrame({ palette }: { palette: (typeof PAPER_THEMES)[PaperTheme] }) {
+  const corner = (rotation: number, key: string) => (
+    <svg
+      key={key}
+      viewBox="0 0 48 48"
+      className="absolute h-9 w-9"
+      style={{ transform: `rotate(${rotation}deg)` }}
+      aria-hidden="true"
+    >
+      <path
+        d="M3 45V17C3 9 9 3 17 3h28"
+        fill="none"
+        stroke={palette.gold}
+        strokeWidth="1.4"
+        opacity="0.9"
+      />
+      <path
+        d="M9 39V20c0-6 5-11 11-11h19"
+        fill="none"
+        stroke={palette.gold}
+        strokeWidth="0.9"
+        opacity="0.6"
+      />
+      <path
+        d="M20 20l5-7 5 7-5 7z"
+        fill="none"
+        stroke={palette.gold}
+        strokeWidth="1"
+      />
+      <circle cx="25" cy="20" r="1.6" fill={palette.gold} opacity="0.85" />
+    </svg>
+  );
+
+  return (
+    <div
+      className="pointer-events-none absolute inset-1.5 z-0"
+      aria-hidden="true"
+      data-testid="mushaf-frame"
+    >
+      <div
+        className="absolute inset-0 rounded-lg border"
+        style={{ borderColor: palette.gold, opacity: 0.85 }}
+      />
+      <div className="absolute left-0 top-0">{corner(0, "tl")}</div>
+      <div className="absolute right-0 top-0">{corner(90, "tr")}</div>
+      <div className="absolute bottom-0 right-0">{corner(180, "br")}</div>
+      <div className="absolute bottom-0 left-0">{corner(270, "bl")}</div>
+      <svg
+        viewBox="0 0 60 16"
+        className="absolute left-1/2 top-0 h-3 w-14 -translate-x-1/2 -translate-y-1/2"
+        aria-hidden="true"
+      >
+        <path d="M2 8h14M44 8h14" stroke={palette.gold} strokeWidth="1" />
+        <path d="M30 1l7 7-7 7-7-7z" fill="none" stroke={palette.gold} strokeWidth="1" />
+        <circle cx="30" cy="8" r="1.5" fill={palette.gold} />
+      </svg>
+      <svg
+        viewBox="0 0 60 16"
+        className="absolute bottom-0 left-1/2 h-3 w-14 -translate-x-1/2 translate-y-1/2"
+        aria-hidden="true"
+      >
+        <path d="M2 8h14M44 8h14" stroke={palette.gold} strokeWidth="1" />
+        <path d="M30 1l7 7-7 7-7-7z" fill="none" stroke={palette.gold} strokeWidth="1" />
+        <circle cx="30" cy="8" r="1.5" fill={palette.gold} />
+      </svg>
+    </div>
+  );
+}
+
 /** Original green-and-gold surah banner, drawn as inline SVG. */
 function SurahBanner({ verse, theme }: { verse: PageVerse; theme: PaperTheme }) {
   const palette = PAPER_THEMES[theme];
@@ -519,14 +597,12 @@ function MushafSheet({
       data-testid={`mushaf-sheet-${page}`}
       data-paper-theme={paperTheme}
     >
-      {/* Ornate double frame on the first two pages. */}
-      {page <= 2 && (
-        <div className="pointer-events-none absolute inset-1.5 rounded-lg border" style={{ borderColor: palette.gold }} />
-      )}
+      {/* Original ornamental frame on the opening spread (pages 1–2). */}
+      {page <= 2 && <MushafFrame palette={palette} />}
 
       {/* Slim running header: surah + juz, exactly matching this page. */}
       <div
-        className="flex items-center justify-between gap-2 border-b px-4 py-1.5 text-[10px]"
+        className="relative z-10 flex items-center justify-between gap-2 border-b px-4 py-1.5 text-[10px]"
         style={{ borderColor: palette.rule, color: palette.muted }}
       >
         <span className="truncate font-medium" style={{ color: palette.ink }}>
@@ -559,7 +635,7 @@ function MushafSheet({
 
       <div
         className={cn(
-          "mushaf-page-body",
+          "mushaf-page-body relative z-10",
           showArtwork ? "px-1 py-1" : "px-4 pb-2 pt-2 md:px-6",
           compact && !showArtwork && "px-3",
         )}
@@ -1587,6 +1663,12 @@ export default function MushafPage() {
                               worldwide. The ayah hit layer is CC BY 4.0 with
                               attribution waived inside a product. Text mode uses the
                               QUL page line data and the selected Naskh font.
+                            </p>
+                            <p className="mt-2 text-muted-foreground">
+                              Pages 1–2 use an original Al-Muhandis ornament drawn
+                              for this project (the vector file carries the text ink
+                              only). It is not a copied scan of the printed border
+                              and is licensed with this repository.
                             </p>
                             <a
                               href="https://github.com/quran-ws/quran-svg"

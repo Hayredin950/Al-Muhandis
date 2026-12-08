@@ -16,16 +16,17 @@ const cacheModels = new Map<string, string>();
  *   - RAG_EMBEDDING_PROVIDER=nvidia|openai forces the order
  *   - otherwise OpenAI is preferred when configured, NVIDIA NIM second
  *
- * Cross-model fallback is intentionally not performed. NVIDIA Nemotron Embed
- * returns 2048-d vectors; OpenAI text-embedding-3-small returns 1536-d. Mixing
- * them in one pgvector column is a correctness bug.
+ * Cross-model fallback is intentionally not performed. The column and the
+ * request share one output dimension (`RAG_EMBEDDING_DIM`, default 768), so
+ * NVIDIA Nemotron (Matryoshka) and OpenAI text-embedding-3 produce comparable
+ * vectors of exactly the width stored in pgvector.
  */
 export function getEmbeddingModel(): string {
   return selectedEmbeddingModel()?.model ?? process.env.RAG_EMBEDDING_MODEL ?? "text-embedding-3-small";
 }
 
 export function getEmbeddingDim(): number {
-  return selectedEmbeddingModel()?.dim ?? Number(process.env.RAG_EMBEDDING_DIM ?? 1536);
+  return selectedEmbeddingModel()?.dim ?? Number(process.env.RAG_EMBEDDING_DIM ?? 768);
 }
 
 export function embeddingsAvailable(): boolean {

@@ -13,9 +13,41 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- lib/db/src/schema/rag.ts via drizzle-kit first, then run the indexes below.
 
 -- Vector index for child chunks (cosine distance).
+--
+-- Embeddings are stored as 768-d `halfvec` (Matryoshka truncation of the
+-- provider vector, default `RAG_EMBEDDING_DIM=768`). Half precision halves the
+-- storage and index size while keeping the same cosine ranking.
+--
+-- Migration from the original `vector(1536)` column is guarded: it only
+-- rewrites the column when no embeddings have been stored yet. If vectors
+-- already exist, migrate them explicitly instead of dropping data.
+DO $$
+DECLARE
+  current_type text;
+BEGIN
+  SELECT format_type(a.atttypid, a.atttypmod)
+    INTO current_type
+    FROM pg_attribute a
+    JOIN pg_class c ON c.oid = a.attrelid
+   WHERE c.relname = 'rag_chunks'
+     AND a.attname = 'embedding'
+     AND NOT a.attisdropped;
+
+  IF current_type IS NOT NULL AND current_type <> 'halfvec(768)' THEN
+    IF EXISTS (SELECT 1 FROM rag_chunks WHERE embedding IS NOT NULL) THEN
+      RAISE EXCEPTION
+        'rag_chunks.embedding is %, but embeddings already exist; migrate them manually',
+        current_type;
+    END IF;
+    DROP INDEX IF EXISTS rag_chunks_embedding_hnsw;
+    ALTER TABLE rag_chunks
+      ALTER COLUMN embedding TYPE halfvec(768) USING embedding::halfvec(768);
+  END IF;
+END $$;
+
 CREATE INDEX IF NOT EXISTS rag_chunks_embedding_hnsw
   ON rag_chunks
-  USING hnsw (embedding vector_cosine_ops)
+  USING hnsw (embedding halfvec_cosine_ops)
   WITH (m = 16, ef_construction = 64);
 
 -- Lexical index for hybrid retrieval.
@@ -23,11 +55,9 @@ CREATE INDEX IF NOT EXISTS rag_chunks_search_tsv
   ON rag_chunks
   USING gin (to_tsvector('simple', search_text));
 
--- Trigram fallback for short or noisy queries.
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
-CREATE INDEX IF NOT EXISTS rag_chunks_search_trgm
-  ON rag_chunks
-  USING gin (search_text gin_trgm_ops);
+-- Trigram fallback intentionally omitted: hybrid retrieval uses the tsvector
+-- index above and never issues a trigram query against rag_chunks. Keeping this
+-- GIN index previously cost ~42 MB with zero scans.
 
 -- Covering indexes for graph traversal.
 CREATE INDEX IF NOT EXISTS rag_edges_from_relation
@@ -38,6 +68,7 @@ CREATE INDEX IF NOT EXISTS rag_edges_to_relation
 -- ── Content search indexes ───────────────────────────────────────────────────
 -- The reader/search API uses ILIKE '%term%', which needs trigram indexes on
 -- the content tables to stay fast once the full corpus is imported.
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
 CREATE INDEX IF NOT EXISTS hadiths_collection_id_idx
   ON hadiths (collection_id);
 CREATE INDEX IF NOT EXISTS hadiths_collection_number_idx

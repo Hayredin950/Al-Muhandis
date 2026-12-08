@@ -53,10 +53,11 @@ export default function MapPage() {
         <h1 className="text-2xl font-bold text-foreground">Map</h1>
       </div>
       <p className="mb-5 max-w-3xl text-sm leading-relaxed text-muted-foreground">
-        A light, dependency-free map of the gazetteer and one person's recorded
-        route. Coordinates are approximate city centres from the sourced places
-        table; no tile licence is required. A MapLibre view is planned once the
-        tile licence is confirmed.
+        A light, dependency-free schematic of the gazetteer and one person's
+        recorded route. Coordinates are approximate city centres from the sourced
+        places table, drawn with plain SVG — the page ships no third-party map
+        tiles, so no tile licence or attribution obligation applies. The
+        schematic is the shipped map, not a placeholder for a tiled basemap.
       </p>
 
       <div className="mb-4 flex flex-wrap items-end gap-3">

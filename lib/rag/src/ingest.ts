@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { pool } from "@workspace/db";
 import { buildChunks } from "./chunking";
-import { embedTexts, embeddingsAvailable, vectorLiteral } from "./embeddings";
+import { embedTexts, embeddingsAvailable, getEmbeddingDim, vectorLiteral } from "./embeddings";
 import type {
   IngestResult,
   RagDocumentInput,
@@ -164,7 +164,7 @@ export async function upsertDocument(
         JSON.stringify(chunkMetadata(input, chunk.localId, chunk.parentLocalId)),
       );
       placeholders.push(
-        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}::vector, $${base + 9}::jsonb)`,
+        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}::halfvec(${getEmbeddingDim()}), $${base + 9}::jsonb)`,
       );
     });
 

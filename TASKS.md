@@ -167,9 +167,10 @@ Resume with `pnpm session:brief`, then read `SESSION.md`.
 - At least 20 golden queries (English and Arabic) are in the eval set; a live
   run is recorded in `docs/STATUS.md` before Done.
 **Notes**
-- Real embedding similarity remains Blocked until one embedding model is
-  indexed; the API must label the method it actually used rather than claiming
-  semantic search.
+- Real embedding similarity is now unblocked: the column is `halfvec(768)` and
+  the resumable backfill (`POST /api/rag/backfill` or `rag-embed`) fills it.
+  Until the backfill finishes, the API labels the method it actually used
+  rather than claiming semantic search.
 
 ---
 
@@ -505,7 +506,7 @@ across 8 tiers, `/api/seerah` 15 sections, `/api/israiliyyat` 3 categories,
 
 ### T-042 — Split the hadith-kg graph into a second Postgres (storage)
 
-**Status:** Done — the graph was imported into the main DB instead (853 MB, under the 1 GB ceiling)
+**Status:** Done — the graph was imported into the main DB instead (now 678 MB after `VACUUM FULL` and index pruning, under the 1 GB ceiling)
 **Touches:** `lib/db/src/index.ts`, `artifacts/api-server/src/routes/chains.ts`,
 `artifacts/api-server/src/routes/hadith.ts`,
 `scripts/import-hadith-kg-graph.py`, `lib/db/sql/narrator-graph.sql`,

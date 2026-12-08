@@ -243,11 +243,22 @@ test.describe("Task N — page furniture", () => {
     await expect(sheet.getByTestId("mushaf-artwork-1")).toBeVisible({ timeout: 60_000 });
 
     await expect(sheet.getByTestId("mushaf-page-number")).toContainText("١");
-    // The ornate frame is an outline on the first two pages.
+    // The opening spread carries our original ornamental frame plus the
+    // shell outline; pages 3+ use the artwork's own printed geometry.
+    await expect(sheet.getByTestId("mushaf-frame")).toBeVisible();
     const outline = await sheet.evaluate((node) => getComputedStyle(node).outlineStyle);
     expect(outline).not.toBe("none");
     // The tajweed legend is a text-mode affordance only.
     expect(await sheet.getByText("Tajweed", { exact: true }).count()).toBe(0);
+  });
+
+  test("the ornamental frame is limited to the opening spread", async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    await page.goto("/mushaf/page/106");
+    const sheet = page.getByTestId("mushaf-sheet-106");
+    await expect(sheet).toBeVisible({ timeout: 60_000 });
+    await expect(sheet.getByTestId("mushaf-artwork-106")).toBeVisible({ timeout: 60_000 });
+    await expect(sheet.getByTestId("mushaf-frame")).toHaveCount(0);
   });
 
   test("the page has paper, sepia and night themes and recolours the artwork", async ({
@@ -302,6 +313,7 @@ test.describe("Task N — page furniture", () => {
     await expect(dialog).toContainText(/King Fahd Glorious Qur'an Printing Complex/i);
     await expect(dialog).toContainText(/KFGQPC permits free use/i);
     await expect(dialog).toContainText(/Printed mode shows the KFGQPC vector page artwork/i);
+    await expect(dialog).toContainText(/original Al-Muhandis ornament/i);
   });
 
   test("a wide screen opens a real two-page spread", async ({ page }) => {

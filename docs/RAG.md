@@ -67,11 +67,53 @@ All routes are under `/api`.
 | `POST` | `/rag/feedback` | public | Store a rating for a query log id |
 | `GET` | `/rag/graph/:chunkId?depth=1` | public | Neighbourhood of a chunk |
 | `GET` | `/rag/citation/:chunkId` | public | Resolve a chunk's citation label |
+| `GET` | `/rag/backfill/status` | public | Column type, total chunks, stored/remaining embeddings |
+| `POST` | `/rag/backfill` | maintenance | Embed a resumable batch of NULL-embedding chunks |
 | `POST` | `/rag/ingest` | admin | Upsert documents (max 500/request) |
 | `POST` | `/rag/edges` | admin | Rebuild cross-source edges |
 | `GET` | `/rag/queries` | admin | Recent retrieval telemetry |
 
 Admin routes require `x-rag-admin-token: $RAG_ADMIN_TOKEN` (or a bearer token).
+
+### Embedding backfill
+
+The production server holds the provider key, so the backfill runs there in
+small batches instead of requiring the key on an operator machine:
+
+```bash
+curl -s -X POST https://al-muhandis.vercel.app/api/rag/backfill \
+  -H 'Content-Type: application/json' \
+  -H "x-rag-admin-token: $RAG_ADMIN_TOKEN" \
+  -d '{"limit":64}'
+```
+
+The response reports `processed`, `embedded`, `remaining`, `total`, `dimension`
+and `model`. Repeat until `remaining` is 0. The route takes a PostgreSQL
+advisory lock, so overlapping calls return `409 busy` instead of double work.
+`ensureEmbeddingColumn()` runs first and will raise, rather than discard
+vectors, if the physical column width and `RAG_EMBEDDING_DIM` disagree.
+
+When the deployment has no `RAG_ADMIN_TOKEN` (the current production project is
+managed outside this repository's Vercel scope), create a short-lived row in
+`rag_maintenance_tokens`:
+
+```bash
+psql "$DATABASE_URL" -f lib/db/sql/rag_maintenance.sql
+TOKEN="alm_$(openssl rand -hex 32)"
+psql "$DATABASE_URL" -c \
+  "INSERT INTO rag_maintenance_tokens (token_hash, label, expires_at)
+   VALUES (encode(sha256('$TOKEN'::bytea),'hex'), 'backfill', now() + interval '1 day');"
+# send $TOKEN as x-rag-admin-token, then revoke:
+psql "$DATABASE_URL" -c \
+  "UPDATE rag_maintenance_tokens SET revoked_at = now() WHERE revoked_at IS NULL;"
+```
+
+The database token only unlocks `/rag/backfill`; ingest, edge rebuilds and
+telemetry still require `RAG_ADMIN_TOKEN`. The plaintext is never stored in the
+database.
+
+With an embedding key on the operator machine, the same work is available as
+`pnpm --filter @workspace/scripts run rag-embed -- --once`.
 
 ### Streaming response (SSE)
 
@@ -109,7 +151,7 @@ curl -s http://localhost:3000/api/rag/query \
 | Table | Purpose |
 | --- | --- |
 | `rag_documents` | One row per logical source record (ayah, tafsir entry, hadith, entity). Unique on `(source_type, source_id)`. Stores a content hash for incremental indexing. |
-| `rag_chunks` | Parent and child passages. `embedding vector(1536)` for child chunks. `search_text` holds normalised Arabic + English for lexical search. |
+| `rag_chunks` | Parent and child passages. `embedding halfvec(768)` for child chunks (Matryoshka truncation, `RAG_EMBEDDING_DIM`). `search_text` holds normalised Arabic + English for lexical search. |
 | `rag_edges` | Directed/undirected chunk links with relation and weight. |
 | `rag_query_log` | Minimal telemetry: query, mode, reason, latency, result count, degraded flag. No answer text. |
 | `rag_feedback` | Ratings and optional comments for evaluation. |
@@ -150,7 +192,9 @@ weight. It degrades to hybrid results if the walk fails or no edges exist.
   forms are normalised for matching only.
 - Postgres `to_tsvector('simple', search_text)` is used instead of a
   language-specific configuration so mixed Arabic/English text works.
-- A trigram index and `ILIKE` fallback cover short or noisy queries.
+- A trigram index and `ILIKE` fallback cover short or noisy queries on the
+  content tables; `rag_chunks` itself uses the tsvector index only (the unused
+  trigram index was removed to reclaim ~42 MB).
 - Original Arabic is always returned untouched for display.
 
 ---
@@ -163,7 +207,7 @@ weight. It degrades to hybrid results if the walk fails or no edges exist.
 | `AI_INTEGRATIONS_OPENAI_API_KEY` / `OPENAI_API_KEY` | no | — | Embeddings + answer generation |
 | `AI_INTEGRATIONS_OPENAI_BASE_URL` / `OPENAI_BASE_URL` | no | `https://api.openai.com/v1` | OpenAI-compatible endpoint |
 | `RAG_EMBEDDING_MODEL` | no | `text-embedding-3-small` | Embedding model |
-| `RAG_EMBEDDING_DIM` | no | `1536` | Must match the pgvector column |
+| `RAG_EMBEDDING_DIM` | no | `768` | Matryoshka output width; must match `rag_chunks.embedding halfvec(N)` |
 | `RAG_CHAT_MODEL` | no | mode-dependent | Override the answer model |
 | `RAG_ADMIN_TOKEN` | for writes | — | Enables ingest/edge/telemetry routes |
 | `RAG_INDEX_LIMIT` | no | `0` (all) | Limit documents per source during indexing |

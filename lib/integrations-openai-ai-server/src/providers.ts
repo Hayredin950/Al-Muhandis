@@ -647,6 +647,11 @@ function embeddingTargets(): EmbeddingTarget[] {
     keyBase: "NVIDIA_API_KEY",
     timeoutMs: DEFAULT_TIMEOUT_MS,
     maxAttempts: DEFAULT_MAX_ATTEMPTS,
+    // Nemotron 3.5 Embed is Matryoshka-trained and the NIM endpoint accepts any
+    // integer dimension from 128 to 2048. 768 keeps the pgvector `halfvec`
+    // column and its HNSW index inside our storage budget while retaining most
+    // of the retrieval quality of the full 2048-d vector.
+    dimensions: clampInt(process.env.RAG_EMBEDDING_DIM, 768, 128, 2048),
   };
   const openai: EmbeddingTarget = {
     id: `openai:${envValue("RAG_EMBEDDING_MODEL") ?? "text-embedding-3-small"}`,
@@ -657,7 +662,7 @@ function embeddingTargets(): EmbeddingTarget[] {
     keyBase: "OPENAI_API_KEY",
     timeoutMs: DEFAULT_TIMEOUT_MS,
     maxAttempts: DEFAULT_MAX_ATTEMPTS,
-    dimensions: clampInt(process.env.RAG_EMBEDDING_DIM, 1536, 1, 8192),
+    dimensions: clampInt(process.env.RAG_EMBEDDING_DIM, 768, 128, 1536),
   };
 
   const order: ProviderName[] =
@@ -685,7 +690,7 @@ export function selectedEmbeddingModel(): { provider: ProviderName; model: strin
   return {
     provider: target.provider,
     model: target.model,
-    dim: target.provider === "nvidia" ? 2048 : target.dimensions ?? 1536,
+    dim: target.dimensions ?? (target.provider === "nvidia" ? 2048 : 1536),
   };
 }
 
@@ -717,8 +722,15 @@ export async function embedTextsWithFallback(texts: string[]): Promise<EmbedResu
     for (let attempt = 1; attempt <= target.maxAttempts; attempt += 1) {
       try {
         const body: Record<string, unknown> = { model: target.model, input: texts };
-        if (target.provider === "openai" && target.model.startsWith("text-embedding-3")) {
-          body.dimensions = target.dimensions;
+        if (target.dimensions) {
+          // OpenAI text-embedding-3 and NVIDIA Nemotron 3.5 Embed both accept
+          // an explicit output dimension (Matryoshka truncation).
+          if (
+            target.provider === "nvidia" ||
+            target.model.startsWith("text-embedding-3")
+          ) {
+            body.dimensions = target.dimensions;
+          }
         }
 
         const response = await fetch(`${target.baseUrl.replace(/\/+$/, "")}/embeddings`, {

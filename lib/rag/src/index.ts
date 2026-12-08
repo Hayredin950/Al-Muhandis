@@ -5,5 +5,6 @@ export * from "./embeddings";
 export * from "./router";
 export * from "./retrieval";
 export * from "./ingest";
+export * from "./backfill";
 export * from "./graph";
 export * from "./answer";

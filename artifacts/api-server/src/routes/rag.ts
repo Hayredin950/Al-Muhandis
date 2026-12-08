@@ -1,12 +1,14 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { pool } from "@workspace/db";
 import {
   AI_DISCLAIMER,
   RAG_MODES,
   answeringAvailable,
+  backfillEmbeddings,
   buildCrossSourceEdges,
   citationRef,
+  embeddingColumn,
   embeddingsAvailable,
   getGraphNeighbourhood,
   getRagStats,
@@ -70,6 +72,59 @@ function requireAdmin(req: Request, res: Response): boolean {
     return false;
   }
   return true;
+}
+
+/**
+ * Maintenance authorisation for the embedding backfill.
+ *
+ * Prefers the long-lived `RAG_ADMIN_TOKEN`. When that env var is absent (the
+ * current production project is managed outside this repository's Vercel
+ * scope), a short-lived token stored as a SHA-256 hash in
+ * `rag_maintenance_tokens` is accepted. The token only unlocks the backfill
+ * endpoint, never ingest/edge maintenance, and can be revoked in one SQL
+ * statement. See docs/RAG.md.
+ */
+async function maintenanceAuthorized(req: Request): Promise<boolean> {
+  const envToken = process.env.RAG_ADMIN_TOKEN;
+  if (envToken) {
+    const header = req.get("x-rag-admin-token") ?? "";
+    const bearer = req.get("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+    const supplied = header || bearer;
+    if (!supplied) return false;
+    const a = Buffer.from(envToken);
+    const b = Buffer.from(supplied);
+    return a.length === b.length && timingSafeEqual(a, b);
+  }
+
+  const supplied =
+    req.get("x-rag-admin-token") ??
+    req.get("authorization")?.replace(/^Bearer\s+/i, "") ??
+    "";
+  if (!supplied) return false;
+  const hash = createHash("sha256").update(supplied).digest("hex");
+  try {
+    const result = await pool.query(
+      `SELECT 1
+         FROM rag_maintenance_tokens
+        WHERE token_hash = $1
+          AND revoked_at IS NULL
+          AND (expires_at IS NULL OR expires_at > now())
+        LIMIT 1`,
+      [hash],
+    );
+    return result.rowCount === 1;
+  } catch {
+    return false;
+  }
+}
+
+async function requireMaintenance(req: Request, res: Response): Promise<boolean> {
+  if (await maintenanceAuthorized(req)) return true;
+  res.status(401).json({
+    error:
+      "Unauthorized. Set RAG_ADMIN_TOKEN or add a valid rag_maintenance_tokens row.",
+  });
+  return false;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -345,6 +400,45 @@ function normalizeDocument(raw: unknown): {
     },
   };
 }
+
+router.get("/rag/backfill/status", async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const [column, stats] = await Promise.all([embeddingColumn(), getRagStats()]);
+    res.json({
+      column,
+      chunks: stats.chunks,
+      embeddings: stats.embeddings,
+      remaining: Math.max(stats.chunks - stats.embeddings, 0),
+      embeddingsAvailable: stats.embeddingsAvailable,
+    });
+  } catch (error) {
+    res.status(503).json({
+      error: "Backfill status is unavailable.",
+      detail: error instanceof Error ? error.message.slice(0, 300) : String(error),
+    });
+  }
+});
+
+router.post("/rag/backfill", async (req: Request, res: Response): Promise<void> => {
+  if (!(await requireMaintenance(req, res))) return;
+
+  const body = (req.body ?? {}) as { limit?: unknown; sourceType?: unknown };
+  const limit = Number(body.limit ?? 64);
+  const sourceType =
+    typeof body.sourceType === "string" && body.sourceType.trim()
+      ? body.sourceType.trim()
+      : undefined;
+
+  try {
+    const result = await backfillEmbeddings({ limit, sourceType });
+    res.status(result.busy ? 409 : 200).json(result);
+  } catch (error) {
+    res.status(503).json({
+      error: "Embedding backfill failed.",
+      detail: error instanceof Error ? error.message.slice(0, 400) : String(error),
+    });
+  }
+});
 
 router.post("/rag/ingest", async (req: Request, res: Response): Promise<void> => {
   if (!requireAdmin(req, res)) return;

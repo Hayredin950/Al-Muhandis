@@ -4,7 +4,7 @@ import {
   normalizeSearchText,
   truncate,
 } from "./arabic";
-import { embedQuery, embeddingsAvailable, vectorLiteral } from "./embeddings";
+import { embedQuery, embeddingsAvailable, getEmbeddingDim, vectorLiteral } from "./embeddings";
 import { routeQuery } from "./router";
 import type {
   RagChunkHit,
@@ -120,12 +120,12 @@ async function vectorSearch(
       `SELECT c.id, c.document_id, c.parent_id, c.role, c.chunk_index,
               c.content, c.content_arabic, c.search_text, c.token_count, c.metadata,
               d.source_type, d.source_id, d.title,
-              1 - (c.embedding <=> $1::vector) AS vector_score,
+              1 - (c.embedding <=> $1::halfvec(${getEmbeddingDim()})) AS vector_score,
               0::real AS lexical_score
          FROM rag_chunks c
          JOIN rag_documents d ON d.id = c.document_id
         WHERE c.role = 'child' AND c.embedding IS NOT NULL
-        ORDER BY c.embedding <=> $1::vector
+        ORDER BY c.embedding <=> $1::halfvec(${getEmbeddingDim()})
         LIMIT $2`,
       [vectorLiteral(vector), limit],
     );

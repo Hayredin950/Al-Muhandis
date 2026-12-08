@@ -347,6 +347,21 @@
   display: none !important;
 }
 
+/* Clerk's sign-in/sign-up footer renders two items: the sign-up action and a
+   "Secured by Clerk / Development mode" badge. The badge lives in a
+   `.cl-footerItem` that contains `[data-clerk-dev-mode-notice]`; hiding that
+   whole item removes the third-party mark and the development-instance notice
+   while keeping "Don't have an account? Sign up" visible. The `:has()` guard
+   means a footer with only one item (no badge) is never hidden. */
+.cl-footer .cl-footerItem:has([data-clerk-dev-mode-notice]),
+.cl-footer .cl-footerItem:has([data-clerk-dev-mode-overlay]) {
+  display: none !important;
+}
+[data-clerk-dev-mode-notice],
+[data-clerk-dev-mode-overlay] {
+  display: none !important;
+}
+
 /* ------------------------------------------------------------------------- */
 /* Printed-mushaf artwork                                                     */
 /* ------------------------------------------------------------------------- */

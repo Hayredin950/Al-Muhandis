@@ -200,7 +200,7 @@ Never present a mirror as the publisher's text.
 | <https://tanzil.net> / <https://tanzil.net/download/> | Canonical Quran text project; download page reachable. Has its own attribution/usage terms. | Text verification | **Reference** |
 | <https://qul.tarteel.ai> | Quranic Universal Library: fonts, translations, tafsir, audio, mushaf layouts. Reachable. | Font/mushaf/asset source | **Enrichment** |
 | <https://qul.tarteel.ai/resources> | Resource browser. Reachable. | Asset discovery | **Enrichment** |
-| <https://github.com/quran-ws/quran-svg> | KFGQPC Madinah page artwork as vector SVG + per-ayah hit polygons, pinned at `cdn.quran.ws/svg/pages/v1.1.1/hafs-kfqc`. NOTICE: KFGQPC permits free use in websites/software worldwide; the ayah hit layer is CC BY 4.0 with attribution waived inside a product; `tools/` MIT. | Printed-page artwork | **Adopted** (Task N) |
+| <https://github.com/quran-ws/quran-svg> | KFGQPC Madinah page artwork as vector SVG + per-ayah hit polygons, pinned at `cdn.quran.ws/svg/pages/v1.1.1/hafs-kfqc`. NOTICE: KFGQPC permits free use in websites/software worldwide; the ayah hit layer is CC BY 4.0 with attribution waived inside a product; `tools/` MIT. The artwork carries the text ink only; pages 1–2 use an original Al-Muhandis shell ornament, not a copied printed border. | Printed-page artwork | **Adopted** (Task N) |
 | <https://everyayah.com> | Ayah-by-ayah audio; reachable. | Recitation audio | **Adapter** |
 | <https://everyayah.com/data/recitations.js> | `200`; recitation catalogue (ayah counts + reciters). | Reciter catalogue | **Adapter** |
 | <https://everyayah.com/data/Alafasy_128kbps/001001.mp3> | `200`; per-ayah MP3. | Audio fallback | **Adapter** |
@@ -254,6 +254,7 @@ source edition**.
 | Link | Verified fact | Role | Verdict |
 | --- | --- | --- | --- |
 | <https://pypi.org/project/isnady/> | `isnady` **0.8.10**, MIT, pre-alpha. Ibn Hajar **Taqrib 8,824 narrators**, al-Najashi **1,269**, al-Tusi **910/6,429**, **134,014 hadith** across Sunni/Shia, 18+19 collections, plus Sira/Siyar/Isaba/Usd al-Ghaba. | Narrator/isnad enrichment | **Enrichment** |
+| al-Iṣāba, Usd al-Ghāba, al-Istīʿāb, Siyar Aʿlām al-Nubalāʾ | Pre-modern biographical dictionaries; the works and their classical editions are **public domain**. Al-Muhandis cites only short factual data (names, kunyas, dates, places, teacher/student links) and names the work/edition. No page images, scanned spreads, or long translated excerpts are reproduced. | Companion/narrator biography | **Adopt (facts only)** |
 | `bayramkotan/isnady-data` (companion data repo) | Data repository behind isnady; check each book's own licence (recorded in-app). | Data import | **Enrichment** |
 | Sanadset (peer-reviewed; PMC9440281, Mendeley DOI `10.17632/5xth87zwb5.4`) | **650,986 records from 926 books**, CC-BY-4.0, narrator-tagged CSV; 159,558 without sanad. Researched alongside the supplied links. | Machine-learning isnad corpus | **Enrichment** |
 
