@@ -50,6 +50,14 @@ export interface NarratorSummary {
   roles?: string[] | null;
   honorific?: string | null;
   groups?: string[];
+  /** Present on a corpus-backed (hadith-kg) record. */
+  nameTransliterated?: boolean;
+  isCorpusRecord?: boolean;
+  corpusRank?: string;
+  chainCount?: number;
+  recordedName?: string;
+  recordedNickname?: string;
+  recordedLaqab?: string;
 }
 
 export interface NarratorSource {

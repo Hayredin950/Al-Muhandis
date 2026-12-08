@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 import { ChevronDown, ChevronUp, AlertTriangle, CheckCircle2, XCircle, User, Link2, ArrowUpRight } from "lucide-react";
@@ -44,6 +44,16 @@ export interface IsnadNarrator {
     tier?: string | null;
     roles?: string[] | null;
     honorific?: string | null;
+    /** Present on a corpus-backed record (hadith-kg rijāl import). */
+    curatedId?: string;
+    corpusRank?: string;
+    chainCount?: number;
+    statementsRecorded?: number;
+    nameTransliterated?: boolean;
+    recordedName?: string;
+    recordedNickname?: string;
+    recordedLaqab?: string;
+    isCorpusRecord?: boolean;
   };
 }
 
@@ -101,6 +111,28 @@ function getLineColor(reliability: string): string {
   return "bg-border";
 }
 
+function CorpusField({ label, value, arabic }: {
+  label: string;
+  value?: ReactNode;
+  arabic?: boolean;
+}) {
+  if (value == null || value === "") return null;
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+        {label}
+      </dt>
+      <dd
+        className={cn("mt-0.5 text-[11px] text-foreground", arabic && "text-right")}
+        dir={arabic ? "rtl" : undefined}
+        style={arabic ? { fontFamily: "'Amiri Quran', serif" } : undefined}
+      >
+        {value}
+      </dd>
+    </div>
+  );
+}
+
 function NarratorNode({ narrator, index, total, isWeakest }: {
   narrator: IsnadNarrator;
   index: number;
@@ -118,6 +150,9 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
     entry?.reliability === "Companion" ||
     entry?.tier === "companion";
   const isProphet = narrator.role === "prophet" || entry?.tier === "prophet";
+  const corpusOnly = Boolean(
+    entry?.isCorpusRecord && !entry.curatedId && entry.nameTransliterated,
+  );
   const reliability = entry?.reliability ?? (isProphet ? "Prophet" : isCompanion ? "Companion" : "Chain data only");
   const reliabilityInfo = getReliabilityInfo(reliability);
   const { icon: ReliabilityIcon, color: iconColor } = getReliabilityIcon(reliability);
@@ -234,6 +269,11 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
                 )}
                 {entry?.diedAH && <span>d. {entry.diedAH} AH</span>}
                 {entry?.region && entry.region !== "Unknown" && <span>{entry.region}</span>}
+                {entry?.nameTransliterated && (
+                  <span className="text-muted-foreground/60 italic">
+                    English transliteration
+                  </span>
+                )}
                 {(isStub || !entry) && (
                   <span className="text-muted-foreground/60 italic">
                     {candidateList.length > 0
@@ -332,8 +372,94 @@ function NarratorNode({ narrator, index, total, isWeakest }: {
               className="overflow-hidden"
             >
               <div className="mt-2 rounded-xl border border-border bg-muted/20 p-4 space-y-3">
-                {/* Biography */}
-                <p className="text-xs text-muted-foreground leading-relaxed">{entry.bio}</p>
+                {corpusOnly ? (
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Corpus record · hadith-kg (CC-BY-4.0)
+                      </p>
+                      {entry.chainCount != null && (
+                        <span className="shrink-0 text-[10px] text-muted-foreground">
+                          {entry.chainCount.toLocaleString()} chains
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] leading-relaxed text-muted-foreground">
+                      The English name is a transliteration of the recorded Arabic.
+                      No hand-written biography exists for this narrator yet; the
+                      fields below are the corpus record.
+                    </p>
+                    <dl className="grid grid-cols-1 gap-x-4 gap-y-2 sm:grid-cols-2">
+                      <CorpusField
+                        label="Rank (source wording)"
+                        value={entry.corpusRank || entry.reliabilityArabic}
+                        arabic
+                      />
+                      <CorpusField
+                        label="Reliability"
+                        value={entry.reliability !== "Unknown" ? entry.reliability : undefined}
+                      />
+                      <CorpusField
+                        label="Generation"
+                        value={entry.generation !== "Unknown" ? entry.generation : undefined}
+                      />
+                      <CorpusField
+                        label="Death"
+                        value={entry.diedAH != null ? `${entry.diedAH} AH` : undefined}
+                      />
+                      <CorpusField
+                        label="Recorded place(s)"
+                        value={entry.region !== "Unknown" ? entry.region : undefined}
+                        arabic
+                      />
+                      <CorpusField
+                        label="Recorded name"
+                        value={
+                          entry.recordedName && entry.recordedName !== entry.nameArabic
+                            ? entry.recordedName
+                            : undefined
+                        }
+                        arabic
+                      />
+                      <CorpusField
+                        label="Kunya / fuller form"
+                        value={
+                          entry.recordedNickname &&
+                          entry.recordedNickname !== entry.recordedName &&
+                          entry.recordedNickname !== entry.nameArabic
+                            ? entry.recordedNickname
+                            : undefined
+                        }
+                        arabic
+                      />
+                      <CorpusField
+                        label="Laqab"
+                        value={
+                          entry.recordedLaqab &&
+                          entry.recordedLaqab !== entry.recordedName
+                            ? entry.recordedLaqab
+                            : undefined
+                        }
+                        arabic
+                      />
+                      <CorpusField
+                        label="Chains in corpus"
+                        value={entry.chainCount?.toLocaleString()}
+                      />
+                      <CorpusField
+                        label="Critic statements"
+                        value={
+                          entry.statementsRecorded
+                            ? entry.statementsRecorded.toLocaleString()
+                            : undefined
+                        }
+                      />
+                    </dl>
+                  </div>
+                ) : (
+                  /* Biography — curated entries */
+                  <p className="text-xs text-muted-foreground leading-relaxed">{entry.bio}</p>
+                )}
 
                 {/* Notable for */}
                 {entry.notableFor && (

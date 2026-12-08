@@ -22,6 +22,8 @@ import {
   type NarratorGeneration,
   type NarratorReliability,
 } from "../data/narrators.js";
+import type { CorpusEntry } from "../data/narrator-corpus.js";
+import { corpusRowToEntry } from "../data/narrator-corpus.js";
 
 const router: IRouter = Router();
 
@@ -137,11 +139,6 @@ function shortArabicForms(name: string): string[] {
   );
 }
 
-interface CorpusEntry extends NarratorEntry {
-  curatedId?: string;
-  statementsRecorded: number;
-}
-
 /** Build a profile from the imported 49,844-row corpus. */
 async function loadCorpusEntry(id: number): Promise<CorpusEntry | null> {
   const [row] = await db
@@ -157,58 +154,7 @@ async function loadCorpusEntry(id: number): Promise<CorpusEntry | null> {
     .where(eq(narratorAliasesTable.narratorId, id));
 
   const aliasNames = aliasRows.map((alias) => alias.alias).filter(Boolean);
-  const nameNormalized = [
-    ...new Set(
-      [row.name, row.nameArabic, row.nickname, row.laqab, ...aliasNames]
-        .map((value) => norm(value ?? ""))
-        .filter(Boolean),
-    ),
-  ];
-
-  const rank = (row.rank || row.reliability || "").trim();
-  // A curated counterpart gives the reader a familiar English name; the corpus
-  // Arabic name is kept beneath it as the Arabic line. Without one, the corpus
-  // nickname/name is all we have.
-  const curated = row.curatedId ? findNarratorById(row.curatedId) : undefined;
-  const displayName = curated?.name || row.nickname || row.name;
-  const displayArabic = curated?.nameArabic || row.name || row.nameArabic;
-  const generation = generationFromTabaqa(row.tabaqa, row.isCompanion);
-  const weak = /ضعف|ضعيف|متروك|منكر|كذاب|وضاع|لين|مضطرب|مدلس/.test(rank);
-
-  const bio = [
-    "Corpus record from hadith-kg (CC-BY-4.0).",
-    row.isCompanion ? "Recorded as a Companion of the Prophet ﷺ." : "",
-    row.tabaqa != null ? `Tabaqa ${row.tabaqa} as recorded.` : "",
-    row.deathYear != null ? `Died ${row.deathYear} AH.` : "",
-    row.location ? `Recorded location: ${row.location}.` : "",
-    `Appears in ${row.chainCount.toLocaleString()} chains in this corpus.`,
-    "The rank below is the source's wording, not a new verdict. No independent biography has been written for this entry yet.",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  return {
-    id: String(row.id),
-    name: displayName,
-    nameArabic: displayArabic,
-    nameNormalized,
-    kunya: row.nickname && row.nickname !== row.name ? row.nickname : undefined,
-    laqab: row.laqab || undefined,
-    generation,
-    bornAH: row.birthYear ?? undefined,
-    diedAH: row.deathYear ?? undefined,
-    region: row.location || "Unknown",
-    reliability: (rank || "Unknown") as NarratorReliability,
-    reliabilityArabic: row.reliability || rank,
-    bio,
-    weaknessReason: weak ? `Recorded rank: ${rank}` : undefined,
-    scholarsOpinions: [],
-    teachers: [],
-    students: [],
-    isStub: row.isStub,
-    curatedId: row.curatedId ?? undefined,
-    statementsRecorded: row.statementCount,
-  };
+  return corpusRowToEntry(row, aliasNames);
 }
 
 type RelationRow = {
@@ -898,6 +844,7 @@ function publicEntry(
   hadithCount: number,
   countBasis: "chain-id" | "attribution" = "chain-id",
 ) {
+  const corpus = entry as Partial<CorpusEntry>;
   return {
     countBasis,
     id: entry.id,
@@ -919,6 +866,15 @@ function publicEntry(
     teachers: entry.teachers,
     students: entry.students,
     scholarsOpinions: entry.scholarsOpinions,
+    // Corpus-specific fields let the profile explain a transliterated English
+    // name and show the recorded rank/date/place instead of an empty bio.
+    nameTransliterated: corpus.nameTransliterated ?? false,
+    isCorpusRecord: corpus.isCorpusRecord ?? false,
+    corpusRank: corpus.corpusRank,
+    chainCount: corpus.chainCount,
+    recordedName: corpus.recordedName,
+    recordedNickname: corpus.recordedNickname,
+    recordedLaqab: corpus.recordedLaqab,
     // Task K: the people model. The UI uses these to show a tier badge and
     // honorific instead of a jarh/ta'dil grade for Companions.
     tier: entry.tier ?? null,

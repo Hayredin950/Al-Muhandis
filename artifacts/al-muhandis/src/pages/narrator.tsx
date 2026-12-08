@@ -222,6 +222,15 @@ export default function NarratorPage() {
             >
               {data.nameArabic}
             </p>
+            {data.nameTransliterated && (
+              <p className="mt-1 text-[11px] leading-snug text-muted-foreground/80">
+                English transliteration of the recorded Arabic — a display aid, not a
+                sourced spelling.
+                {data.chainCount != null && (
+                  <> · {data.chainCount.toLocaleString()} chains in the corpus</>
+                )}
+              </p>
+            )}
             {data.kunya && (
               <div className="mt-1 text-xs text-muted-foreground">
                 <span>Kunya: {data.kunya}</span>

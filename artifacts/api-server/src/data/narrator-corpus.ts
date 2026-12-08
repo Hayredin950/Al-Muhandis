@@ -7,6 +7,7 @@ import {
   type NarratorGeneration,
   type NarratorReliability,
 } from "./narrators.js";
+import { transliterateArabicName } from "./narrator-transliteration.js";
 
 /**
  * Access layer for the imported hadith-kg rijāl corpus (49,844 narrators).
@@ -38,6 +39,17 @@ export interface CorpusEntry extends NarratorEntry {
   /** Rank wording exactly as the corpus records it. */
   corpusRank: string;
   chainCount: number;
+  /**
+   * True when `name` is a display transliteration derived from the recorded
+   * Arabic, not an English name supplied by a curated biography.
+   */
+  nameTransliterated?: boolean;
+  /** The corpus record's own name/nickname/laqab, shown in the detail panel. */
+  recordedName?: string;
+  recordedNickname?: string;
+  recordedLaqab?: string;
+  /** True for a row imported from hadith-kg (vs. a hand-written entry). */
+  isCorpusRecord?: boolean;
 }
 
 export interface CorpusMatch {
@@ -162,8 +174,16 @@ export function shortArabicForms(name: string): string[] {
 export function corpusRowToEntry(row: NarratorRow, aliases?: string[]): CorpusEntry {
   const rank = (row.rank || row.reliability || "").trim();
   const curated = row.curatedId ? findNarratorById(row.curatedId) : undefined;
-  const displayName = curated?.name || row.nickname || row.name;
-  const displayArabic = curated?.nameArabic || row.name || row.nameArabic;
+  // The corpus `nickname` is often the fuller recorded form ("وهيب بن خالد
+  // الباهلي") while `name` is the short chain form ("وهيب"). Prefer the fuller
+  // form for display so the reader has enough of the name to recognize it.
+  const recordedArabic =
+    row.nickname && row.nickname.trim().length > row.name.trim().length
+      ? row.nickname
+      : row.name;
+  const displayArabic = curated?.nameArabic || recordedArabic || row.nameArabic;
+  const displayName =
+    curated?.name || transliterateArabicName(displayArabic) || row.name;
   const generation = generationFromTabaqa(row.tabaqa, row.isCompanion);
   const reliability = reliabilityFromRank(rank, row.isCompanion);
   const weak = /ضعف|ضعيف|متروك|منكر|كذاب|وضاع|لين|مضطرب|مدلس/.test(rank);
@@ -177,13 +197,14 @@ export function corpusRowToEntry(row: NarratorRow, aliases?: string[]): CorpusEn
   ];
 
   const bio = [
-    "Corpus record from hadith-kg (CC-BY-4.0).",
-    row.isCompanion ? "Recorded as a Companion of the Prophet ﷺ." : "",
-    row.tabaqa != null ? `Tabaqa ${row.tabaqa} as recorded.` : "",
+    row.isCompanion
+      ? "Recorded in the hadith-kg rijāl corpus as a Companion of the Prophet ﷺ (CC-BY-4.0)."
+      : "Recorded in the hadith-kg rijāl corpus (CC-BY-4.0).",
+    row.tabaqa != null ? `Tabaqa ${row.tabaqa}.` : "",
     row.deathYear != null ? `Died ${row.deathYear} AH.` : "",
-    row.location ? `Recorded location: ${row.location}.` : "",
-    `Appears in ${row.chainCount.toLocaleString()} chains in this corpus.`,
-    "The rank below is the source's wording, not a new verdict. No independent biography has been written for this entry yet.",
+    row.location ? `Recorded place(s): ${row.location}.` : "",
+    `Appears in ${row.chainCount.toLocaleString()} chains.`,
+    "The rank shown is the corpus's wording, not a new verdict.",
   ]
     .filter(Boolean)
     .join(" ");
@@ -193,7 +214,10 @@ export function corpusRowToEntry(row: NarratorRow, aliases?: string[]): CorpusEn
     name: displayName,
     nameArabic: displayArabic,
     nameNormalized,
-    kunya: row.nickname && row.nickname !== row.name ? row.nickname : undefined,
+    kunya:
+      row.nickname && row.nickname !== row.name && /^(?:أبو|ابو|أم|ام)\b/.test(row.nickname)
+        ? row.nickname
+        : undefined,
     laqab: row.laqab || undefined,
     generation,
     bornAH: row.birthYear ?? undefined,
@@ -214,6 +238,11 @@ export function corpusRowToEntry(row: NarratorRow, aliases?: string[]): CorpusEn
     statementsRecorded: row.statementCount,
     corpusRank: rank,
     chainCount: row.chainCount,
+    nameTransliterated: !curated,
+    recordedName: row.name,
+    recordedNickname: row.nickname || undefined,
+    recordedLaqab: row.laqab || undefined,
+    isCorpusRecord: true,
   };
 }
 
