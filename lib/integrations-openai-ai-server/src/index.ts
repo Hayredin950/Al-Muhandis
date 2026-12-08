@@ -24,6 +24,7 @@ export {
   type ChatResult,
   type ChatStreamEvent,
   type EmbedResult,
+  type EmbeddingInputType,
   type ProviderName,
   type ProviderRole,
   type ProviderTarget,

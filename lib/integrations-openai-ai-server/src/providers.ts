@@ -698,8 +698,17 @@ export function selectedEmbeddingModel(): { provider: ProviderName; model: strin
  * Embed texts with one embedding model. Cross-model fallback is deliberately
  * disabled: vectors from different models/dimensions are not comparable.
  * Keys may rotate within the chosen model.
+ *
+ * `inputType` is required by asymmetric NVIDIA models: `passage` when indexing
+ * a document and `query` when embedding the user's question. Using the wrong
+ * side silently degrades recall, so the caller must state it.
  */
-export async function embedTextsWithFallback(texts: string[]): Promise<EmbedResult> {
+export type EmbeddingInputType = "passage" | "query";
+
+export async function embedTextsWithFallback(
+  texts: string[],
+  inputType: EmbeddingInputType = "passage",
+): Promise<EmbedResult> {
   const targets = embeddingTargets();
   if (targets.length === 0) {
     throw new AIUnavailableError(
@@ -722,6 +731,12 @@ export async function embedTextsWithFallback(texts: string[]): Promise<EmbedResu
     for (let attempt = 1; attempt <= target.maxAttempts; attempt += 1) {
       try {
         const body: Record<string, unknown> = { model: target.model, input: texts };
+        if (target.provider === "nvidia") {
+          // Nemotron 3.5 Embed is asymmetric and rejects requests without
+          // `input_type`; `modality: "text"` makes the text-only path explicit.
+          body.input_type = inputType;
+          body.modality = "text";
+        }
         if (target.dimensions) {
           // OpenAI text-embedding-3 and NVIDIA Nemotron 3.5 Embed both accept
           // an explicit output dimension (Matryoshka truncation).
