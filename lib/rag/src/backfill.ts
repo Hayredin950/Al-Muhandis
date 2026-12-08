@@ -15,8 +15,10 @@ import {
  * operator's machine. Each call embeds at most `limit` child chunks whose
  * `embedding` is still NULL, so a timeout never loses completed work.
  *
- * The advisory lock makes concurrent triggers safe: a second caller receives
- * `busy: true` instead of double-embedding the same rows.
+ * Concurrency safety uses a session advisory lock held by one dedicated
+ * connection for the whole batch. `pool.query` hands out arbitrary connections,
+ * so taking the lock on one and releasing it on another silently leaks it — on
+ * a warm serverless instance that would block every later batch forever.
  */
 export interface BackfillOptions {
   limit?: number;
@@ -34,7 +36,9 @@ export interface BackfillResult {
   reason?: string;
 }
 
-const LOCK_KEY = 0x52414745; // "RAGE"
+// "RAGG": a key distinct from the leaky 0x52414745 ("RAGE") used before this
+// fix, so locks stranded by older warm instances cannot block new batches.
+const LOCK_KEY = 0x52414747;
 const MAX_BATCH = 256;
 
 export interface EmbeddingColumnInfo {
@@ -99,43 +103,50 @@ export async function backfillEmbeddings(
     MAX_BATCH,
   );
 
+  const unlocked: BackfillResult = {
+    processed: 0,
+    embedded: 0,
+    remaining: 0,
+    total: 0,
+    dimension: dim,
+    model,
+  };
+
   if (!embeddingsAvailable()) {
-    return {
-      processed: 0,
-      embedded: 0,
-      remaining: 0,
-      total: 0,
-      dimension: dim,
-      model,
-      reason: "Embeddings are not configured on this deployment.",
-    };
+    return { ...unlocked, reason: "Embeddings are not configured on this deployment." };
   }
 
-  const lock = await pool.query<{ locked: boolean }>(
-    `SELECT pg_try_advisory_lock($1) AS locked`,
-    [LOCK_KEY],
-  );
-  if (!lock.rows[0]?.locked) {
-    return {
-      processed: 0,
-      embedded: 0,
-      remaining: 0,
-      total: 0,
-      dimension: dim,
-      model,
-      busy: true,
-      reason: "Another backfill batch is already running.",
-    };
-  }
-
+  const client = await pool.connect();
+  let locked = false;
   try {
+    const lock = await client.query<{ locked: boolean }>(
+      `SELECT pg_try_advisory_lock($1) AS locked`,
+      [LOCK_KEY],
+    );
+    locked = lock.rows[0]?.locked === true;
+
+    if (!locked) {
+      // Report the true backlog instead of zeros so callers can tell
+      // "another worker is ahead" apart from "nothing left to do".
+      const totals = await counts(client);
+      return {
+        processed: 0,
+        embedded: 0,
+        ...totals,
+        dimension: dim,
+        model,
+        busy: true,
+        reason: "Another backfill batch is already running.",
+      };
+    }
+
     await ensureEmbeddingColumn();
 
     const filter = options.sourceType ? `AND d.source_type = $2` : "";
     const params: unknown[] = [limit];
     if (options.sourceType) params.push(options.sourceType);
 
-    const rows = await pool.query<{
+    const rows = await client.query<{
       id: number;
       title: string;
       content: string;
@@ -154,7 +165,7 @@ export async function backfillEmbeddings(
 
     const batch = rows.rows;
     if (batch.length === 0) {
-      const totals = await counts();
+      const totals = await counts(client);
       return {
         processed: 0,
         embedded: 0,
@@ -174,14 +185,14 @@ export async function backfillEmbeddings(
     for (let index = 0; index < batch.length; index += 1) {
       const vector = vectors[index];
       if (!vector || vector.length !== dim) continue;
-      await pool.query(
+      await client.query(
         `UPDATE rag_chunks SET embedding = $2::halfvec(${dim}) WHERE id = $1`,
         [batch[index]!.id, vectorLiteral(vector)],
       );
       embedded += 1;
     }
 
-    const totals = await counts();
+    const totals = await counts(client);
     return {
       processed: batch.length,
       embedded,
@@ -190,12 +201,19 @@ export async function backfillEmbeddings(
       model,
     };
   } finally {
-    await pool.query(`SELECT pg_advisory_unlock($1)`, [LOCK_KEY]).catch(() => undefined);
+    if (locked) {
+      await client
+        .query(`SELECT pg_advisory_unlock($1)`, [LOCK_KEY])
+        .catch(() => undefined);
+    }
+    client.release();
   }
 }
 
-async function counts(): Promise<{ remaining: number; total: number }> {
-  const result = await pool.query<{ total: string; remaining: string }>(
+async function counts(client: {
+  query: typeof pool.query;
+}): Promise<{ remaining: number; total: number }> {
+  const result = await client.query<{ total: string; remaining: string }>(
     `SELECT count(*)::text AS total,
             count(*) FILTER (WHERE embedding IS NULL)::text AS remaining
        FROM rag_chunks
