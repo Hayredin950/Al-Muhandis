@@ -1824,7 +1824,7 @@ export const NARRATOR_DB: NarratorEntry[] = [
   },
   {
     id: "ubaydillah-ibn-umar",
-    name: "Ubaydillah ibn Umar al-Qawriri",
+    name: "Ubaydillah ibn Umar al-Qawariri",
     nameArabic: "عُبَيْدُ اللَّهِ بْنُ عُمَرَ الْقَوَارِيرِيُّ",
     // Deliberately no bare "عبيد الله بن عمر": that form is shared with
     // Ubaydullah ibn Umar al-Umari (d. 147 AH) and must not auto-resolve to the

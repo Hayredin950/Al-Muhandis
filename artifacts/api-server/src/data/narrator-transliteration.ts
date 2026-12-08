@@ -2309,7 +2309,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 الحنثر	Al-Hanthar
 الحندري	Al-Handri
 الحنظلى	Al-Handala
-الحنظلي	Al-Handali
+الحنظلي	al-Hanzali
 الحنظلية	Al-Handalia
 الحنفى	Al-Hanafi
 الحنفي	al-Hanafi
@@ -4520,7 +4520,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 القهستاني	Al-Quhsatani
 القهندزي	Al-Qahnadi
 القهيدري	Al-Quhaidri
-القواريري	Al-Qawariri
+القواريري	al-Qawariri
 القواس	Al-Kawas
 القورسي	Al-Qorsi
 القوصي	Al-Elkussy
@@ -6965,7 +6965,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 خبران	Khobran
 خبزة	Khabza
 خبق	Khobak
-خبيب	Khobeib
+خبيب	Khubayb
 خبير	Khabir
 خبيش	Khubaish
 خبيق	Khobeik
@@ -9130,7 +9130,7 @@ const TOKEN_TABLE = `آبادي	Abadi
 قرقرة	Guergara
 قرقوب	Guergub
 قرقين	Guerguine
-قرم	Corm
+قرم	Qarm
 قرماي	Guermai
 قرمة	Guerma
 قرناص	Guernas
